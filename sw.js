@@ -1,11 +1,16 @@
-const V = "palestra-v2";
+const V = "palestra-v3";
+const FONTS = "palestra-fonts";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== FONTS).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const r = e.request; if (r.method !== "GET") return;
-  const same = new URL(r.url).origin === location.origin;
-  if (same) {
+  const u = new URL(r.url);
+  if (u.origin === location.origin) {
+    // prima la rete (aggiornamenti immediati), poi la cache se sei offline
     e.respondWith(fetch(r).then(res => { const c = res.clone(); caches.open(V).then(ch => ch.put(r, c)); return res; }).catch(() => caches.match(r).then(m => m || caches.match("index.html"))));
+  } else if (u.hostname === "fonts.googleapis.com" || u.hostname === "fonts.gstatic.com") {
+    // font: dalla cache, cosi' il carattere resta anche offline
+    e.respondWith(caches.open(FONTS).then(ch => ch.match(r).then(m => m || fetch(r).then(res => { if (res.ok || res.type === "opaque") ch.put(r, res.clone()); return res; }))));
   }
 });
