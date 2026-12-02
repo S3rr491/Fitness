@@ -262,6 +262,8 @@ const FIX = {"2026-11-20":{"Shoulder press Pure (kg per lato)":"Shoulder press T
 /* prese/sbarre da scegliere dentro l'esercizio (lo storico resta unico) */
 const GRIPS = {"Lat machine":["Barra lunga, presa larga","Barra corta, presa neutra","Triangolo"],"Row Pure (kg per lato)":["Presa stretta","Presa larga"],"Low row Pure (kg per lato)":["Presa stretta","Presa larga"]};
 /* passo di carico diverso da quello dello slot (es. macchina a dischi al posto dei manubri) */
+/* carico di partenza per una macchina mai usata (hip thrust a carrucola: media delle serie col peso libero di novembre) */
+const START = {"Hip thrust a carrucola":25};
 const STEP = {"Panca inclinata 45° bilanciere (totale)":2.5,"Incline chest press Pure (kg per lato)":2.5};
 function stepOf(sl, name){ return STEP[name] || sl.step; }
 const OLDGRIP = {"Lat machine presa neutra (barra corta)":"Barra corta, presa neutra","Row Pure, presa stretta (kg per lato)":"Presa stretta","Row Pure Technogym presa stretta (kg per lato)":"Presa stretta","Row Pure, presa larga (kg per lato)":"Presa larga","Row Pure Technogym presa larga (kg per lato)":"Presa larga"};
@@ -321,7 +323,7 @@ function placeSel(onPick){
 function target(slot, day, name){
   /* stessa macchina fatta in un altro giorno (es. Lat machine nel giorno A): uso quella come riferimento */
   const f = lastItem(day, name) || lastItem(null, name);
-  if (!f) return { kind: "none" };
+  if (!f) return START[name] ? { kind: "start", load: START[name], reps: slot.min } : { kind: "none" };
   const it = f.item;
   const reps = (it.reps || []).filter(n => Number.isFinite(n) && n > 0);
   if (!reps.length) return { kind: "none" };
@@ -445,7 +447,7 @@ function groupEl(g, renderItem){
   return el;
 }
 function head(i, nameNode){ return h("div", { class: "ex-head" }, h("span", { class: "idx", text: String(i + 1).padStart(2, "0") }), h("div", { class: "ex-name" }, nameNode)); }
-const PILL = { up: ["up", "Sali di carico"], hold: ["hold", "Stesso carico"], complete: ["warn", "Completa le serie"], none: ["plus", "Scegli il carico"] };
+const PILL = { up: ["up", "Sali di carico"], hold: ["hold", "Stesso carico"], complete: ["warn", "Completa le serie"], none: ["plus", "Scegli il carico"], start: ["plus", "Carico di partenza"] };
 function pill(kind){ return h("span", { class: "pill " + kind }, icon(PILL[kind][0]), PILL[kind][1]); }
 function bigTarget(t){
   if (t.kind === "none") return h("div", { class: "big none", text: "Prima volta" });
