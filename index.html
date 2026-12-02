@@ -251,17 +251,20 @@ nav button[aria-current="page"] span.ic{background:var(--chalk);color:var(--on-c
 <div id="toast" role="status"></div>
 
 <script>
-const PLAN = {"A":{"title":"Giorno A","sub":"Petto e gambe","slots":[{"id":"a1","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":4,"min":6,"max":8,"step":5,"grp":""},{"id":"a2","names":["Leg press Pure Linear","Leg press Pure (Giubiasco)"],"sets":4,"min":8,"max":10,"step":10,"grp":""},{"id":"a3","names":["Lat machine"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"a4","names":["Panca inclinata 30° manubri"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"a5","names":["Leg curl seduto"],"sets":3,"min":10,"max":15,"step":2.5,"grp":"S2"},{"id":"a6","names":["Alzate laterali al rack"],"sets":3,"min":12,"max":20,"step":2.5,"grp":"S2"},{"id":"a7","names":["Pushdown tricipiti al rack"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"},{"id":"a8","names":["Calf raise alla calf machine","Calf raise alla leg press"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}]},"B":{"title":"Giorno B","sub":"Schiena e catena posteriore","slots":[{"id":"b1","names":["Pulldown Pure (totale)","Pulldown Technogym"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"b2","names":["Hip thrust"],"sets":4,"min":8,"max":10,"step":5,"grp":""},{"id":"b3","names":["Low row al rack, triangolo","Row Pure, presa stretta (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"b4","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"b5","names":["Leg curl prono"],"sets":3,"min":10,"max":15,"step":2.5,"grp":""},{"id":"b6","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b7","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b8","names":["Face pull / reverse fly"],"sets":2,"min":12,"max":20,"step":2.5,"grp":"S3"},{"id":"b9","names":["Total abdominal machine"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"}]},"C":{"title":"Giorno C","sub":"Spalle, braccia e gambe","slots":[{"id":"c1","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"c2","names":["Leg press Pure Linear","Leg press Pure (Giubiasco)"],"sets":4,"min":10,"max":12,"step":10,"grp":""},{"id":"c3","names":["Panca inclinata 30° manubri"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"c4","names":["Low row al rack, presa larga","Row Pure, presa larga (kg per lato)"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"c5","names":["Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":1,"grp":""},{"id":"c6","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"c7","names":["Estensioni tricipiti sopra la testa"],"sets":3,"min":10,"max":15,"step":2,"grp":"S2"},{"id":"c8","names":["Leg extension"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"},{"id":"c9","names":["Calf raise alla leg press","Calf raise alla calf machine"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}]}};
+const PLAN = {"A":{"title":"Giorno A","sub":"Petto e gambe","slots":[{"id":"a1","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":4,"min":6,"max":8,"step":5,"grp":""},{"id":"a2","names":["Leg press Pure Linear","Leg press Pure (Giubiasco)"],"sets":4,"min":8,"max":10,"step":10,"grp":""},{"id":"a3","names":["Lat machine"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"a4","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"a5","names":["Leg curl seduto"],"sets":3,"min":10,"max":15,"step":2.5,"grp":"S2"},{"id":"a6","names":["Alzate laterali al rack"],"sets":3,"min":12,"max":20,"step":2.5,"grp":"S2"},{"id":"a7","names":["Pushdown tricipiti al rack"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"},{"id":"a8","names":["Calf raise alla calf machine","Calf raise alla leg press"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}]},"B":{"title":"Giorno B","sub":"Schiena e catena posteriore","slots":[{"id":"b1","names":["Pulldown Pure (totale)","Pulldown Technogym"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"b2","names":["Hip thrust"],"sets":4,"min":8,"max":10,"step":5,"grp":""},{"id":"b3","names":["Low row al rack, triangolo","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa stretta"},{"id":"b4","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"b5","names":["Leg curl prono"],"sets":3,"min":10,"max":15,"step":2.5,"grp":""},{"id":"b6","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b7","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b8","names":["Face pull / reverse fly"],"sets":2,"min":12,"max":20,"step":2.5,"grp":"S3"},{"id":"b9","names":["Total abdominal machine"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"}]},"C":{"title":"Giorno C","sub":"Spalle, braccia e gambe","slots":[{"id":"c1","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"c2","names":["Leg press Pure Linear","Leg press Pure (Giubiasco)"],"sets":4,"min":10,"max":12,"step":10,"grp":""},{"id":"c3","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"c4","names":["Low row al rack, presa larga","Row Pure (kg per lato)","Low row Pure (kg per lato)"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa larga"},{"id":"c5","names":["Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":1,"grp":""},{"id":"c6","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"c7","names":["Estensioni tricipiti sopra la testa"],"sets":3,"min":10,"max":15,"step":2,"grp":"S2"},{"id":"c8","names":["Leg extension"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"},{"id":"c9","names":["Calf raise alla leg press","Calf raise alla calf machine"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}]}};
 /* nomi vecchi -> nomi uniformi (esercizio + macchina). Si applica da solo ai dati salvati e ai backup importati. */
-const RENAME = {"Chest press gialla (kg per lato)":"Chest press Pure (kg per lato)","A2 Chest press gialla (kg per lato)":"Chest press Pure (kg per lato)","Chest press presa stretta":"Chest press Technogym, presa stretta","Chest press presa normale":"Chest press Technogym, presa normale","Incline chest press":"Incline chest press Pure","B2 Panca inclinata 30°":"Panca inclinata 30° manubri","A1 Panca inclinata 30°":"Panca inclinata 30° manubri","Pulldown gialla (totale)":"Pulldown Pure (totale)","Pulldown Pure Technogym":"Pulldown Pure (totale)","Pulldown machine":"Pulldown Technogym","B1 Lat machine":"Lat machine","A1 Low row cavo basso, triangolo":"Low row al rack, triangolo","A2 Low row cavo basso, presa larga":"Low row al rack, presa larga","Low row cavi":"Low row Technogym","Row Pure Technogym presa larga (kg per lato)":"Row Pure, presa larga (kg per lato)","Row Pure Technogym presa stretta (kg per lato)":"Row Pure, presa stretta (kg per lato)","C1 Face pull / reverse fly":"Face pull / reverse fly","B1 Shoulder press gialla (kg per lato)":"Shoulder press Pure (kg per lato)","Shoulder press":"Shoulder press Technogym","C2 Alzate laterali ai cavi":"Alzate laterali al rack","Curl bilanciere":"Curl bilanciere dritto (totale)","B2 Curl bilanciere":"Curl bilanciere dritto (totale)","B1 Curl bilanciere":"Curl bilanciere dritto (totale)","C1 Pushdown tricipiti":"Pushdown tricipiti al rack","B2 Estensioni tricipiti sopra la testa":"Estensioni tricipiti sopra la testa","Leg press":"Leg press Pure Linear","C1 Leg curl":"Leg curl seduto","C1 Leg extension":"Leg extension","Calf raise (calf machine)":"Calf raise alla calf machine","Calf raise sulla leg press (subito dopo)":"Calf raise alla leg press","C2 Total Abdominal Machine":"Total abdominal machine","Chest press a cavi, presa normale":"Chest press Technogym, presa normale","Chest press a cavi, presa stretta":"Chest press Technogym, presa stretta","Pulldown a cavi":"Pulldown Technogym","Low row a cavi":"Low row Technogym","Shoulder press a cavi":"Shoulder press Technogym","Low row al cavo, triangolo":"Low row al rack, triangolo","Low row al cavo, presa larga":"Low row al rack, presa larga","Alzate laterali al cavo":"Alzate laterali al rack","Pushdown tricipiti al cavo":"Pushdown tricipiti al rack","Pulldown al cavo":"Pulldown al rack","Lat machine presa neutra (barra corta)":"Lat machine"};
+const RENAME = {"Chest press gialla (kg per lato)":"Chest press Pure (kg per lato)","A2 Chest press gialla (kg per lato)":"Chest press Pure (kg per lato)","Chest press presa stretta":"Chest press Technogym, presa stretta","Chest press presa normale":"Chest press Technogym, presa normale","Incline chest press":"Incline chest press Pure (kg per lato)","B2 Panca inclinata 30°":"Panca inclinata 30° manubri","A1 Panca inclinata 30°":"Panca inclinata 30° manubri","Pulldown gialla (totale)":"Pulldown Pure (totale)","Pulldown Pure Technogym":"Pulldown Pure (totale)","Pulldown machine":"Pulldown Technogym","B1 Lat machine":"Lat machine","A1 Low row cavo basso, triangolo":"Low row al rack, triangolo","A2 Low row cavo basso, presa larga":"Low row al rack, presa larga","Low row cavi":"Low row Technogym","Row Pure Technogym presa larga (kg per lato)":"Row Pure (kg per lato)","Row Pure Technogym presa stretta (kg per lato)":"Row Pure (kg per lato)","C1 Face pull / reverse fly":"Face pull / reverse fly","B1 Shoulder press gialla (kg per lato)":"Shoulder press Pure (kg per lato)","Shoulder press":"Shoulder press Technogym","C2 Alzate laterali ai cavi":"Alzate laterali al rack","Curl bilanciere":"Curl bilanciere dritto (totale)","B2 Curl bilanciere":"Curl bilanciere dritto (totale)","B1 Curl bilanciere":"Curl bilanciere dritto (totale)","C1 Pushdown tricipiti":"Pushdown tricipiti al rack","B2 Estensioni tricipiti sopra la testa":"Estensioni tricipiti sopra la testa","Leg press":"Leg press Pure Linear","C1 Leg curl":"Leg curl seduto","C1 Leg extension":"Leg extension","Calf raise (calf machine)":"Calf raise alla calf machine","Calf raise sulla leg press (subito dopo)":"Calf raise alla leg press","C2 Total Abdominal Machine":"Total abdominal machine","Chest press a cavi, presa normale":"Chest press Technogym, presa normale","Chest press a cavi, presa stretta":"Chest press Technogym, presa stretta","Pulldown a cavi":"Pulldown Technogym","Low row a cavi":"Low row Technogym","Shoulder press a cavi":"Shoulder press Technogym","Low row al cavo, triangolo":"Low row al rack, triangolo","Low row al cavo, presa larga":"Low row al rack, presa larga","Alzate laterali al cavo":"Alzate laterali al rack","Pushdown tricipiti al cavo":"Pushdown tricipiti al rack","Pulldown al cavo":"Pulldown al rack","Lat machine presa neutra (barra corta)":"Lat machine","Row Pure, presa stretta (kg per lato)":"Row Pure (kg per lato)","Row Pure, presa larga (kg per lato)":"Row Pure (kg per lato)","Incline chest press Pure":"Incline chest press Pure (kg per lato)"};
 /* correzioni puntuali per data (seduta del 20.11: shoulder press a cavi, curl con bilanciere dritto) */
 const FIX = {"2026-11-20":{"Shoulder press Pure (kg per lato)":"Shoulder press Technogym","Curl bilanciere EZ (totale)":"Curl bilanciere dritto (totale)"}};
 /* prese/sbarre da scegliere dentro l'esercizio (lo storico resta unico) */
-const GRIPS = {"Lat machine":["Barra lunga, presa larga","Barra corta, presa neutra","Triangolo"]};
-const OLDGRIP = {"Lat machine presa neutra (barra corta)":"Barra corta, presa neutra"};
+const GRIPS = {"Lat machine":["Barra lunga, presa larga","Barra corta, presa neutra","Triangolo"],"Row Pure (kg per lato)":["Presa stretta","Presa larga"],"Low row Pure (kg per lato)":["Presa stretta","Presa larga"]};
+/* passo di carico diverso da quello dello slot (es. macchina a dischi al posto dei manubri) */
+const STEP = {"Incline chest press Pure (kg per lato)":2.5};
+function stepOf(sl, name){ return STEP[name] || sl.step; }
+const OLDGRIP = {"Lat machine presa neutra (barra corta)":"Barra corta, presa neutra","Row Pure, presa stretta (kg per lato)":"Presa stretta","Row Pure Technogym presa stretta (kg per lato)":"Presa stretta","Row Pure, presa larga (kg per lato)":"Presa larga","Row Pure Technogym presa larga (kg per lato)":"Presa larga"};
 function migrateNames(sessions){ let n = 0; (sessions || []).forEach(s => (s.items || []).forEach(i => { if (OLDGRIP[i.name] && !i.grip){ i.grip = OLDGRIP[i.name]; n++; } const to = RENAME[i.name] || (FIX[s.date] || {})[i.name]; if (to){ i.name = to; n++; } })); return n; }
-function lastGrip(name){ const ss = sortedSessions(); for (let i = ss.length - 1; i >= 0; i--){ const it = ss[i].items.find(x => x.name === name && x.grip); if (it) return it.grip; } return ""; }
-function defaultGrip(name){ return GRIPS[name] ? (lastGrip(name) || GRIPS[name][0]) : ""; }
+function lastGrip(name, day){ const ss = sortedSessions(); for (let i = ss.length - 1; i >= 0; i--){ if (day && ss[i].day !== day) continue; const it = ss[i].items.find(x => x.name === name && x.grip); if (it) return it.grip; } return ""; }
+function defaultGrip(name, day, sl){ const o = GRIPS[name]; if (!o) return ""; return lastGrip(name, day) || (sl && o.includes(sl.grip) ? sl.grip : "") || lastGrip(name) || o[0]; }
 function gripChips(name, cur, onPick){
   if (!GRIPS[name]) return null;
   const row = h("div", { class: "grips", role: "group", "aria-label": "Presa" });
@@ -307,8 +310,8 @@ function target(slot, day, name){
   if (reps.length < slot.sets)
     return { kind: "complete", load: it.load, reps: Math.min(slot.max, Math.max(slot.min, mn + 1)), last };
   if (mn >= slot.max)
-    return { kind: "up", load: round2(it.load + slot.step), reps: slot.min, last };
-  return { kind: "hold", load: it.load, reps: Math.min(slot.max, Math.max(slot.min, mn + 1)), low: mn < slot.min, last };
+    return { kind: "up", load: round2(it.load + stepOf(slot, name)), reps: slot.min, last, step: stepOf(slot, name) };
+  return { kind: "hold", load: it.load, reps: Math.min(slot.max, Math.max(slot.min, mn + 1)), low: mn < slot.min, last, step: stepOf(slot, name) };
 }
 function nextDay(){
   const ss = sortedSessions();
@@ -431,9 +434,9 @@ function bigTarget(t){
 function repsEl(reps){ return h("span", { class: "reps" }, reps.map(r => h("i", { text: r }))); }
 function hints(sl, t){
   const out = [];
-  if (t.kind === "up") out.push(h("div", { class: "hint up" }, icon("up"), "Range chiuso: +" + fmtNum(sl.step) + " kg, riparti da " + sl.min + " rep."));
+  if (t.kind === "up") out.push(h("div", { class: "hint up" }, icon("up"), "Range chiuso: +" + fmtNum(t.step || sl.step) + " kg, riparti da " + sl.min + " rep."));
   if (t.kind === "complete") out.push(h("div", { class: "hint" }, icon("warn"), "L'ultima volta hai registrato meno di " + sl.sets + " serie."));
-  if (t.low) out.push(h("div", { class: "hint" }, icon("warn"), "Sotto il range " + sl.min + "–" + sl.max + ": se si ripete, scendi di " + fmtNum(sl.step) + " kg."));
+  if (t.low) out.push(h("div", { class: "hint" }, icon("warn"), "Sotto il range " + sl.min + "–" + sl.max + ": se si ripete, scendi di " + fmtNum(t.step || sl.step) + " kg."));
   return out;
 }
 
@@ -489,8 +492,9 @@ function viewLog(){
       const r = h("input", { id: "r-" + sl.id + "-" + k, type: "number", inputmode: "numeric", min: "0", max: "99" });
       repEls.push(r); sets.append(h("label", { for: "r-" + sl.id + "-" + k }, "S" + (k + 1), r));
     }
-    f.grip = defaultGrip(f.name);
-    const gripEl = gripChips(f.name, f.grip, g => { f.grip = g; });
+    const gripEl = h("div");
+    const setGrips = () => { f.grip = defaultGrip(f.name, day, sl); gripEl.replaceChildren(...[gripChips(f.name, f.grip, g => { f.grip = g; })].filter(Boolean)); };
+    setGrips();
     const noteEl = h("input", { id: "n-" + sl.id, type: "text", placeholder: "Nota", "aria-label": "Nota, es. S1 a 17,5" });
     Object.assign(f, { loadEl, repEls, noteEl });
     const refresh = () => {
@@ -505,7 +509,7 @@ function viewLog(){
     if (sl.names.length > 1){
       const sel = h("select", { id: "v-" + sl.id, "aria-label": "Variante" }, sl.names.map(x => h("option", { value: x, text: nameParts(x).label })));
       sel.value = f.name;
-      sel.addEventListener("change", () => { f.name = sel.value; f.loadTouched = false; refresh(); });
+      sel.addEventListener("change", () => { f.name = sel.value; f.loadTouched = false; setGrips(); refresh(); });
       nameNode = sel;
     } else nameNode = nameEl(f.name);
     const fill = h("button", { class: "chip", type: "button", onclick: () => {
@@ -645,7 +649,7 @@ function beginRun(day){
   if (ui.run && ui.run.day === day){ ui.tab = "log"; render(); window.scrollTo(0,0); return; }
   if (ui.run && runHasSets() && !confirm("C'è una seduta in corso del giorno " + ui.run.day + ". Vuoi scartarla e iniziare il giorno " + day + "?")) return;
   const ex = {};
-  PLAN[day].slots.forEach(sl => { const nm = slotVariant(day, sl); ex[sl.id] = { name: nm, sets: [] }; if (GRIPS[nm]) ex[sl.id].grip = defaultGrip(nm); });
+  PLAN[day].slots.forEach(sl => { const nm = slotVariant(day, sl); ex[sl.id] = { name: nm, sets: [] }; if (GRIPS[nm]) ex[sl.id].grip = defaultGrip(nm, day, sl); });
   ui.run = { day, date: todayIso(), g: 0, ex, rest: null, started: Date.now() };
   saveRun(); ui.tab = "log"; render(); window.scrollTo(0,0);
 }
@@ -742,17 +746,17 @@ function viewRun(){
     let nameNode;
     if (sl.names.length > 1 && !e.sets.length){
       const sel = h("select", { "aria-label": "Variante" }, sl.names.map(x => h("option", { value: x, text: nameParts(x).label })));
-      sel.value = e.name; sel.addEventListener("change", () => { e.name = sel.value; e.grip = defaultGrip(e.name) || undefined; saveRun(); render(); });
+      sel.value = e.name; sel.addEventListener("change", () => { e.name = sel.value; e.grip = defaultGrip(e.name, run.day, sl) || undefined; saveRun(); render(); });
       nameNode = sel;
     } else nameNode = nameEl(e.name);
-    if (GRIPS[e.name] && !e.grip) e.grip = defaultGrip(e.name);
+    if (GRIPS[e.name] && !e.grip) e.grip = defaultGrip(e.name, run.day, sl);
     const card = h("article", { class: "card run-card" + (isDone ? " is-done" : "") }, head(i, nameNode), gripChips(e.name, e.grip, g => { e.grip = g; saveRun(); }),
       h("div", { class: "log-goal" }, t.kind === "none" ? "Prima volta: scegli il carico" : h("span", {}, "Obiettivo ", h("b", { text: fmtNum(t.load) + " kg × " + t.reps }), " · " + sl.min + "–" + sl.max + " rep")),
       chips);
     if (isDone) card.append(h("div", { class: "hint up" }, icon("check"), "Fatto: " + sl.sets + " serie"));
     else {
       const prev = e.sets[e.sets.length - 1];
-      const load = stepper("Carico kg", prev ? fmtNum(prev.load) : t.kind === "none" ? "" : fmtNum(t.load), sl.step, true);
+      const load = stepper("Carico kg", prev ? fmtNum(prev.load) : t.kind === "none" ? "" : fmtNum(t.load), stepOf(sl, e.name), true);
       const reps = stepper("Ripetizioni", prev && t.kind === "none" ? prev.reps : t.kind === "none" ? "" : t.reps, 1, false);
       card.append(h("div", { class: "steppers" }, load.el, reps.el));
       runFields.push({ sl, e, load: load.inp, reps: reps.inp });
