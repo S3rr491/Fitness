@@ -287,7 +287,7 @@ function sortedSessions(){
 function lastItem(day, name){
   const ss = sortedSessions();
   for (let i = ss.length - 1; i >= 0; i--){
-    const s = ss[i]; if (s.day !== day) continue;
+    const s = ss[i]; if (day && s.day !== day) continue;
     const it = s.items.find(x => x.name === name);
     if (it) return { session: s, item: it };
   }
@@ -319,14 +319,15 @@ function placeSel(onPick){
       onclick: () => { ui.place = k; try { localStorage.setItem(PLACE_KEY, k); } catch (e) {} (onPick || render)(); } })));
 }
 function target(slot, day, name){
-  const f = lastItem(day, name);
+  /* stessa macchina fatta in un altro giorno (es. Lat machine nel giorno A): uso quella come riferimento */
+  const f = lastItem(day, name) || lastItem(null, name);
   if (!f) return { kind: "none" };
   const it = f.item;
   const reps = (it.reps || []).filter(n => Number.isFinite(n) && n > 0);
   if (!reps.length) return { kind: "none" };
   const mn = Math.min(...reps);
-  const last = { date: f.session.date, load: it.load, reps, note: it.note || "", grip: it.grip || "" };
-  if (reps.length < slot.sets)
+  const last = { day: f.session.day, date: f.session.date, load: it.load, reps, note: it.note || "", grip: it.grip || "" };
+  if (reps.length < slot.sets && f.session.day === day)
     return { kind: "complete", load: it.load, reps: Math.min(slot.max, Math.max(slot.min, mn + 1)), last };
   if (mn >= slot.max)
     return { kind: "up", load: round2(it.load + stepOf(slot, name)), reps: slot.min, last, step: stepOf(slot, name) };
@@ -471,7 +472,7 @@ function viewNext(){
   groups(p).forEach(g => view.append(groupEl(g, (sl, i) => {
     const name = slotVariant(day, sl), t = target(sl, day, name);
     const foot = h("div", { class: "ex-foot" });
-    if (t.last) foot.append(h("div", {}, "Ultima ", h("b", { text: shortDate(t.last.date) }), " · " + fmtNum(t.last.load) + " kg  ", repsEl(t.last.reps)));
+    if (t.last) foot.append(h("div", {}, "Ultima ", h("b", { text: shortDate(t.last.date) }), t.last.day !== day ? " (giorno " + t.last.day + ")" : "", " · " + fmtNum(t.last.load) + " kg  ", repsEl(t.last.reps)));
     if (LOADNOTE[name]) foot.append(h("div", { text: LOADNOTE[name] }));
     if (t.last && t.last.grip) foot.append(h("div", { text: "Presa: " + t.last.grip }));
     if (t.last && t.last.note) foot.append(h("div", { text: t.last.note }));
