@@ -1,4 +1,4 @@
-const V = "palestra-v9";
+const V = "palestra-v10";
 const FONTS = "palestra-fonts";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
