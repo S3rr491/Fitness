@@ -286,6 +286,8 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .chip.danger{color:#B3261E;border-color:color-mix(in srgb,#B3261E 40%,transparent)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chip.danger{color:#F2B8B5;border-color:color-mix(in srgb,#F2B8B5 40%,transparent)}}
 .chip:disabled{opacity:.4}
+.pslot.is-off{opacity:.6}
+input[type="time"]{font-size:18px;text-align:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -435,6 +437,7 @@ const ICONS = {
   dn: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
+  bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   upl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>'
 };
 function icon(name){
@@ -480,7 +483,7 @@ function lastDates(){ const last = {}; sortedSessions().forEach(s => { last[s.da
 function renderNav(){
   const nav = document.getElementById("nav"); nav.textContent = "";
   [["next","Prossima"],["log","Seduta"],["hist","Storico"],["data","Dati"]].forEach(([k,l]) => {
-    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && ui.tab === "plan") ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
+    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && (ui.tab === "plan" || ui.tab === "rem")) ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
       h("span", { class: "ic" }, icon(k)), h("span", { text: l })));
   });
 }
@@ -685,6 +688,8 @@ function viewData(){
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Dati" }), h("h2", { text: "Scheda e backup" })),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "La tua scheda" }), h("p", { text: DAYS.map(d => d + " " + shortOf(d) + " (" + PLAN[d].slots.length + ")").join(" · ") })),
       h("button", { class: "btn", onclick: openPlanEditor }, icon("log"), "Modifica scheda")),
+    h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Promemoria" }), h("p", { text: (() => { const r = loadRem(); return r.active ? r.reminders.filter(x => !x.off).length + " attivi su questo telefono" : "Acqua, spuntini e altro, anche ad app chiusa"; })() })),
+      h("button", { class: "btn", onclick: () => { ui.rem = loadRem(); ui.remDirty = false; ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("bell"), "Gestisci promemoria")),
     h("h3", { text: "Backup" }), h("p", { class: "small", text: sessionsCount() }),
     h("p", { class: "small", text: "I dati restano solo su questo telefono. Salva un backup ogni tanto: se cancelli i dati del browser, lo storico si perde." }),
     h("div", { class: "actions" },
@@ -1070,12 +1075,95 @@ function viewPlan(){
     } }, icon("check"), "Salva scheda"))));
 }
 
+/* ---------- promemoria (notifiche push dal server Cloudflare) ---------- */
+const PUSH_URL = "https://palestra-promemoria.palestra-4346cb.workers.dev";
+const VAPID_PUBLIC = "BJCYFTD9SOK7BLfUrFxH_I--aW9Yv-VOt7HCCDsBiNn06LcjmpOBOO0m-SR_ThHYTMAI5S3iQJBO_i27Ls2BYgM";
+const REM_KEY = "registro-palestra-promemoria";
+const EVERY = [15, 20, 30, 45, 60, 90, 120, 180];
+function randId(){ const a = new Uint8Array(16); crypto.getRandomValues(a); return [...a].map(x => x.toString(16).padStart(2, "0")).join(""); }
+function loadRem(){
+  try { const r = JSON.parse(localStorage.getItem(REM_KEY) || "null"); if (r && /^[a-z0-9]{16,64}$/.test(r.id) && Array.isArray(r.reminders)) return r; } catch (e) {}
+  return { id: randId(), active: false, reminders: [
+    { id: "acqua", type: "every", every: 30, from: "08:00", to: "22:00", text: "Bevi un bicchiere d'acqua", off: false },
+    { id: "proteine", type: "at", at: "10:00", text: "Proteine in polvere", off: false }] };
+}
+function saveRemLocal(){ try { localStorage.setItem(REM_KEY, JSON.stringify(ui.rem)); } catch (e) {} }
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+function b64ToU8(s){ const p = "=".repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function pushCall(path, body){
+  const r = await fetch(PUSH_URL + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "server"); return d;
+}
+async function activateRem(){
+  if (!pushSupported()){ toast("Notifiche non disponibili su questo browser"); return; }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted"){ toast("Permesso negato: abilita le notifiche nelle impostazioni"); render(); return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC) }));
+    const d = await pushCall("/save", { id: ui.rem.id, sub: sub.toJSON(), reminders: ui.rem.reminders });
+    ui.rem.active = true; saveRemLocal(); render();
+    toast("Promemoria attivi: " + ui.rem.reminders.filter(r => !r.off).length);
+  } catch (e){ toast("Non riesco a raggiungere il server dei promemoria"); }
+}
+async function stopRem(){
+  try { await pushCall("/delete", { id: ui.rem.id }); } catch (e) {}
+  try { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (e) {}
+  ui.rem.active = false; saveRemLocal(); render(); toast("Promemoria disattivati su questo telefono");
+}
+function timeIn(value, onSet, label){ return h("input", { type: "time", value, "aria-label": label, onchange: e => { if (e.target.value){ onSet(e.target.value); ui.remDirty = true; saveRemLocal(); render(); } } }); }
+function viewRem(){
+  if (!ui.rem) ui.rem = loadRem();
+  const R = ui.rem; setDay(nextDay());
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Dati · Promemoria" }), h("h2", { text: "Promemoria" }),
+    h("p", { text: "Notifiche durante la giornata, anche con l'app chiusa." })));
+  let st;
+  if (!pushSupported()) st = ["warn", "Questo browser non supporta le notifiche. Apri l'app installata da Chrome sul telefono."];
+  else if (Notification.permission === "denied") st = ["warn", "Le notifiche sono bloccate. Riattivale da Impostazioni → App → Palestra (o Chrome) → Notifiche."];
+  else if (R.active && !ui.remDirty) st = ["up", "Attivi su questo telefono."];
+  else if (R.active) st = ["warn", "Hai modifiche non salvate: tocca Salva."];
+  else st = ["warn", "Non ancora attivi: tocca Attiva promemoria."];
+  view.append(h("div", { class: "hint" + (st[0] === "up" ? " up" : ""), style: "margin:0 0 16px" }, icon(st[0] === "up" ? "check" : "warn"), st[1]));
+  R.reminders.forEach((r, i) => {
+    const set = (k, v) => { r[k] = v; ui.remDirty = true; saveRemLocal(); };
+    const body = h("div", { class: "pslot-body", style: "padding:16px" },
+      h("label", { class: "pfield wide" }, h("span", { text: "Testo della notifica" }),
+        h("input", { type: "text", value: r.text, maxlength: "80", placeholder: "es. Bevi un bicchiere d'acqua", onchange: e => { set("text", e.target.value.trim() || "Promemoria"); render(); } })),
+      h("div", { class: "grips", style: "margin:0" },
+        h("button", { type: "button", class: "chip" + (r.type === "every" ? " on" : ""), onclick: () => { r.type = "every"; r.every = r.every || 30; r.from = r.from || "08:00"; r.to = r.to || "22:00"; set("type", "every"); render(); } }, "Ogni tot minuti"),
+        h("button", { type: "button", class: "chip" + (r.type === "at" ? " on" : ""), onclick: () => { r.at = r.at || "10:00"; set("type", "at"); render(); } }, "A un orario")),
+      r.type === "every"
+        ? h("div", { class: "pgrid" },
+            h("label", { class: "pfield" }, h("span", { text: "Ogni" }),
+              h("select", { onchange: e => { set("every", +e.target.value); render(); } }, EVERY.map(m => { const o = h("option", { value: String(m), text: m < 60 ? m + " min" : (m / 60) + (m === 60 ? " ora" : " ore") }); if (m === +r.every) o.selected = true; return o; }))),
+            h("label", { class: "pfield" }, h("span", { text: "Dalle" }), timeIn(r.from, v => { r.from = v; }, "Dalle")),
+            h("label", { class: "pfield" }, h("span", { text: "Alle" }), timeIn(r.to, v => { r.to = v; }, "Alle")))
+        : h("label", { class: "pfield" }, h("span", { text: "Alle ore" }), timeIn(r.at, v => { r.at = v; }, "Orario")),
+      h("div", { class: "run-links" },
+        h("label", { class: "pcheck", style: "flex:1" }, h("input", { type: "checkbox", checked: !r.off, onchange: e => { set("off", !e.target.checked); render(); } }), h("span", { text: "Attivo" })),
+        h("button", { type: "button", class: "chip danger", onclick: () => { if (!confirm("Eliminare \"" + r.text + "\"?")) return; R.reminders.splice(i, 1); ui.remDirty = true; saveRemLocal(); render(); } }, icon("trash"), "Elimina")));
+    view.append(h("article", { class: "card pslot" + (r.off ? " is-off" : "") }, body));
+  });
+  const add = (type) => { const r = type === "at" ? { id: randId().slice(0, 8), type, at: "12:00", text: "Spuntino", off: false } : { id: randId().slice(0, 8), type, every: 60, from: "09:00", to: "21:00", text: "Promemoria", off: false }; R.reminders.push(r); ui.remDirty = true; saveRemLocal(); render(); };
+  view.append(h("div", { class: "actions" },
+    h("button", { class: "btn ghost", onclick: () => add("every") }, icon("plus"), "Ogni tot"),
+    h("button", { class: "btn ghost", onclick: () => add("at") }, icon("plus"), "A un orario")));
+  if (R.active) view.append(h("div", { class: "run-links", style: "margin-top:16px" },
+    h("button", { type: "button", class: "chip", onclick: async () => { try { await pushCall("/test", { id: R.id }); toast("Notifica di prova inviata"); } catch (e){ toast("Prova non riuscita: tocca Salva e riprova"); } } }, "Manda una prova"),
+    h("button", { type: "button", class: "chip danger", onclick: () => { if (confirm("Disattivare tutti i promemoria su questo telefono?")) stopRem(); } }, "Disattiva tutto")));
+  view.append(h("p", { class: "small", style: "margin-top:16px", text: "Gli orari seguono l'ora svizzera. Se Android ritarda le notifiche, togli l'app dall'ottimizzazione della batteria." }));
+  view.append(h("div", { class: "dock" }, h("div", {},
+    h("button", { class: "btn ghost", onclick: () => { ui.tab = "data"; render(); window.scrollTo(0, 0); } }, "Indietro"),
+    h("button", { class: "btn day-btn", onclick: async () => { ui.remDirty = false; await activateRem(); } }, icon("check"), R.active ? "Salva" : "Attiva promemoria"))));
+}
+
 function render(){
   view.textContent = ""; renderNav();
   if (ui.tab === "next") viewNext();
   else if (ui.tab === "log") { if (ui.run) viewRun(); else viewLog(); }
   else if (ui.tab === "hist") viewHist();
   else if (ui.tab === "plan") viewPlan();
+  else if (ui.tab === "rem") viewRem();
   else viewData();
 }
 
