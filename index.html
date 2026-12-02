@@ -140,7 +140,10 @@ svg.i{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .chip:active{background:var(--surface-2)}
 .grips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0 32px}
 .grips .chip{min-height:44px}
-.grips .chip.on{background:var(--day);color:var(--on-day);border-color:transparent}
+.grips .chip.on,.place .chip.on{background:var(--day);color:var(--on-day);border-color:transparent}
+.place{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.place .chip{min-height:44px}
+.place-label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:4px}
 .chip svg.i{width:16px;height:16px}
 
 /* registrazione */
@@ -290,14 +293,25 @@ function lastItem(day, name){
   }
   return null;
 }
-function slotVariant(day, slot){
-  if (slot.names.length === 1) return slot.names[0];
+/* sedi: alcune macchine ci sono solo in una delle due palestre */
+const PLACES = { B: "Bellinzona", G: "Giubiasco" };
+const AVAIL = {"Leg press Pure Linear":["B"],"Leg press Pure (Giubiasco)":["G"]};
+function namesAt(slot, place){ const ns = slot.names.filter(n => !AVAIL[n] || AVAIL[n].includes(place)); return ns.length ? ns : slot.names; }
+function slotVariant(day, slot, place){
+  const names = namesAt(slot, place || ui.place);
+  if (names.length === 1) return names[0];
   const ss = sortedSessions();
   for (let i = ss.length - 1; i >= 0; i--){
     const s = ss[i]; if (s.day !== day) continue;
-    for (const it of s.items) if (slot.names.includes(it.name)) return it.name;
+    for (const it of s.items) if (names.includes(it.name)) return it.name;
   }
-  return slot.names[0];
+  return names[0];
+}
+const PLACE_KEY = "registro-palestra-place";
+function placeSel(onPick){
+  return h("div", { class: "place", role: "group", "aria-label": "Palestra" }, h("span", { class: "place-label", text: "Palestra" }),
+    Object.entries(PLACES).map(([k, l]) => h("button", { type: "button", class: "chip" + (k === ui.place ? " on" : ""), "aria-pressed": String(k === ui.place), text: l,
+      onclick: () => { ui.place = k; try { localStorage.setItem(PLACE_KEY, k); } catch (e) {} (onPick || render)(); } })));
 }
 function target(slot, day, name){
   const f = lastItem(day, name);
@@ -341,7 +355,7 @@ function sheetText(day){
 /*LOGIC_END*/
 
 /* ---------- interfaccia ---------- */
-const ui = { tab: "next", day: null, logDay: null, date: todayIso(), hist: null };
+const ui = { tab: "next", day: null, logDay: null, date: todayIso(), hist: null, place: (() => { try { return PLACES[localStorage.getItem(PLACE_KEY)] ? localStorage.getItem(PLACE_KEY) : "B"; } catch (e) { return "B"; } })() };
 const SHORT = { A: "Petto", B: "Schiena", C: "Spalle" };
 const ICONS = {
   next: '<path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/>',
@@ -442,7 +456,7 @@ function hints(sl, t){
 
 function viewNext(){
   const day = ui.day || nextDay(); const p = PLAN[day]; setDay(day);
-  view.append(daySel(day, d => { ui.day = d; render(); }));
+  view.append(daySel(day, d => { ui.day = d; render(); }), placeSel());
   if (!state.sessions.length) view.append(h("div", { class: "empty" }, h("b", { text: "Nessuna seduta registrata" }), h("p", { text: "Hai un backup? Importalo dalla scheda Dati. Altrimenti inizia la prima seduta: i carichi li scegli tu." })));
   const last = lastDates()[day];
   view.append(h("section", { class: "hero" },
@@ -456,7 +470,7 @@ function viewNext(){
     if (t.last && t.last.grip) foot.append(h("div", { text: "Presa: " + t.last.grip }));
     if (t.last && t.last.note) foot.append(h("div", { text: t.last.note }));
     foot.append(...hints(sl, t));
-    foot.append(h("div", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rep" + (sl.names.length > 1 ? " · in alternativa: " + sl.names.filter(n => n !== name).map(n => nameParts(n).label).join(", ") : "") }));
+    foot.append(h("div", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rep" + (namesAt(sl, ui.place).length > 1 ? " · in alternativa: " + namesAt(sl, ui.place).filter(n => n !== name).map(n => nameParts(n).label).join(", ") : "") }));
     return h("article", { class: "card" }, head(i, nameEl(name)), h("div", { class: "target" }, bigTarget(t), pill(t.kind)), foot);
   })));
   view.append(h("div", { class: "dock" }, h("div", {},
@@ -469,7 +483,7 @@ let fields = [];
 function viewLog(){
   const day = ui.logDay || ui.day || nextDay(); ui.logDay = day; setDay(day);
   const p = PLAN[day]; fields = [];
-  view.append(daySel(day, d => { ui.logDay = d; render(); }));
+  view.append(daySel(day, d => { ui.logDay = d; render(); }), placeSel());
   view.append(h("div", { class: "guided" }, h("b", { text: "Allenamento guidato" }),
     h("p", { text: "Un esercizio alla volta: inserisci carico e ripetizioni, poi parte il recupero. Nei superset il recupero parte dopo entrambi gli esercizi." }),
     h("button", { class: "btn day-btn full", onclick: () => beginRun(day) }, icon("play"), "Inizia giorno " + day)));
@@ -506,8 +520,8 @@ function viewLog(){
       repEls.forEach(r => { r.placeholder = t.kind === "none" ? "" : String(t.reps); });
     };
     let nameNode;
-    if (sl.names.length > 1){
-      const sel = h("select", { id: "v-" + sl.id, "aria-label": "Variante" }, sl.names.map(x => h("option", { value: x, text: nameParts(x).label })));
+    if (namesAt(sl, ui.place).length > 1){
+      const sel = h("select", { id: "v-" + sl.id, "aria-label": "Variante" }, namesAt(sl, ui.place).map(x => h("option", { value: x, text: nameParts(x).label })));
       sel.value = f.name;
       sel.addEventListener("change", () => { f.name = sel.value; f.loadTouched = false; setGrips(); refresh(); });
       nameNode = sel;
@@ -536,7 +550,7 @@ function saveSession(){
   if (!items.length){ toast("Inserisci almeno un esercizio"); return; }
   const day = ui.logDay, date = ui.date || todayIso();
   const idx = state.sessions.findIndex(s => s.day === day && s.date === date);
-  const rec = { date, day, items };
+  const rec = { date, day, place: ui.place, items };
   if (idx >= 0) state.sessions[idx] = rec; else state.sessions.push(rec);
   persist(); ui.manual = false;
   ui.day = nextDay(); ui.tab = "next";
@@ -649,8 +663,8 @@ function beginRun(day){
   if (ui.run && ui.run.day === day){ ui.tab = "log"; render(); window.scrollTo(0,0); return; }
   if (ui.run && runHasSets() && !confirm("C'è una seduta in corso del giorno " + ui.run.day + ". Vuoi scartarla e iniziare il giorno " + day + "?")) return;
   const ex = {};
-  PLAN[day].slots.forEach(sl => { const nm = slotVariant(day, sl); ex[sl.id] = { name: nm, sets: [] }; if (GRIPS[nm]) ex[sl.id].grip = defaultGrip(nm, day, sl); });
-  ui.run = { day, date: todayIso(), g: 0, ex, rest: null, started: Date.now() };
+  PLAN[day].slots.forEach(sl => { const nm = slotVariant(day, sl, ui.place); ex[sl.id] = { name: nm, sets: [] }; if (GRIPS[nm]) ex[sl.id].grip = defaultGrip(nm, day, sl); });
+  ui.run = { day, place: ui.place, date: todayIso(), g: 0, ex, rest: null, started: Date.now() };
   saveRun(); ui.tab = "log"; render(); window.scrollTo(0,0);
 }
 function runHasSets(){ return !!ui.run && Object.values(ui.run.ex).some(e => e.sets.length); }
@@ -714,7 +728,7 @@ function viewRun(){
   if (run.g >= gs.length) return viewSummary();
   const g = gs[run.g];
   view.append(h("div", { class: "run-top" },
-    h("div", { style: "min-width:0" }, h("p", { class: "eyebrow" }, h("span", { class: "dot" }), p.title + " · " + (run.g + 1) + " di " + gs.length),
+    h("div", { style: "min-width:0" }, h("p", { class: "eyebrow" }, h("span", { class: "dot" }), p.title + " · " + PLACES[run.place || "B"] + " · " + (run.g + 1) + " di " + gs.length),
       h("h2", { class: "run-title", text: g.grp ? "Superset " + g.grp.replace(/\D/g, "") : "Esercizio " + (run.g + 1) }),
       g.grp ? h("p", { class: "run-sub", text: "Una serie per esercizio, poi recupero" }) : null),
     h("button", { class: "chip", onclick: () => { run.back = run.g; run.g = gs.length; run.rest = null; saveRun(); render(); window.scrollTo(0,0); } }, "Termina")));
@@ -744,8 +758,8 @@ function viewRun(){
         h("small", { text: "S" + (k + 1) }), s ? fmtNum(s.load) + "×" + s.reps : (t.kind === "none" ? "–" : String(t.reps))));
     }
     let nameNode;
-    if (sl.names.length > 1 && !e.sets.length){
-      const sel = h("select", { "aria-label": "Variante" }, sl.names.map(x => h("option", { value: x, text: nameParts(x).label })));
+    if (namesAt(sl, run.place || "B").length > 1 && !e.sets.length){
+      const sel = h("select", { "aria-label": "Variante" }, namesAt(sl, run.place || "B").map(x => h("option", { value: x, text: nameParts(x).label })));
       sel.value = e.name; sel.addEventListener("change", () => { e.name = sel.value; e.grip = defaultGrip(e.name, run.day, sl) || undefined; saveRun(); render(); });
       nameNode = sel;
     } else nameNode = nameEl(e.name);
@@ -831,7 +845,7 @@ function viewSummary(){
     h("button", { class: "btn ghost", onclick: () => { if (!runHasSets() || confirm("Scartare questa seduta? Le serie inserite andranno perse.")){ ui.run = null; saveRun(); ui.tab = "next"; render(); } } }, "Scarta")));
   if (items.length) view.append(h("div", { class: "dock" }, h("div", {},
     h("button", { class: "btn day-btn", onclick: () => {
-      const rec = { date: run.date, day: run.day, items };
+      const rec = { date: run.date, day: run.day, place: run.place || "B", items };
       const idx = state.sessions.findIndex(s => s.day === rec.day && s.date === rec.date);
       if (idx >= 0) state.sessions[idx] = rec; else state.sessions.push(rec);
       persist(); ui.run = null; saveRun(); ui.day = nextDay(); ui.tab = "next"; render(); window.scrollTo(0,0);
