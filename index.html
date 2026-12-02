@@ -286,6 +286,8 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .chip.danger{color:#B3261E;border-color:color-mix(in srgb,#B3261E 40%,transparent)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chip.danger{color:#F2B8B5;border-color:color-mix(in srgb,#F2B8B5 40%,transparent)}}
 .chip:disabled{opacity:.4}
+.hero{position:relative}
+.hero-edit{position:absolute;top:0;right:0}
 .pslot.is-off{opacity:.6}
 input[type="time"]{font-size:18px;text-align:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -530,6 +532,7 @@ function viewNext(){
   view.append(h("section", { class: "hero" },
     h("p", { class: "eyebrow" }, h("span", { class: "dot" }), day === nextDay() ? "Prossima seduta" : "Scheda"),
     h("h2", { text: p.title }),
+    h("button", { type: "button", class: "chip hero-edit", onclick: () => { ui.editDay = day; openPlanEditor(); } }, icon("log"), "Modifica scheda"),
     h("p", {}, h("b", { text: p.sub }), h("br"), p.slots.length + (p.slots.length === 1 ? " esercizio" : " esercizi") + (last ? " · ultima volta " + shortDate(last) + ", " + ago(last) : ""))));
   groups(p).forEach(g => view.append(groupEl(g, (sl, i) => {
     const name = slotVariant(day, sl), t = target(sl, day, name);
@@ -1217,7 +1220,7 @@ store.last = JSON.stringify(state.sessions);
 render();
 setStatus("Dati su questo telefono");
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 </script>
 </body>
 </html>
