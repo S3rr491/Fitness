@@ -250,6 +250,42 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .guided b{display:block;font-size:18px;font-weight:500;margin-bottom:4px}
 .guided p{margin:0 0 12px;font-size:15px;opacity:.9}
 @media (max-width:360px){.hero h2{font-size:28px}.big{font-size:28px}.st-row{grid-template-columns:60px 1fr 60px}.rest-time{font-size:60px}}
+/* giorni aggiunti dall'utente */
+:root{--e:#3B6939;--on-e:#FFFFFF;--e-c:#BCF0B4;--on-e-c:#002204;--f2:#6B4F8F;--on-f2:#FFFFFF;--f2-c:#EEDCFF;--on-f2-c:#25064A}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--e:#A1D39A;--on-e:#0A390E;--e-c:#235024;--on-e-c:#BCF0B4;--f2:#D8BAFF;--on-f2:#3B1D5E;--f2-c:#523776;--on-f2-c:#EEDCFF}}
+[data-day="E"]{--day:var(--e);--on-day:var(--on-e);--tint:var(--e-c);--on-tint:var(--on-e-c)}
+[data-day="F"]{--day:var(--f2);--on-day:var(--on-f2);--tint:var(--f2-c);--on-tint:var(--on-f2-c)}
+/* editor della scheda */
+.plan-entry{display:flex;flex-direction:column;gap:12px;margin:0 0 8px}
+.plan-entry b{font-weight:500;font-size:16px}
+.plan-entry p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.plan-days{margin-bottom:16px}
+.plan-day{display:flex;flex-direction:column;gap:12px}
+.pfield{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pfield>span{font-size:13px;font-weight:500;color:var(--ink-2)}
+.pfield input{background:var(--bg)}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pgrid input{text-align:center;font-size:18px}
+.pslot{padding:0;overflow:hidden}
+.pslot.linked{margin-bottom:2px;border-bottom-left-radius:6px;border-bottom-right-radius:6px}
+.pslot.linked + .pslot{border-top-left-radius:6px;border-top-right-radius:6px}
+.pslot-head{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:0;background:none;text-align:left;min-height:64px}
+.pslot-head svg.i{color:var(--muted);transition:transform .2s}
+.pslot.open .pslot-head svg.i{transform:rotate(180deg)}
+.pslot-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.pslot-t b{font-weight:500;font-size:16px;overflow-wrap:anywhere}
+.pslot-t small{font-size:13px;color:var(--muted)}
+.pslot-body{display:flex;flex-direction:column;gap:14px;padding:0 16px 16px}
+.alts{display:flex;flex-wrap:wrap;gap:6px}
+.alt{display:inline-flex;align-items:center;gap:2px;padding:0 4px 0 12px;min-height:36px;border-radius:8px;background:var(--surface-3);font-size:14px}
+.alt button{border:0;background:none;width:32px;height:32px;display:grid;place-items:center;color:var(--muted);border-radius:16px}
+.alt button svg.i{width:16px;height:16px}
+.pcheck{display:flex;gap:12px;align-items:flex-start;font-size:15px}
+.pcheck input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--day)}
+.pcheck small{display:block;font-size:13px;color:var(--muted)}
+.chip.danger{color:#B3261E;border-color:color-mix(in srgb,#B3261E 40%,transparent)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chip.danger{color:#F2B8B5;border-color:color-mix(in srgb,#F2B8B5 40%,transparent)}}
+.chip:disabled{opacity:.4}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -262,7 +298,7 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 <div id="toast" role="status"></div>
 
 <script>
-const PLAN = {"A":{"title":"Giorno A","sub":"Petto e gambe","slots":[{"id":"a1","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":4,"min":6,"max":8,"step":5,"grp":""},{"id":"a2","names":["Leg press Pure Linear","Leg press Pure (Giubiasco)"],"sets":4,"min":8,"max":10,"step":10,"grp":""},{"id":"a3","names":["Lat machine"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"a4","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)","Panca inclinata 45° bilanciere (totale)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"a5","names":["Leg curl seduto"],"sets":3,"min":10,"max":15,"step":2.5,"grp":"S2"},{"id":"a6","names":["Alzate laterali al rack","Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":2.5,"grp":"S2"},{"id":"a7","names":["Pushdown tricipiti al rack"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"},{"id":"a8","names":["Calf raise alla calf machine","Calf raise alla leg press"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}]},"B":{"title":"Giorno B","sub":"Schiena e catena posteriore","slots":[{"id":"b1","names":["Pulldown Pure (totale)","Pulldown Technogym","Lat machine"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"b2","names":["Hip thrust","Hip thrust a carrucola"],"sets":4,"min":8,"max":10,"step":5,"grp":""},{"id":"b3","names":["Low row al rack, triangolo","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa stretta"},{"id":"b4","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"b5","names":["Leg curl prono","Leg curl seduto"],"sets":3,"min":10,"max":15,"step":2.5,"grp":""},{"id":"b6","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b7","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b8","names":["Face pull / reverse fly"],"sets":2,"min":12,"max":20,"step":2.5,"grp":"S3"},{"id":"b9","names":["Total abdominal machine"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"}]},"C":{"title":"Giorno C","sub":"Spalle, braccia e gambe","slots":[{"id":"c1","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"c2","names":["Leg press Pure Linear","Leg press Pure (Giubiasco)"],"sets":4,"min":10,"max":12,"step":10,"grp":""},{"id":"c3","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)","Panca inclinata 45° bilanciere (totale)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"c4","names":["Low row al rack, presa larga","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa larga"},{"id":"c5","names":["Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":1,"grp":""},{"id":"c6","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"c7","names":["Estensioni tricipiti sopra la testa"],"sets":3,"min":10,"max":15,"step":2,"grp":"S2"},{"id":"c8","names":["Leg extension"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"},{"id":"c9","names":["Calf raise alla leg press","Calf raise alla calf machine"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}]}};
+const DEFAULT_PLAN = {"A":{"title":"Giorno A","sub":"Petto e gambe","slots":[{"id":"a1","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":4,"min":6,"max":8,"step":5,"grp":""},{"id":"a2","names":["Leg press Pure Linear","Leg press Pure (Giubiasco)"],"sets":4,"min":8,"max":10,"step":10,"grp":""},{"id":"a3","names":["Lat machine"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"a4","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)","Panca inclinata 45° bilanciere (totale)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"a5","names":["Leg curl seduto"],"sets":3,"min":10,"max":15,"step":2.5,"grp":"S2"},{"id":"a6","names":["Alzate laterali al rack","Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":2.5,"grp":"S2"},{"id":"a7","names":["Pushdown tricipiti al rack"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"},{"id":"a8","names":["Calf raise alla calf machine","Calf raise alla leg press"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}],"short":"Petto"},"B":{"title":"Giorno B","sub":"Schiena e catena posteriore","slots":[{"id":"b1","names":["Pulldown Pure (totale)","Pulldown Technogym","Lat machine"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"b2","names":["Hip thrust","Hip thrust a carrucola"],"sets":4,"min":8,"max":10,"step":5,"grp":""},{"id":"b3","names":["Low row al rack, triangolo","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa stretta"},{"id":"b4","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"b5","names":["Leg curl prono","Leg curl seduto"],"sets":3,"min":10,"max":15,"step":2.5,"grp":""},{"id":"b6","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b7","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b8","names":["Face pull / reverse fly"],"sets":2,"min":12,"max":20,"step":2.5,"grp":"S3"},{"id":"b9","names":["Total abdominal machine"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"}],"short":"Schiena"},"C":{"title":"Giorno C","sub":"Spalle, braccia e gambe","slots":[{"id":"c1","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"c2","names":["Leg press Pure Linear","Leg press Pure (Giubiasco)"],"sets":4,"min":10,"max":12,"step":10,"grp":""},{"id":"c3","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)","Panca inclinata 45° bilanciere (totale)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"c4","names":["Low row al rack, presa larga","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa larga"},{"id":"c5","names":["Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":1,"grp":""},{"id":"c6","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"c7","names":["Estensioni tricipiti sopra la testa"],"sets":3,"min":10,"max":15,"step":2,"grp":"S2"},{"id":"c8","names":["Leg extension"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"},{"id":"c9","names":["Calf raise alla leg press","Calf raise alla calf machine"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}],"short":"Spalle"}};
 /* nomi vecchi -> nomi uniformi (esercizio + macchina). Si applica da solo ai dati salvati e ai backup importati. */
 const RENAME = {"Chest press gialla (kg per lato)":"Chest press Pure (kg per lato)","A2 Chest press gialla (kg per lato)":"Chest press Pure (kg per lato)","Chest press presa stretta":"Chest press Technogym, presa stretta","Chest press presa normale":"Chest press Technogym, presa normale","Incline chest press":"Incline chest press Pure (kg per lato)","B2 Panca inclinata 30°":"Panca inclinata 30° manubri","A1 Panca inclinata 30°":"Panca inclinata 30° manubri","Pulldown gialla (totale)":"Pulldown Pure (totale)","Pulldown Pure Technogym":"Pulldown Pure (totale)","Pulldown machine":"Pulldown Technogym","B1 Lat machine":"Lat machine","A1 Low row cavo basso, triangolo":"Low row al rack, triangolo","A2 Low row cavo basso, presa larga":"Low row al rack, presa larga","Low row cavi":"Low row Technogym","Row Pure Technogym presa larga (kg per lato)":"Row Pure (kg per lato)","Row Pure Technogym presa stretta (kg per lato)":"Row Pure (kg per lato)","C1 Face pull / reverse fly":"Face pull / reverse fly","B1 Shoulder press gialla (kg per lato)":"Shoulder press Pure (kg per lato)","Shoulder press":"Shoulder press Technogym","C2 Alzate laterali ai cavi":"Alzate laterali al rack","Curl bilanciere":"Curl bilanciere dritto (totale)","B2 Curl bilanciere":"Curl bilanciere dritto (totale)","B1 Curl bilanciere":"Curl bilanciere dritto (totale)","C1 Pushdown tricipiti":"Pushdown tricipiti al rack","B2 Estensioni tricipiti sopra la testa":"Estensioni tricipiti sopra la testa","Leg press":"Leg press Pure Linear","C1 Leg curl":"Leg curl seduto","C1 Leg extension":"Leg extension","Calf raise (calf machine)":"Calf raise alla calf machine","Calf raise sulla leg press (subito dopo)":"Calf raise alla leg press","C2 Total Abdominal Machine":"Total abdominal machine","Chest press a cavi, presa normale":"Chest press Technogym, presa normale","Chest press a cavi, presa stretta":"Chest press Technogym, presa stretta","Pulldown a cavi":"Pulldown Technogym","Low row a cavi":"Low row Technogym","Shoulder press a cavi":"Shoulder press Technogym","Low row al cavo, triangolo":"Low row al rack, triangolo","Low row al cavo, presa larga":"Low row al rack, presa larga","Alzate laterali al cavo":"Alzate laterali al rack","Pushdown tricipiti al cavo":"Pushdown tricipiti al rack","Pulldown al cavo":"Pulldown al rack","Lat machine presa neutra (barra corta)":"Lat machine","Row Pure, presa stretta (kg per lato)":"Row Pure (kg per lato)","Row Pure, presa larga (kg per lato)":"Row Pure (kg per lato)","Incline chest press Pure":"Incline chest press Pure (kg per lato)"};
 /* correzioni puntuali per data (seduta del 20.11: shoulder press a cavi, curl con bilanciere dritto) */
@@ -285,7 +321,17 @@ function gripChips(name, cur, onPick){
   return row;
 }
 const SEED = [];
-const DAYS = ["A","B","C"];
+/* la scheda si puo' modificare dall'app: la versione dell'utente sta sul telefono e nel backup */
+const PLAN_KEY = "registro-palestra-plan";
+const DAY_POOL = ["A","B","C","E","F"]; /* G, D e P restano ai giorni del programma vecchio */
+const clone = o => JSON.parse(JSON.stringify(o));
+function validPlan(p){ return !!p && typeof p === "object" && !Array.isArray(p) && Object.keys(p).length > 0 && Object.keys(p).every(k => DAY_POOL.includes(k)) && Object.values(p).every(d => d && Array.isArray(d.slots) && d.slots.length && d.slots.every(s => s && s.id && Array.isArray(s.names) && s.names.length && s.sets > 0 && s.min > 0 && s.max >= s.min && s.step > 0)); }
+function fixPlanNames(p){ Object.values(p).forEach(d => d.slots.forEach(s => { s.names = [...new Set(s.names.map(n => RENAME[n] || n))]; })); return p; }
+function loadPlan(){ try { const p = JSON.parse(localStorage.getItem(PLAN_KEY) || "null"); if (validPlan(p)) return fixPlanNames(p); } catch (e) {} return clone(DEFAULT_PLAN); }
+let PLAN = loadPlan();
+let DAYS = Object.keys(PLAN);
+function savePlan(p){ PLAN = p; DAYS = Object.keys(PLAN); try { if (JSON.stringify(p) === JSON.stringify(DEFAULT_PLAN)) localStorage.removeItem(PLAN_KEY); else localStorage.setItem(PLAN_KEY, JSON.stringify(p)); } catch (e) {} }
+function shortOf(d){ return (PLAN[d] && PLAN[d].short) || ("Giorno " + d); }
 
 /* ---------- logica (testabile senza interfaccia) ---------- */
 /*LOGIC_START*/
@@ -346,9 +392,9 @@ function target(slot, day, name){
 function nextDay(){
   const ss = sortedSessions();
   const last = {}; ss.forEach(s => { last[s.day] = s.date; });
-  const latestDay = ss.length ? ss[ss.length - 1].day : "C";
-  const idx = DAYS.indexOf(latestDay);
-  const order = [1,2,3].map(k => DAYS[(idx + k) % 3]);
+  const latestDay = ss.length ? ss[ss.length - 1].day : DAYS[DAYS.length - 1];
+  const idx = DAYS.indexOf(latestDay), n = DAYS.length;
+  const order = DAYS.map((_, k) => DAYS[(idx + 1 + k + n) % n]);
   return order.sort((a,b) => (last[a]||"") < (last[b]||"") ? -1 : (last[a]||"") > (last[b]||"") ? 1 : 0)[0];
 }
 function fmtDate(iso){ const [y,m,d] = iso.split("-"); return d + "." + m + "." + y.slice(2); }
@@ -372,7 +418,6 @@ function sheetText(day){
 
 /* ---------- interfaccia ---------- */
 const ui = { tab: "next", day: null, logDay: null, date: todayIso(), hist: null, place: (() => { try { return PLACES[localStorage.getItem(PLACE_KEY)] ? localStorage.getItem(PLACE_KEY) : "B"; } catch (e) { return "B"; } })() };
-const SHORT = { A: "Petto", B: "Schiena", C: "Spalle" };
 const ICONS = {
   next: '<path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/>',
   log: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
@@ -386,6 +431,10 @@ const ICONS = {
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   play: '<path d="M6 3l14 9-14 9z"/>',
   down: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  dn: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
   upl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>'
 };
 function icon(name){
@@ -431,16 +480,16 @@ function lastDates(){ const last = {}; sortedSessions().forEach(s => { last[s.da
 function renderNav(){
   const nav = document.getElementById("nav"); nav.textContent = "";
   [["next","Prossima"],["log","Seduta"],["hist","Storico"],["data","Dati"]].forEach(([k,l]) => {
-    nav.append(h("button", { "aria-current": ui.tab === k ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
+    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && ui.tab === "plan") ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
       h("span", { class: "ic" }, icon(k)), h("span", { text: l })));
   });
 }
 function daySel(current, onPick){
   const last = lastDates(), sug = nextDay();
-  return h("div", { class: "days", role: "group", "aria-label": "Giorno" }, DAYS.map(d => h("button", { class: "day", "data-day": d, "aria-pressed": String(d === current), onclick: () => onPick(d) },
+  return h("div", { class: "days", role: "group", "aria-label": "Giorno", style: "grid-template-columns:repeat(" + DAYS.length + ",1fr)" }, DAYS.map(d => h("button", { class: "day", "data-day": d, "aria-pressed": String(d === current), onclick: () => onPick(d) },
     h("span", { class: "plate", text: d }),
     d === sug && state.sessions.length ? h("span", { class: "next", title: "Prossima", "aria-label": "prossima" }) : null,
-    h("span", { style: "min-width:0;max-width:100%" }, h("strong", { text: SHORT[d] }), h("small", { text: last[d] ? "ultima " + shortDate(last[d]) : "mai fatta" })))));
+    h("span", { style: "min-width:0;max-width:100%" }, h("strong", { text: shortOf(d) }), h("small", { text: last[d] ? "ultima " + shortDate(last[d]) : "mai fatta" })))));
 }
 /* raggruppa gli slot consecutivi dello stesso superset */
 function groups(p){
@@ -478,7 +527,7 @@ function viewNext(){
   view.append(h("section", { class: "hero" },
     h("p", { class: "eyebrow" }, h("span", { class: "dot" }), day === nextDay() ? "Prossima seduta" : "Scheda"),
     h("h2", { text: p.title }),
-    h("p", {}, h("b", { text: p.sub }), h("br"), p.slots.length + " esercizi" + (last ? " · ultima volta " + shortDate(last) + ", " + ago(last) : ""))));
+    h("p", {}, h("b", { text: p.sub }), h("br"), p.slots.length + (p.slots.length === 1 ? " esercizio" : " esercizi") + (last ? " · ultima volta " + shortDate(last) + ", " + ago(last) : ""))));
   groups(p).forEach(g => view.append(groupEl(g, (sl, i) => {
     const name = slotVariant(day, sl), t = target(sl, day, name);
     const foot = h("div", { class: "ex-foot" });
@@ -626,14 +675,17 @@ function chart(rows){
 
 function viewData(){
   setDay(nextDay());
-  const json = JSON.stringify({ sessions: sortedSessions() });
+  const json = JSON.stringify({ sessions: sortedSessions(), plan: PLAN });
   const out = h("textarea", { id: "exp", readonly: true, "aria-label": "Backup", value: json });
   const inp = h("textarea", { id: "imp", placeholder: "Incolla qui un backup per ripristinarlo", "aria-label": "Testo del backup da ripristinare" });
   const file = h("input", { type: "file", accept: ".json,application/json,text/plain", hidden: true, onchange: async e => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
     try { restoreBackup(await f.text()); } catch (err) { toast("File non leggibile"); }
   }});
-  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Dati" }), h("h2", { text: "Backup" }), h("p", { text: sessionsCount() })),
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Dati" }), h("h2", { text: "Scheda e backup" })),
+    h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "La tua scheda" }), h("p", { text: DAYS.map(d => d + " " + shortOf(d) + " (" + PLAN[d].slots.length + ")").join(" · ") })),
+      h("button", { class: "btn", onclick: openPlanEditor }, icon("log"), "Modifica scheda")),
+    h("h3", { text: "Backup" }), h("p", { class: "small", text: sessionsCount() }),
     h("p", { class: "small", text: "I dati restano solo su questo telefono. Salva un backup ogni tanto: se cancelli i dati del browser, lo storico si perde." }),
     h("div", { class: "actions" },
       h("button", { class: "btn", onclick: () => {
@@ -654,8 +706,10 @@ function restoreBackup(text){
     const d = JSON.parse(text);
     if (!d || !Array.isArray(d.sessions) || !d.sessions.every(s => s.date && s.day && Array.isArray(s.items))) throw new Error("formato");
     migrateNames(d.sessions);
-    if (state.sessions.length && !confirm("Sostituire le " + state.sessions.length + " sedute attuali con le " + d.sessions.length + " del backup?")) return;
-    state.sessions = d.sessions; persist(); toast("Backup ripristinato: " + d.sessions.length + " sedute"); ui.day = null; ui.tab = "next"; render();
+    const plan = validPlan(d.plan) ? fixPlanNames(d.plan) : null;
+    if (state.sessions.length && !confirm("Sostituire le " + state.sessions.length + " sedute attuali con le " + d.sessions.length + " del backup" + (plan ? " (scheda compresa)" : "") + "?")) return;
+    if (plan) savePlan(plan);
+    state.sessions = d.sessions; persist(); toast("Backup ripristinato: " + d.sessions.length + " sedute" + (plan ? " e scheda" : "")); ui.day = null; ui.tab = "next"; render();
   } catch (e) { toast("Backup non valido"); }
 }
 function sessionsCount(){ return state.sessions.length ? state.sessions.length + " sedute registrate dal " + fmtDate(sortedSessions()[0].date) + "." : "Nessuna seduta registrata."; }
@@ -671,6 +725,7 @@ async function copyText(text){
 /* Superset: si fanno A1 e A2 una serie ciascuno, poi si conferma e parte il recupero. Esercizi singoli: recupero dopo ogni serie.
    Recupero: 2:30 sui due multiarticolari d'apertura, 1:30 sul resto (come dalla guida della scheda). */
 const RUN_KEY = "registro-palestra-run";
+function syncRun(){ const r = ui.run; if (!r) return; if (!PLAN[r.day]){ ui.run = null; saveRun(); return; } PLAN[r.day].slots.forEach(sl => { if (!r.ex[sl.id]) r.ex[sl.id] = { name: slotVariant(r.day, sl, r.place || "B"), sets: [] }; }); r.g = Math.min(r.g, groups(PLAN[r.day]).length); }
 function loadRun(){ try { const r = JSON.parse(localStorage.getItem(RUN_KEY) || "null"); if (r && PLAN[r.day] && r.ex){ Object.values(r.ex).forEach(e => { if (OLDGRIP[e.name] && !e.grip) e.grip = OLDGRIP[e.name]; if (RENAME[e.name]) e.name = RENAME[e.name]; }); ui.run = r; } } catch (e) {} }
 function saveRun(){ try { if (ui.run) localStorage.setItem(RUN_KEY, JSON.stringify(ui.run)); else localStorage.removeItem(RUN_KEY); } catch (e) {} }
 function restFor(g){ return g.items.length === 1 && g.items[0].i < 2 ? 150 : 90; }
@@ -743,6 +798,7 @@ function stepper(label, value, step, decimal, suffix){
 
 let runFields = [];
 function viewRun(){
+  syncRun(); if (!ui.run) return viewLog();
   const run = ui.run, p = PLAN[run.day], gs = groups(p); setDay(run.day); keepAwake(true);
   if (run.g >= gs.length) return viewSummary();
   const g = gs[run.g];
@@ -876,11 +932,150 @@ function viewSummary(){
     } }, icon("check"), "Salva seduta"))));
 }
 
+/* ---------- editor della scheda ---------- */
+function openPlanEditor(){
+  const d = clone(PLAN);
+  Object.values(d).forEach(day => day.slots.forEach((s, i) => { const nx = day.slots[i + 1]; s.link = !!(s.grp && nx && nx.grp === s.grp); }));
+  ui.draft = d; ui.editDay = ui.editDay && d[ui.editDay] ? ui.editDay : DAYS[0]; ui.open = null;
+  ui.tab = "plan"; render(); window.scrollTo(0, 0);
+}
+function planFromDraft(d){
+  const out = {};
+  Object.entries(d).forEach(([k, day]) => {
+    let g = 0;
+    const slots = day.slots.map((s, i) => {
+      const prev = day.slots[i - 1], last = i === day.slots.length - 1;
+      const o = { id: s.id, names: s.names.filter(Boolean), sets: +s.sets, min: +s.min, max: +s.max, step: +s.step, grp: "" };
+      if (s.grip) o.grip = s.grip;
+      if (prev && prev.link) o.grp = out[k + "_last"];
+      else if (s.link && !last){ g++; o.grp = "S" + g; }
+      out[k + "_last"] = o.grp;
+      return o;
+    });
+    delete out[k + "_last"];
+    out[k] = { title: (day.title || "").trim() || "Giorno " + k, sub: (day.sub || "").trim(), short: (day.short || "").trim() || "Giorno " + k, slots };
+  });
+  return out;
+}
+function newSlotId(d, day){ const used = new Set(Object.values(d).flatMap(x => x.slots.map(s => s.id))); let n = 1; while (used.has(day.toLowerCase() + "n" + n)) n++; return day.toLowerCase() + "n" + n; }
+function pickName(current, onPick, label){
+  const names = [...new Set([...allNames(), ...Object.values(ui.draft).flatMap(x => x.slots.flatMap(s => s.names))])].filter(Boolean).sort((a, b) => a.localeCompare(b, "it"));
+  const sel = h("select", { "aria-label": label },
+    current ? null : h("option", { value: "", text: label === "Aggiungi alternativa" ? "+ Aggiungi alternativa…" : "Scegli esercizio…" }),
+    names.map(n => h("option", { value: n, text: nameParts(n).label + (nameParts(n).unit ? " (" + nameParts(n).unit + ")" : "") })),
+    h("option", { value: "__new", text: "+ Nuovo esercizio…" }));
+  sel.value = current || "";
+  sel.addEventListener("change", () => {
+    let v = sel.value;
+    if (v === "__new"){
+      v = (prompt("Nome del nuovo esercizio (es. \"Panca piana bilanciere (totale)\" o \"Rematore manubrio (kg per lato)\")") || "").trim();
+      if (!v){ sel.value = current || ""; return; }
+    }
+    onPick(v); render();
+  });
+  return sel;
+}
+function numField(label, value, onSet, opts){
+  const id = "pf-" + label.replace(/\W/g, "") + "-" + Math.random().toString(36).slice(2, 7);
+  return h("label", { class: "pfield", for: id }, h("span", { text: label }),
+    h("input", { id, type: "number", inputmode: opts && opts.dec ? "decimal" : "numeric", min: String((opts && opts.min) || 1), max: "99", step: opts && opts.dec ? "0.5" : "1", value: String(value),
+      onchange: e => { const n = Number(String(e.target.value).replace(",", ".")); if (Number.isFinite(n) && n > 0){ onSet(n); } render(); } }));
+}
+function viewPlan(){
+  const d = ui.draft; if (!d){ ui.tab = "data"; return render(); }
+  const keys = Object.keys(d);
+  if (!d[ui.editDay]) ui.editDay = keys[0];
+  const dk = ui.editDay, day = d[dk]; setDay(dk);
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Dati · Scheda" }), h("h2", { text: "Modifica scheda" }),
+    h("p", { text: "Le modifiche valgono dalle prossime sedute. Lo storico resta com'è." })));
+  if (ui.run) view.append(h("div", { class: "hint", style: "margin:0 0 12px" }, icon("warn"), "Hai una seduta in corso: se togli un esercizio che stai facendo, le sue serie non verranno salvate."));
+  // giorni
+  view.append(h("div", { class: "place plan-days", role: "group", "aria-label": "Giorno da modificare" },
+    keys.map(k => h("button", { type: "button", class: "chip" + (k === dk ? " on" : ""), "aria-pressed": String(k === dk), onclick: () => { ui.editDay = k; ui.open = null; render(); } }, k + " · " + (d[k].short || "…"))),
+    keys.length < DAY_POOL.length ? h("button", { type: "button", class: "chip", onclick: () => {
+      const k = DAY_POOL.find(x => !d[x]);
+      d[k] = { title: "Giorno " + k, sub: "", short: "Nuovo", slots: [] };
+      ui.editDay = k; ui.open = null; render();
+    } }, icon("plus"), "Giorno") : null));
+  // nome del giorno
+  const txt = (label, key, ph) => h("label", { class: "pfield wide" }, h("span", { text: label }),
+    h("input", { type: "text", value: day[key] || "", placeholder: ph, maxlength: "40", onchange: e => { day[key] = e.target.value; render(); } }));
+  view.append(h("div", { class: "card plan-day" }, txt("Nome breve (sul pulsante del giorno)", "short", "es. Petto"), txt("Titolo", "title", "es. Giorno A"), txt("Descrizione", "sub", "es. Petto e gambe")));
+  // esercizi
+  view.append(h("h3", { text: "Esercizi del giorno " + dk }));
+  if (!day.slots.length) view.append(h("div", { class: "empty" }, h("b", { text: "Nessun esercizio" }), h("p", { text: "Aggiungi il primo esercizio qui sotto." })));
+  day.slots.forEach((s, i) => {
+    const open = ui.open === s.id, main = s.names[0];
+    const sum = s.sets + " serie · " + s.min + "–" + s.max + " rip. · ±" + fmtNum(s.step) + " kg" + (s.link && i < day.slots.length - 1 ? " · superset col successivo" : "");
+    const card = h("article", { class: "card pslot" + (open ? " open" : "") + (s.link && i < day.slots.length - 1 ? " linked" : "") },
+      h("button", { type: "button", class: "pslot-head", "aria-expanded": String(open), onclick: () => { ui.open = open ? null : s.id; render(); } },
+        h("span", { class: "idx", text: String(i + 1).padStart(2, "0") }),
+        h("span", { class: "pslot-t" }, h("b", { text: main ? nameParts(main).label : "Esercizio da scegliere" }), h("small", { text: sum })),
+        icon("chev")));
+    if (open){
+      const body = h("div", { class: "pslot-body" });
+      body.append(h("label", { class: "pfield wide" }, h("span", { text: "Esercizio" }), pickName(main, v => { s.names[0] = v; s.names = [...new Set(s.names)]; }, "Esercizio")));
+      const alts = s.names.slice(1);
+      body.append(h("div", { class: "pfield wide" }, h("span", { text: "Alternative (altre macchine o l'altra palestra)" }),
+        alts.length ? h("div", { class: "alts" }, alts.map(a => h("span", { class: "alt" }, nameParts(a).label,
+          h("button", { type: "button", "aria-label": "Togli " + nameParts(a).label, onclick: () => { s.names = s.names.filter(x => x !== a); render(); } }, icon("x"))))) : null,
+        main ? pickName("", v => { if (!s.names.includes(v)) s.names.push(v); }, "Aggiungi alternativa") : null));
+      body.append(h("div", { class: "pgrid" },
+        numField("Serie", s.sets, n => { s.sets = Math.round(n); }),
+        numField("Rip. minime", s.min, n => { s.min = Math.round(n); if (s.max < s.min) s.max = s.min; }),
+        numField("Rip. massime", s.max, n => { s.max = Math.max(Math.round(n), s.min); })));
+      body.append(h("div", { class: "pfield wide" }, h("span", { text: "Aumento di peso (pulsanti + e −)" }),
+        h("div", { class: "grips", style: "margin:0" }, [1, 2, 2.5, 5, 10].map(v => h("button", { type: "button", class: "chip" + (+s.step === v ? " on" : ""), onclick: () => { s.step = v; render(); } }, fmtNum(v) + " kg")))));
+      if (i < day.slots.length - 1) body.append(h("label", { class: "pcheck" },
+        h("input", { type: "checkbox", checked: !!s.link, onchange: e => { s.link = e.target.checked; render(); } }),
+        h("span", {}, "In superset con il successivo", h("small", { text: "Alterni una serie per esercizio, poi parte il recupero." }))));
+      const move = dir => { const j = i + dir; if (j < 0 || j >= day.slots.length) return; [day.slots[i], day.slots[j]] = [day.slots[j], day.slots[i]]; render(); };
+      body.append(h("div", { class: "run-links" },
+        h("button", { type: "button", class: "chip", disabled: i === 0, onclick: () => move(-1) }, icon("up"), "Su"),
+        h("button", { type: "button", class: "chip", disabled: i === day.slots.length - 1, onclick: () => move(1) }, icon("dn"), "Giù"),
+        h("button", { type: "button", class: "chip danger", onclick: () => {
+          if (!confirm("Togliere \"" + (main ? nameParts(main).label : "questo esercizio") + "\" dal giorno " + dk + "? Lo storico resta.")) return;
+          day.slots.splice(i, 1); ui.open = null; render();
+        } }, icon("trash"), "Togli")));
+      card.append(body);
+    }
+    view.append(card);
+  });
+  view.append(h("button", { class: "btn ghost full", style: "margin-top:4px", onclick: () => {
+    const id = newSlotId(d, dk); day.slots.push({ id, names: [], sets: 3, min: 8, max: 12, step: 2.5, grp: "", link: false }); ui.open = id; render();
+    setTimeout(() => { const c = view.querySelector(".pslot.open"); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" }); }, 0);
+  } }, icon("plus"), "Aggiungi esercizio"));
+  // azioni sul giorno e ripristino
+  view.append(h("div", { class: "run-links", style: "margin-top:20px" },
+    keys.length > 1 ? h("button", { type: "button", class: "chip danger", onclick: () => {
+      if (!confirm("Eliminare il giorno " + dk + " (" + (day.short || "") + ") dalla scheda? Le sedute già fatte restano nello storico.")) return;
+      delete d[dk]; ui.editDay = Object.keys(d)[0]; ui.open = null; render();
+    } }, icon("trash"), "Elimina giorno " + dk) : null,
+    h("button", { type: "button", class: "chip", onclick: () => {
+      if (!confirm("Ripristinare la scheda originale? Le tue modifiche alla scheda andranno perse (lo storico no).")) return;
+      ui.draft = null; savePlan(clone(DEFAULT_PLAN)); openPlanEditor(); toast("Scheda originale ripristinata");
+    } }, "Ripristina scheda originale")));
+  view.append(h("div", { class: "dock" }, h("div", {},
+    h("button", { class: "btn ghost", onclick: () => { ui.draft = null; ui.tab = "data"; render(); window.scrollTo(0, 0); } }, "Annulla"),
+    h("button", { class: "btn day-btn", onclick: () => {
+      for (const [k, x] of Object.entries(d)){
+        if (!x.slots.length){ ui.editDay = k; render(); toast("Il giorno " + k + " non ha esercizi"); return; }
+        const bad = x.slots.find(s => !s.names[0]);
+        if (bad){ ui.editDay = k; ui.open = bad.id; render(); toast("Scegli l'esercizio mancante nel giorno " + k); return; }
+      }
+      const p = planFromDraft(d);
+      if (!validPlan(p)){ toast("Controlla serie e ripetizioni"); return; }
+      savePlan(p); syncRun(); ui.draft = null; ui.day = null; ui.logDay = null; ui.tab = "next"; render(); window.scrollTo(0, 0);
+      toast("Scheda salvata");
+    } }, icon("check"), "Salva scheda"))));
+}
+
 function render(){
   view.textContent = ""; renderNav();
   if (ui.tab === "next") viewNext();
   else if (ui.tab === "log") { if (ui.run) viewRun(); else viewLog(); }
   else if (ui.tab === "hist") viewHist();
+  else if (ui.tab === "plan") viewPlan();
   else viewData();
 }
 
