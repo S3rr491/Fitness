@@ -51,6 +51,8 @@
 [data-day="A"]{--day:var(--plate-a);--on-day:var(--on-a);--tint:var(--tint-a)}
 [data-day="B"]{--day:var(--plate-b);--on-day:var(--on-b);--tint:var(--tint-b)}
 [data-day="C"]{--day:var(--plate-c);--on-day:var(--on-c);--tint:var(--tint-c)}
+/* sedute del programma precedente (G gambe, D dorso, P petto): disco neutro */
+.plate[data-day="G"],.plate[data-day="D"],.plate[data-day="P"]{--day:var(--line-2);--on-day:var(--ink)}
 
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
@@ -538,7 +540,7 @@ function viewHist(){
   view.append(h("div", { class: "card" }, chart(rows)));
   const list = h("div", { class: "rows" });
   rows.slice().reverse().forEach(r => list.append(h("div", { class: "row" },
-    h("span", { class: "plate", "data-day": r.day, text: r.day }),
+    h("span", { class: "plate", "data-day": r.day, text: r.day, title: ({ G: "Programma precedente: gambe", D: "Programma precedente: dorso", P: "Programma precedente: petto" })[r.day] || "Giorno " + r.day }),
     h("div", { class: "when" }, fmtDate(r.date), h("small", {}, repsEl(r.reps), r.note ? " " + r.note : "")),
     h("div", { class: "kg" }, fmtNum(r.load), h("span", { text: "kg" })))));
   view.append(h("div", { class: "card" }, list));
@@ -559,7 +561,7 @@ function chart(rows){
     svg.append(el("polyline", { points: pts.join(" "), class: "ln" }));
   }
   const col = { A: "var(--plate-a)", B: "var(--plate-b)", C: "var(--plate-c)" };
-  rows.forEach((r,i) => svg.append(el("circle", { cx: x(i), cy: y(r.load), r: 4.5, fill: col[r.day], stroke: "var(--surface)", "stroke-width": 2 })));
+  rows.forEach((r,i) => svg.append(el("circle", { cx: x(i), cy: y(r.load), r: 4.5, fill: col[r.day] || "var(--muted)", stroke: "var(--surface)", "stroke-width": 2 })));
   svg.append(el("text", { x: x(0), y: H - 6, "text-anchor": rows.length === 1 ? "middle" : "start" }, fmtDate(rows[0].date)));
   if (rows.length > 1) svg.append(el("text", { x: x(rows.length - 1), y: H - 6, "text-anchor": "end" }, fmtDate(rows[rows.length - 1].date)));
   return svg;
