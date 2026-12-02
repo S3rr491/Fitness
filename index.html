@@ -219,7 +219,7 @@ function viewNext(){
   const day = ui.day || nextDay();
   const p = PLAN[day];
   view.append(daySeg(day, d => { ui.day = d; render(); }));
-  if (!state.sessions.length) view.append(h("div", { class: "card" }, h("div", { class: "name", text: "Nessuna seduta registrata" }), h("div", { class: "meta", text: "Se hai un backup, incollalo nella scheda Dati. Altrimenti inizia la prima seduta: i carichi li scegli tu." })));
+  if (!state.sessions.length) view.append(h("div", { class: "card" }, h("div", { class: "name", text: "Nessuna seduta registrata" }), h("div", { class: "meta", text: "Se hai un backup, importalo dalla scheda Dati. Altrimenti inizia la prima seduta: i carichi li scegli tu." })));
   view.append(h("h2", { text: p.title + " · " + p.sub }));
   p.slots.forEach(sl => {
     const name = slotVariant(day, sl);
@@ -340,18 +340,32 @@ function viewData(){
   const json = JSON.stringify({ sessions: sortedSessions() });
   const out = h("textarea", { id: "exp", readonly: true, "aria-label": "Backup", value: json });
   const inp = h("textarea", { id: "imp", placeholder: "Incolla qui un backup per ripristinarlo", "aria-label": "Importa" });
+  const file = h("input", { type: "file", accept: ".json,application/json,text/plain", hidden: true, onchange: async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try { restoreBackup(await f.text()); } catch (err) { toast("File non leggibile"); }
+  }});
   view.append(h("h2", { text: "Backup" }),
     h("p", { class: "small", text: "I dati si salvano da soli nel tuo spazio privato. Questa copia serve solo come sicurezza." }),
-    out, h("div", { class: "actions" }, h("button", { class: "btn alt", text: "Copia backup", onclick: () => copyText(json) })),
+    out, h("div", { class: "actions" },
+      h("button", { class: "btn alt", text: "Copia backup", onclick: () => copyText(json) }),
+      h("button", { class: "btn alt", text: "Salva file", onclick: () => {
+        const a = h("a", { href: URL.createObjectURL(new Blob([json], { type: "application/json" })), download: "backup-palestra-" + todayIso() + ".json" });
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }})),
     h("h2", { style: "margin-top:20px", text: "Ripristina" }), inp,
-    h("div", { class: "actions" }, h("button", { class: "btn alt", text: "Ripristina dal backup", onclick: () => {
-      try {
-        const d = JSON.parse(inp.value);
-        if (!d || !Array.isArray(d.sessions) || !d.sessions.every(s => s.date && s.day && Array.isArray(s.items))) throw new Error("formato");
-        state.sessions = d.sessions; persist(); toast("Backup ripristinato"); ui.tab = "next"; render();
-      } catch (e) { toast("Backup non valido"); }
-    }})),
+    h("div", { class: "actions" },
+      h("button", { class: "btn alt", text: "Ripristina dal testo", onclick: () => restoreBackup(inp.value) }),
+      h("button", { class: "btn alt", text: "Importa file", onclick: () => file.click() })),
+    file,
     h("p", { class: "small", style: "margin-top:14px", text: sessionsCount() }));
+}
+function restoreBackup(text){
+  try {
+    const d = JSON.parse(text);
+    if (!d || !Array.isArray(d.sessions) || !d.sessions.every(s => s.date && s.day && Array.isArray(s.items))) throw new Error("formato");
+    if (state.sessions.length && !confirm("Sostituire le " + state.sessions.length + " sedute attuali con le " + d.sessions.length + " del backup?")) return;
+    state.sessions = d.sessions; persist(); toast("Backup ripristinato: " + d.sessions.length + " sedute"); ui.day = null; ui.tab = "next"; render();
+  } catch (e) { toast("Backup non valido"); }
 }
 function sessionsCount(){ return state.sessions.length + " sedute registrate dal " + (state.sessions.length ? fmtDate(sortedSessions()[0].date) : "-") + "."; }
 
