@@ -198,6 +198,42 @@ nav button[aria-current="page"] span.ic{background:var(--chalk);color:var(--on-c
 #toast.show{opacity:1;transform:translate(-50%,0)}
 :focus-visible{outline:2.5px solid var(--day,var(--ink));outline-offset:2px}
 @media (max-width:360px){.hero h2{font-size:34px}.big{font-size:38px}.target,.ex-foot,.sets,.log-row,.log-goal{margin-left:0}.day{padding:10px}}
+/* allenamento guidato */
+.run-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:4px 0 12px}
+.run-title{font:850 30px/1 var(--f);font-stretch:112%;text-transform:uppercase;margin:0}
+.run-sub{margin:6px 0 0;color:var(--muted);font-size:14px}
+.progress{display:flex;gap:4px;margin:0 0 16px}
+.progress i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.progress i.on{background:var(--day);opacity:.45}
+.progress i.now{background:var(--day)}
+.rest{background:var(--day);color:var(--on-day);border-radius:var(--radius);padding:16px;margin:0 0 12px}
+.rest-head{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.rest-next{font-weight:600;letter-spacing:0;text-transform:none;opacity:.85;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rest-time{font:800 88px/1 var(--f);font-stretch:75%;letter-spacing:-.02em;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+.rest-track{height:6px;border-radius:3px;background:color-mix(in srgb,var(--on-day) 22%,transparent);overflow:hidden}
+.rest-track i{display:block;height:100%;background:var(--on-day);transform-origin:left;transition:transform .25s linear}
+.rest-actions{display:flex;gap:8px;margin-top:14px}
+.rest-actions .chip{flex:1;justify-content:center;border-color:color-mix(in srgb,var(--on-day) 45%,transparent);color:var(--on-day);min-height:44px}
+.rest-actions .chip.strong{background:var(--on-day);color:var(--day);border-color:transparent}
+.run-card.is-done{opacity:.6}
+.set-chips{display:flex;gap:6px;margin:12px 0 0 32px;flex-wrap:wrap}
+.set-chip{display:flex;flex-direction:column;align-items:center;min-width:56px;padding:6px 8px;border-radius:10px;border:1.5px dashed var(--line-2);font:800 17px/1.1 var(--f);font-stretch:80%;color:var(--muted)}
+.set-chip small{font:700 10px/1.2 var(--f);letter-spacing:.06em;color:var(--muted)}
+.set-chip.done{border-style:solid;border-color:var(--line);background:var(--surface-2);color:var(--ink)}
+.set-chip.now{border-style:solid;border-color:var(--day);color:var(--ink);background:var(--tint)}
+.steppers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 0}
+.stepper{display:flex;flex-direction:column;gap:6px;min-width:0}
+.st-label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center}
+.st-row{display:grid;grid-template-columns:44px 1fr 44px;gap:4px;align-items:stretch}
+.st-row input{height:56px;padding:0 2px;text-align:center;font:800 28px/1 var(--f);font-stretch:78%}
+.st-btn{border:1.5px solid var(--line-2);background:var(--surface);border-radius:var(--radius-sm);font-size:24px;font-weight:600;color:var(--ink);display:grid;place-items:center}
+.st-btn:active{background:var(--surface-2)}
+.card .hint.up{margin-top:10px}
+.run-links{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 0}
+.guided{background:var(--tint);border:1.5px solid var(--day);border-radius:var(--radius);padding:16px;margin:0 0 16px}
+.guided b{display:block;font-size:18px;margin-bottom:4px}
+.guided p{margin:0 0 12px;color:var(--ink-2);font-size:15px}
+@media (max-width:360px){.set-chips{margin-left:0}.rest-time{font-size:72px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -400,7 +436,8 @@ function viewNext(){
   })));
   view.append(h("div", { class: "dock" }, h("div", {},
     h("button", { class: "btn ghost sq", "aria-label": "Copia scheda", title: "Copia scheda", onclick: () => copyText(sheetText(day)) }, icon("copy")),
-    h("button", { class: "btn day-btn", onclick: () => { ui.logDay = day; ui.tab = "log"; render(); window.scrollTo(0,0); } }, icon("play"), "Inizia giorno " + day))));
+    ui.run ? h("button", { class: "btn day-btn", "data-day": ui.run.day, onclick: () => { ui.tab = "log"; render(); window.scrollTo(0,0); } }, icon("play"), "Riprendi giorno " + ui.run.day)
+      : h("button", { class: "btn day-btn", onclick: () => beginRun(day) }, icon("play"), "Inizia giorno " + day))));
 }
 
 let fields = [];
@@ -408,6 +445,15 @@ function viewLog(){
   const day = ui.logDay || ui.day || nextDay(); ui.logDay = day; setDay(day);
   const p = PLAN[day]; fields = [];
   view.append(daySel(day, d => { ui.logDay = d; render(); }));
+  view.append(h("div", { class: "guided" }, h("b", { text: "Allenamento guidato" }),
+    h("p", { text: "Un esercizio alla volta: inserisci carico e ripetizioni, poi parte il recupero. Nei superset il recupero parte dopo entrambi gli esercizi." }),
+    h("button", { class: "btn day-btn full", onclick: () => beginRun(day) }, icon("play"), "Inizia giorno " + day)));
+  if (!ui.manual){
+    view.append(h("button", { class: "btn ghost full", onclick: () => { ui.manual = true; render(); } }, icon("log"), "Inserisci tutto a mano"),
+      h("p", { class: "small", style: "margin-top:8px;text-align:center", text: "Utile per registrare una seduta passata." }));
+    return;
+  }
+  view.append(h("h3", { text: "Inserimento manuale" }));
   view.append(h("div", { class: "datebar" }, h("label", { for: "dt", text: "Data" }),
     h("input", { id: "dt", type: "date", value: ui.date, onchange: e => { ui.date = e.target.value; } })));
   groups(p).forEach(g => view.append(groupEl(g, (sl, i) => {
@@ -464,7 +510,7 @@ function saveSession(){
   const idx = state.sessions.findIndex(s => s.day === day && s.date === date);
   const rec = { date, day, items };
   if (idx >= 0) state.sessions[idx] = rec; else state.sessions.push(rec);
-  persist();
+  persist(); ui.manual = false;
   ui.day = nextDay(); ui.tab = "next";
   render(); window.scrollTo(0,0);
   toast("Seduta salvata. Ecco la prossima.");
@@ -561,10 +607,212 @@ async function copyText(text){
   }
 }
 
+/* ---------- allenamento guidato: un esercizio (o un superset) alla volta, con recupero ---------- */
+/* Superset: si fanno A1 e A2 una serie ciascuno, poi si conferma e parte il recupero. Esercizi singoli: recupero dopo ogni serie.
+   Recupero: 2:30 sui due multiarticolari d'apertura, 1:30 sul resto (come dalla guida della scheda). */
+const RUN_KEY = "registro-palestra-run";
+function loadRun(){ try { const r = JSON.parse(localStorage.getItem(RUN_KEY) || "null"); if (r && PLAN[r.day] && r.ex) ui.run = r; } catch (e) {} }
+function saveRun(){ try { if (ui.run) localStorage.setItem(RUN_KEY, JSON.stringify(ui.run)); else localStorage.removeItem(RUN_KEY); } catch (e) {} }
+function restFor(g){ return g.items.length === 1 && g.items[0].i < 2 ? 150 : 90; }
+function fmtClock(s){ s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+function beginRun(day){
+  if (ui.run && ui.run.day === day){ ui.tab = "log"; render(); window.scrollTo(0,0); return; }
+  if (ui.run && runHasSets() && !confirm("C'è una seduta in corso del giorno " + ui.run.day + ". Vuoi scartarla e iniziare il giorno " + day + "?")) return;
+  const ex = {};
+  PLAN[day].slots.forEach(sl => { ex[sl.id] = { name: slotVariant(day, sl), sets: [] }; });
+  ui.run = { day, date: todayIso(), g: 0, ex, rest: null, started: Date.now() };
+  saveRun(); ui.tab = "log"; render(); window.scrollTo(0,0);
+}
+function runHasSets(){ return !!ui.run && Object.values(ui.run.ex).some(e => e.sets.length); }
+function slotDone(sl){ return ui.run.ex[sl.id].sets.length >= sl.sets; }
+
+/* schermo acceso durante l'allenamento, cosi' il timer suona */
+let wakeLock = null;
+async function keepAwake(on){
+  try {
+    if (on && !wakeLock && "wakeLock" in navigator){ wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); }
+    else if (!on && wakeLock){ await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && ui.run && ui.tab === "log") keepAwake(true); });
+let actx = null;
+function unlockAudio(){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) {} }
+function alarm(){
+  try {
+    if (actx) [0, .28, .56].forEach((t, i) => {
+      const o = actx.createOscillator(), g = actx.createGain(), s = actx.currentTime + t;
+      o.frequency.value = i === 2 ? 1320 : 880; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(.5, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + .2);
+      o.start(s); o.stop(s + .22);
+    });
+  } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate([300, 120, 300, 120, 500]);
+}
+setInterval(() => {
+  const r = ui.run && ui.run.rest; if (!r) return;
+  const left = (r.end - Date.now()) / 1000;
+  const t = document.getElementById("rest-time"), bar = document.getElementById("rest-bar");
+  if (t) t.textContent = fmtClock(left);
+  if (bar) bar.style.transform = "scaleX(" + Math.max(0, Math.min(1, left / r.total)) + ")";
+  if (left <= 0){ ui.run.rest = null; saveRun(); alarm(); endRestUI("Recupero finito: vai!"); }
+}, 250);
+function endRestUI(msg){
+  const p = document.getElementById("rest"); if (p) p.remove();
+  if (msg) toast(msg);
+  const first = view.querySelector(".run-card input"); if (first && msg) first.closest(".run-card").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function shiftRest(sec){
+  const r = ui.run.rest; if (!r) return;
+  r.end += sec * 1000; r.total = Math.max(r.total, (r.end - Date.now()) / 1000); saveRun();
+  if (r.end <= Date.now()){ ui.run.rest = null; saveRun(); endRestUI(); }
+}
+
+function stepper(label, value, step, decimal){
+  const inp = h("input", { type: decimal ? "text" : "number", inputmode: decimal ? "decimal" : "numeric", value: value == null ? "" : value, "aria-label": label, autocomplete: "off" });
+  const bump = d => { const n = num(inp.value); inp.value = fmtNum(Math.max(0, round2((Number.isFinite(n) ? n : 0) + d))); };
+  const el = h("div", { class: "stepper" }, h("span", { class: "st-label", text: label }),
+    h("div", { class: "st-row" },
+      h("button", { class: "st-btn", type: "button", "aria-label": label + ": meno " + fmtNum(step), onclick: () => bump(-step) }, "−"),
+      inp,
+      h("button", { class: "st-btn", type: "button", "aria-label": label + ": più " + fmtNum(step), onclick: () => bump(step) }, "+")));
+  return { el, inp };
+}
+
+let runFields = [];
+function viewRun(){
+  const run = ui.run, p = PLAN[run.day], gs = groups(p); setDay(run.day); keepAwake(true);
+  if (run.g >= gs.length) return viewSummary();
+  const g = gs[run.g];
+  view.append(h("div", { class: "run-top" },
+    h("div", { style: "min-width:0" }, h("p", { class: "eyebrow" }, h("span", { class: "dot" }), p.title + " · " + (run.g + 1) + " di " + gs.length),
+      h("h2", { class: "run-title", text: g.grp ? "Superset " + g.grp.replace(/\D/g, "") : "Esercizio " + (run.g + 1) }),
+      g.grp ? h("p", { class: "run-sub", text: "Una serie per esercizio, poi recupero" }) : null),
+    h("button", { class: "chip", onclick: () => { run.back = run.g; run.g = gs.length; run.rest = null; saveRun(); render(); window.scrollTo(0,0); } }, "Termina")));
+  view.append(h("div", { class: "progress", "aria-hidden": "true" }, gs.map((x, k) => h("i", { class: k < run.g ? "on" : k === run.g ? "now" : "" }))));
+
+  if (run.rest && run.rest.end > Date.now()){
+    const left = (run.rest.end - Date.now()) / 1000;
+    view.append(h("section", { id: "rest", class: "rest", "aria-live": "polite" },
+      h("div", { class: "rest-head" }, h("span", { text: "Recupero" }), h("span", { class: "rest-next", text: run.rest.next || "" })),
+      h("div", { id: "rest-time", class: "rest-time", text: fmtClock(left) }),
+      h("div", { class: "rest-track" }, h("i", { id: "rest-bar", style: "transform:scaleX(" + Math.min(1, left / run.rest.total) + ")" })),
+      h("div", { class: "rest-actions" },
+        h("button", { class: "chip", onclick: () => shiftRest(-15) }, "−15 s"),
+        h("button", { class: "chip", onclick: () => shiftRest(15) }, "+15 s"),
+        h("button", { class: "chip strong", onclick: () => { run.rest = null; saveRun(); endRestUI(); } }, "Salta"))));
+  } else if (run.rest){ run.rest = null; saveRun(); }
+
+  runFields = [];
+  g.items.forEach(({ sl, i }) => {
+    const e = run.ex[sl.id];
+    const t = target(sl, run.day, e.name);
+    const isDone = slotDone(sl);
+    const chips = h("div", { class: "set-chips" });
+    for (let k = 0; k < sl.sets; k++){
+      const s = e.sets[k];
+      chips.append(h("span", { class: "set-chip" + (s ? " done" : k === e.sets.length ? " now" : "") },
+        h("small", { text: "S" + (k + 1) }), s ? fmtNum(s.load) + "×" + s.reps : (t.kind === "none" ? "–" : String(t.reps))));
+    }
+    let nameNode;
+    if (sl.names.length > 1 && !e.sets.length){
+      const sel = h("select", { "aria-label": "Variante" }, sl.names.map(x => h("option", { value: x, text: nameParts(x).label })));
+      sel.value = e.name; sel.addEventListener("change", () => { e.name = sel.value; saveRun(); render(); });
+      nameNode = sel;
+    } else nameNode = nameEl(e.name);
+    const card = h("article", { class: "card run-card" + (isDone ? " is-done" : "") }, head(i, nameNode),
+      h("div", { class: "log-goal" }, t.kind === "none" ? "Prima volta: scegli il carico" : h("span", {}, "Obiettivo ", h("b", { text: fmtNum(t.load) + " kg × " + t.reps }), " · " + sl.min + "–" + sl.max + " rep")),
+      chips);
+    if (isDone) card.append(h("div", { class: "hint up" }, icon("check"), "Fatto: " + sl.sets + " serie"));
+    else {
+      const prev = e.sets[e.sets.length - 1];
+      const load = stepper("Carico kg", prev ? fmtNum(prev.load) : t.kind === "none" ? "" : fmtNum(t.load), sl.step, true);
+      const reps = stepper("Ripetizioni", prev && t.kind === "none" ? prev.reps : t.kind === "none" ? "" : t.reps, 1, false);
+      card.append(h("div", { class: "steppers" }, load.el, reps.el));
+      runFields.push({ sl, e, load: load.inp, reps: reps.inp });
+    }
+    view.append(card);
+  });
+
+  const setNo = Math.min(...runFields.map(f => f.e.sets.length + 1));
+  view.append(h("div", { class: "run-links" },
+    run.g > 0 ? h("button", { class: "chip", onclick: () => { run.g--; run.rest = null; saveRun(); render(); window.scrollTo(0,0); } }, "← Esercizio prima") : null,
+    runHasSetsIn(g) ? h("button", { class: "chip", onclick: undoSet }, "Annulla ultima serie") : null,
+    h("button", { class: "chip", onclick: () => nextGroup(false) }, "Salta →")));
+  view.append(h("div", { class: "dock" }, h("div", {},
+    h("button", { class: "btn day-btn", onclick: doneSet }, icon("check"), g.items.length > 1 && runFields.length > 1 ? "Serie " + setNo + " fatte · recupero" : "Serie " + setNo + " fatta"))));
+}
+function runHasSetsIn(g){ return g.items.some(({ sl }) => ui.run.ex[sl.id].sets.length); }
+function doneSet(){
+  unlockAudio();
+  const vals = [];
+  for (const f of runFields){
+    const load = num(f.load.value), reps = num(f.reps.value);
+    if (load == null || Number.isNaN(load) || load < 0){ toast("Inserisci il carico di " + nameParts(f.e.name).label); f.load.focus(); return; }
+    if (reps == null || Number.isNaN(reps) || reps <= 0){ toast("Inserisci le ripetizioni di " + nameParts(f.e.name).label); f.reps.focus(); return; }
+    vals.push([f, load, Math.round(reps)]);
+  }
+  vals.forEach(([f, load, reps]) => f.e.sets.push({ load, reps }));
+  const gs = groups(PLAN[ui.run.day]), g = gs[ui.run.g];
+  const rest = restFor(g);
+  if (g.items.every(({ sl }) => slotDone(sl))){ nextGroup(true, rest); return; }
+  ui.run.rest = { end: Date.now() + rest * 1000, total: rest, next: "Poi: serie " + Math.min(...g.items.filter(({ sl }) => !slotDone(sl)).map(({ sl }) => ui.run.ex[sl.id].sets.length + 1)) };
+  saveRun(); render(); window.scrollTo(0,0);
+}
+function nextGroup(withRest, rest){
+  const gs = groups(PLAN[ui.run.day]);
+  ui.run.g++;
+  if (withRest && ui.run.g < gs.length){
+    const n = gs[ui.run.g];
+    ui.run.rest = { end: Date.now() + rest * 1000, total: rest, next: "Poi: " + n.items.map(({ sl }) => nameParts(ui.run.ex[sl.id].name).label).join(" + ") };
+  } else ui.run.rest = null;
+  saveRun(); render(); window.scrollTo(0,0);
+}
+function undoSet(){
+  const g = groups(PLAN[ui.run.day])[ui.run.g];
+  const max = Math.max(...g.items.map(({ sl }) => ui.run.ex[sl.id].sets.length));
+  g.items.forEach(({ sl }) => { const e = ui.run.ex[sl.id]; if (e.sets.length === max) e.sets.pop(); });
+  ui.run.rest = null; saveRun(); render();
+}
+function runItems(){
+  const items = [];
+  PLAN[ui.run.day].slots.forEach(sl => {
+    const e = ui.run.ex[sl.id]; if (!e.sets.length) return;
+    const top = Math.max(...e.sets.map(s => s.load));
+    const note = e.sets.map((s, k) => s.load !== top ? "S" + (k + 1) + " a " + fmtNum(s.load) : null).filter(Boolean).join(", ");
+    items.push({ name: e.name, load: top, reps: e.sets.map(s => s.reps), note });
+  });
+  return items;
+}
+function viewSummary(){
+  const run = ui.run, p = PLAN[run.day], items = runItems(); keepAwake(false);
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow" }, h("span", { class: "dot" }), "Fine allenamento"),
+    h("h2", { text: items.length ? "Ottimo lavoro" : "Niente da salvare" }),
+    h("p", { text: p.title + " · " + items.length + " esercizi · " + Math.round((Date.now() - run.started) / 60000) + " min" })));
+  const list = h("div", { class: "rows" });
+  items.forEach(it => list.append(h("div", { class: "row" }, h("span", { class: "plate", "data-day": run.day, text: run.day }),
+    h("div", { class: "when" }, nameParts(it.name).label, h("small", {}, repsEl(it.reps), it.note ? " " + it.note : "")),
+    h("div", { class: "kg" }, fmtNum(it.load), h("span", { text: "kg" })))));
+  if (items.length) view.append(h("div", { class: "card" }, list));
+  view.append(h("div", { class: "datebar" }, h("label", { for: "rdt", text: "Data" }),
+    h("input", { id: "rdt", type: "date", value: run.date, onchange: e => { run.date = e.target.value || todayIso(); saveRun(); } })));
+  view.append(h("div", { class: "actions" },
+    h("button", { class: "btn ghost", onclick: () => { run.g = run.back != null ? run.back : Math.max(0, groups(p).length - 1); saveRun(); render(); window.scrollTo(0,0); } }, "← Torna indietro"),
+    h("button", { class: "btn ghost", onclick: () => { if (!runHasSets() || confirm("Scartare questa seduta? Le serie inserite andranno perse.")){ ui.run = null; saveRun(); ui.tab = "next"; render(); } } }, "Scarta")));
+  if (items.length) view.append(h("div", { class: "dock" }, h("div", {},
+    h("button", { class: "btn day-btn", onclick: () => {
+      const rec = { date: run.date, day: run.day, items };
+      const idx = state.sessions.findIndex(s => s.day === rec.day && s.date === rec.date);
+      if (idx >= 0) state.sessions[idx] = rec; else state.sessions.push(rec);
+      persist(); ui.run = null; saveRun(); ui.day = nextDay(); ui.tab = "next"; render(); window.scrollTo(0,0);
+      toast("Seduta salvata. Ecco la prossima.");
+    } }, icon("check"), "Salva seduta"))));
+}
+
 function render(){
   view.textContent = ""; renderNav();
   if (ui.tab === "next") viewNext();
-  else if (ui.tab === "log") viewLog();
+  else if (ui.tab === "log") { if (ui.run) viewRun(); else viewLog(); }
   else if (ui.tab === "hist") viewHist();
   else viewData();
 }
@@ -614,6 +862,7 @@ async function initStore(){
   }
 }
 loadLocal();
+loadRun(); if (ui.run) ui.tab = "log";
 store.last = JSON.stringify(state.sessions);
 render();
 setStatus("Dati su questo telefono");
