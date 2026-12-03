@@ -181,6 +181,45 @@ select option{background:var(--surface);color:var(--ink)}
 .row .when small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
 .row .kg{font:400 20px/1 var(--f);text-align:right}
 .row .kg span{font-size:13px;color:var(--muted);margin-left:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line-2);border-radius:20px;overflow:hidden;margin:0 0 12px}
+.seg button{min-height:44px;border:0;background:transparent;font:500 15px/1 var(--f);color:var(--ink-2)}
+.seg button+button{border-left:1px solid var(--line-2)}
+.seg button.on{background:var(--tint);color:var(--on-tint)}
+.seg button.on::before{content:"✓ "}
+.filters{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}
+.fgroup{display:flex;flex-direction:column;gap:6px}
+.flabel{font-size:12px;font-weight:500;color:var(--muted);margin-left:2px}
+.fchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.fchips::-webkit-scrollbar{display:none}
+.fchips .chip{flex:none;min-height:36px;border-radius:18px;white-space:nowrap}
+.fchips .chip.on{background:var(--tint);color:var(--on-tint);border-color:transparent}
+.hist-note{margin:0 2px 12px}
+.stat.good b{color:#2a8a53}
+.delta{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:500;white-space:nowrap}
+.delta svg{width:13px;height:13px}
+.delta.up{background:color-mix(in srgb,#2e9e5e 16%,transparent);color:#2a8a53}
+.delta.down{background:color-mix(in srgb,#d0605a 16%,transparent);color:#b4504b}
+.delta.same,.delta.new{background:var(--surface-2);color:var(--muted)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .delta.up,:root:not([data-theme="light"]) .stat.good b{color:#7fd3a0}:root:not([data-theme="light"]) .delta.down{color:#f0a19c}}
+.sess{padding:0;overflow:hidden}
+.sess-head{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;padding:14px 16px 8px;border:0;background:transparent;text-align:left;color:inherit;font:inherit}
+.sess-head .plate{background:var(--tint);color:var(--on-tint)}
+.sess-head svg{width:20px;height:20px;color:var(--muted);transition:transform .2s}
+.sess.open .sess-head svg{transform:rotate(180deg)}
+.sess-t b{display:block;font-size:16px;font-weight:500}
+.sess-t small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.sess-sum{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 14px 64px}
+.sess .rows{padding:0 16px}
+.sess>.small{padding:0 16px 14px}
+.sess-row{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;color:inherit;font:inherit;grid-template-columns:1fr auto}
+.kg-col{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.ex-list{padding:4px 16px}
+.ex-item{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;width:100%;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;color:inherit;font:inherit}
+.ex-item:last-child{border-bottom:0}
+.ex-t b{display:block;font-size:15px;font-weight:500}
+.ex-t small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.spark{width:64px;height:26px}
+.spark polyline{fill:none;stroke:var(--day);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 
 /* dati */
 h3{font:400 22px/1.3 var(--f);margin:24px 0 6px}
@@ -655,31 +694,152 @@ function saveSession(){
   toast("Seduta salvata. Ecco la prossima.");
 }
 
+/* ---------- storico: per seduta o per esercizio, con filtri ---------- */
+const OLDDAY = { G: "Vecchio programma: gambe", D: "Vecchio programma: dorso", P: "Vecchio programma: petto" };
+/* lo stesso esercizio puo' avere nomi diversi nei vari giorni: li unisco */
+const keyOf = n => { const p = nameParts(n); return p.label + (p.unit ? " (" + p.unit + ")" : ""); };
+const HPER = [["30", "30 giorni"], ["90", "3 mesi"], ["365", "1 anno"], ["all", "Tutto"]];
+function histSince(){ if (ui.hper === "all") return ""; const d = new Date(); d.setDate(d.getDate() - (+ui.hper || 90)); return d.toISOString().slice(0, 10); }
+function histSessions(){
+  const since = histSince();
+  return sortedSessions().filter(s => (!since || s.date >= since) && (ui.hday === "all" || s.day === ui.hday) && (ui.hplace === "all" || (s.place || "B") === ui.hplace));
+}
+/* stesso esercizio, la volta prima (in qualsiasi giorno) */
+function prevItem(name, date){
+  const k = keyOf(name), ss = sortedSessions();
+  for (let i = ss.length - 1; i >= 0; i--){ const s = ss[i]; if (s.date >= date) continue; const it = s.items.find(x => keyOf(x.name) === k); if (it) return { s, it }; }
+  return null;
+}
+const sumR = r => (r || []).reduce((a, b) => a + (+b || 0), 0);
+/* meglio = piu' carico, oppure stesso carico con piu' ripetizioni totali */
+function cmpItem(it, prev){
+  if (!prev) return { k: "new", t: "Prima volta" };
+  const dl = round2(it.load - prev.load), dr = sumR(it.reps) - sumR(prev.reps);
+  if (dl > 0) return { k: "up", t: "+" + fmtNum(dl) + " kg" };
+  if (dl < 0) return { k: "down", t: "−" + fmtNum(-dl) + " kg" };
+  if (dr > 0) return { k: "up", t: "+" + dr + " rip." };
+  if (dr < 0) return { k: "down", t: "−" + (-dr) + " rip." };
+  return { k: "same", t: "Uguale" };
+}
+const DICON = { up: "up", down: "dn", same: "hold", new: "plus" };
+function deltaEl(c){ return h("span", { class: "delta " + c.k }, icon(DICON[c.k]), c.t); }
+function chipRow(label, opts, cur, set){
+  return h("div", { class: "fgroup", role: "group", "aria-label": label }, h("span", { class: "flabel", text: label }),
+    h("div", { class: "fchips" }, opts.map(([v, t]) => h("button", { type: "button", class: "chip" + (cur === v ? " on" : ""), "aria-pressed": String(cur === v), onclick: () => { set(v); render(); } }, t))));
+}
+function histFilters(withPlace){
+  const days = [...new Set([...DAYS, ...state.sessions.map(s => s.day)])];
+  const box = h("div", { class: "filters" },
+    chipRow("Giorno", [["all", "Tutti"], ...days.map(d => [d, PLAN[d] ? d + " · " + shortOf(d) : d + " (vecchio)"])], ui.hday, v => { ui.hday = v; }),
+    withPlace ? chipRow("Palestra", [["all", "Tutte"], ...Object.entries(PLACES)], ui.hplace, v => { ui.hplace = v; }) : null,
+    chipRow("Periodo", HPER, ui.hper, v => { ui.hper = v; }));
+  return box;
+}
 function viewHist(){
-  setDay(nextDay());
-  /* lo stesso esercizio puo' avere nomi diversi nei vari giorni (es. "B1 Curl bilanciere" e "B2 Curl bilanciere"): li unisco */
-  const keyOf = n => { const p = nameParts(n); return p.label + (p.unit ? " (" + p.unit + ")" : ""); };
-  const names = [...new Set(allNames().map(keyOf))].sort((a,b) => a.localeCompare(b, "it"));
-  if (!ui.hist || !names.includes(ui.hist)) ui.hist = names[0];
-  const sel = h("select", { id: "hx", "aria-label": "Esercizio", onchange: e => { ui.hist = e.target.value; render(); } },
-    names.map(n => h("option", { value: n, text: n })));
-  sel.value = ui.hist;
-  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Storico" }), h("h2", { text: "Progressi" })), h("div", { class: "hist-head" }, sel));
-  const rows = [];
-  sortedSessions().forEach(s => s.items.forEach(i => { if (keyOf(i.name) === ui.hist) rows.push({ date: s.date, day: s.day, load: i.load, reps: i.reps, note: i.note || "", grip: i.grip || "" }); }));
-  if (!rows.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Ancora niente qui" }), h("p", { text: "Nessuna seduta registrata per questo esercizio." }))); return; }
-  const lastR = rows[rows.length - 1], best = Math.max(...rows.map(r => r.load)), first = rows[0].load;
-  const delta = round2(lastR.load - first);
+  setDay(ui.hday && ui.hday !== "all" && PLAN[ui.hday] ? ui.hday : nextDay());
+  ui.hmode = ui.hmode || "sed"; ui.hday = ui.hday || "all"; ui.hplace = ui.hplace || "all"; ui.hper = ui.hper || "90";
+  if (ui.hmode === "ex" && ui.hist) return viewHistEx();
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Storico" }), h("h2", { text: "Progressi" })));
+  view.append(h("div", { class: "seg", role: "tablist" },
+    [["sed", "Sedute"], ["ex", "Esercizi"]].map(([v, t]) => h("button", { type: "button", role: "tab", "aria-selected": String(ui.hmode === v), class: ui.hmode === v ? "on" : "", onclick: () => { ui.hmode = v; ui.hist = null; render(); } }, t))));
+  view.append(histFilters(ui.hmode === "sed"));
+  if (!state.sessions.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Ancora niente qui" }), h("p", { text: "Registra la prima seduta per vedere i progressi." }))); return; }
+  if (ui.hmode === "sed") viewHistSed(); else viewHistList();
+}
+function viewHistSed(){
+  const ss = histSessions().slice().reverse();
+  if (!ss.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Nessuna seduta" }), h("p", { text: "Prova a cambiare i filtri o il periodo." }))); return; }
+  // riepilogo del periodo
+  let up = 0, down = 0, same = 0;
+  const rowsOf = s => s.items.map(it => ({ it, c: cmpItem(it, prevItem(it.name, s.date) && prevItem(it.name, s.date).it) }));
+  const all = ss.map(s => ({ s, rows: rowsOf(s) }));
+  all.forEach(x => x.rows.forEach(r => { if (r.c.k === "up") up++; else if (r.c.k === "down") down++; else if (r.c.k === "same") same++; }));
+  view.append(h("div", { class: "stats" },
+    h("div", { class: "stat" }, h("small", { text: "Sedute" }), h("b", { text: String(ss.length) })),
+    h("div", { class: "stat good" }, h("small", { text: "Migliorati" }), h("b", { text: String(up) })),
+    h("div", { class: "stat" }, h("small", { text: "Uguali / giù" }), h("b", { text: same + " / " + down }))));
+  view.append(h("p", { class: "small hist-note", text: "Ogni esercizio è confrontato con la volta prima che l'hai fatto: più carico, o stesso carico con più ripetizioni, conta come miglioramento." }));
+  all.forEach(({ s, rows }) => {
+    const id = s.date + s.day, open = ui.hopen === id;
+    const n = { up: 0, down: 0, same: 0, new: 0 }; rows.forEach(r => n[r.c.k]++);
+    const sum = h("div", { class: "sess-sum" },
+      n.up ? h("span", { class: "delta up" }, icon("up"), n.up + " meglio") : null,
+      n.same ? h("span", { class: "delta same" }, icon("hold"), n.same + " uguali") : null,
+      n.down ? h("span", { class: "delta down" }, icon("dn"), n.down + " giù") : null,
+      n.new ? h("span", { class: "delta new" }, icon("plus"), n.new + " nuovi") : null);
+    const card = h("article", { class: "card sess" + (open ? " open" : ""), "data-day": PLAN[s.day] ? s.day : null });
+    card.append(h("button", { type: "button", class: "sess-head", "aria-expanded": String(open), onclick: () => { ui.hopen = open ? null : id; render(); } },
+      h("span", { class: "plate", text: s.day, title: OLDDAY[s.day] || "Giorno " + s.day }),
+      h("span", { class: "sess-t" }, h("b", { text: fmtDate(s.date) + " · " + (PLAN[s.day] ? shortOf(s.day) : OLDDAY[s.day] || "Giorno " + s.day) }),
+        h("small", { text: PLACES[s.place || "B"] + " · " + s.items.length + " esercizi · " + ago(s.date) })),
+      icon("chev")));
+    card.append(sum);
+    if (open){
+      const list = h("div", { class: "rows" });
+      rows.forEach(({ it, c }) => {
+        const p = prevItem(it.name, s.date);
+        list.append(h("button", { type: "button", class: "row sess-row", onclick: () => { ui.hmode = "ex"; ui.hist = keyOf(it.name); ui.hback = "sed"; render(); window.scrollTo(0, 0); } },
+          h("div", { class: "when" }, nameParts(it.name).label, h("small", {}, repsEl(it.reps), it.grip ? " " + it.grip : "", p ? " · prima " + fmtNum(p.it.load) + " kg (" + shortDate(p.s.date) + ")" : "")),
+          h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(it.load), h("span", { text: "kg" })), deltaEl(c))));
+      });
+      card.append(list, h("p", { class: "small", style: "margin:8px 0 0", text: "Tocca un esercizio per vedere il grafico." }));
+    }
+    view.append(card);
+  });
+}
+function exRows(key){
+  const since = histSince(), rows = [];
+  sortedSessions().forEach(s => { if (since && s.date < since) return; s.items.forEach(i => { if (keyOf(i.name) === key) rows.push({ date: s.date, day: s.day, place: s.place || "B", load: i.load, reps: i.reps, note: i.note || "", grip: i.grip || "" }); }); });
+  return rows;
+}
+function spark(rows){
+  const ns = "http://www.w3.org/2000/svg", W = 72, H = 28;
+  const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("class", "spark"); svg.setAttribute("aria-hidden", "true");
+  if (rows.length < 2) return svg;
+  const v = rows.map(r => r.load), lo = Math.min(...v), hi = Math.max(...v), d = hi - lo || 1;
+  const pl = document.createElementNS(ns, "polyline");
+  pl.setAttribute("points", v.map((x, i) => (2 + i * (W - 4) / (v.length - 1)) + "," + (H - 3 - (x - lo) / d * (H - 6))).join(" "));
+  svg.append(pl); return svg;
+}
+function viewHistList(){
+  // esercizi del giorno scelto (dalla scheda) oppure tutti
+  let keys;
+  if (ui.hday !== "all" && PLAN[ui.hday]) keys = [...new Set(PLAN[ui.hday].slots.flatMap(sl => sl.names.map(keyOf)))];
+  else if (ui.hday !== "all") keys = [...new Set(state.sessions.filter(s => s.day === ui.hday).flatMap(s => s.items.map(i => keyOf(i.name))))];
+  else keys = [...new Set(allNames().map(keyOf))].sort((a, b) => a.localeCompare(b, "it"));
+  const cards = keys.map(k => ({ k, rows: exRows(k) })).filter(x => x.rows.length);
+  if (!cards.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Nessun dato" }), h("p", { text: "Nessun esercizio registrato con questi filtri." }))); return; }
+  view.append(h("p", { class: "small hist-note", text: "Variazione nel periodo scelto, dalla prima all'ultima volta. Tocca un esercizio per il dettaglio." }));
+  const list = h("div", { class: "card ex-list" });
+  cards.forEach(({ k, rows }) => {
+    const last = rows[rows.length - 1], first = rows[0];
+    const c = rows.length > 1 ? cmpItem(last, first) : { k: "new", t: rows.length + " volta" };
+    list.append(h("button", { type: "button", class: "ex-item", onclick: () => { ui.hist = k; ui.hback = "ex"; render(); window.scrollTo(0, 0); } },
+      h("span", { class: "ex-t" }, h("b", { text: k }), h("small", {}, fmtNum(last.load) + " kg × ", repsEl(last.reps), " · " + shortDate(last.date))),
+      spark(rows), deltaEl(c)));
+  });
+  view.append(list);
+}
+function viewHistEx(){
+  const key = ui.hist, rows = exRows(key);
+  view.append(h("div", { class: "run-links", style: "margin:0 0 8px" }, h("button", { type: "button", class: "chip", onclick: () => { ui.hist = null; ui.hmode = ui.hback || "ex"; render(); window.scrollTo(0, 0); } }, "← Indietro")));
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Storico · esercizio" }), h("h2", { text: key })));
+  view.append(h("div", { class: "filters" }, chipRow("Periodo", HPER, ui.hper, v => { ui.hper = v; })));
+  if (!rows.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Niente in questo periodo" }), h("p", { text: "Scegli un periodo più lungo." }))); return; }
+  const lastR = rows[rows.length - 1], best = Math.max(...rows.map(r => r.load)), delta = round2(lastR.load - rows[0].load);
   view.append(h("div", { class: "stats" },
     h("div", { class: "stat" }, h("small", { text: "Attuale" }), h("b", {}, fmtNum(lastR.load), h("span", { text: "kg" }))),
     h("div", { class: "stat" }, h("small", { text: "Massimo" }), h("b", {}, fmtNum(best), h("span", { text: "kg" }))),
-    h("div", { class: "stat" }, h("small", { text: "Dall'inizio" }), h("b", {}, (delta > 0 ? "+" : "") + fmtNum(delta), h("span", { text: "kg" })))));
+    h("div", { class: "stat" + (delta > 0 ? " good" : "") }, h("small", { text: "Nel periodo" }), h("b", {}, (delta > 0 ? "+" : "") + fmtNum(delta), h("span", { text: "kg" })))));
   view.append(h("div", { class: "card" }, chart(rows)));
   const list = h("div", { class: "rows" });
-  rows.slice().reverse().forEach(r => list.append(h("div", { class: "row" },
-    h("span", { class: "plate", "data-day": r.day, text: r.day, title: ({ G: "Programma precedente: gambe", D: "Programma precedente: dorso", P: "Programma precedente: petto" })[r.day] || "Giorno " + r.day }),
-    h("div", { class: "when" }, fmtDate(r.date), h("small", {}, repsEl(r.reps), r.grip ? " " + r.grip : "", r.note ? " " + r.note : "")),
-    h("div", { class: "kg" }, fmtNum(r.load), h("span", { text: "kg" })))));
+  rows.slice().reverse().forEach((r, i, arr) => {
+    const prev = arr[i + 1];
+    list.append(h("div", { class: "row" },
+      h("span", { class: "plate", "data-day": r.day, text: r.day, title: OLDDAY[r.day] || "Giorno " + r.day }),
+      h("div", { class: "when" }, fmtDate(r.date) + (r.place === "G" ? " · Giubiasco" : ""), h("small", {}, repsEl(r.reps), r.grip ? " " + r.grip : "", r.note ? " " + r.note : "")),
+      h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(r.load), h("span", { text: "kg" })), prev ? deltaEl(cmpItem(r, prev)) : null)));
+  });
   view.append(h("div", { class: "card" }, list));
 }
 function chart(rows){
