@@ -256,6 +256,8 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .rest-actions .chip{flex:1;justify-content:center;border-color:color-mix(in srgb,var(--on-tint) 30%,transparent);color:var(--on-tint);min-height:44px;border-radius:22px}
 .rest-actions .chip.strong{background:var(--day);color:var(--on-day);border-color:transparent}
 .run-card.is-done{opacity:.7}
+.plate-info{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--tint);color:var(--on-tint);font-size:14px;line-height:1.4}
+.plate-info b{font-weight:500}
 .setup-btn{display:flex;align-items:center;gap:8px;width:100%;margin:12px 0 0;padding:10px 12px;border:1px dashed var(--line-2);border-radius:12px;background:transparent;color:var(--muted);font:400 14px/1.35 var(--f);text-align:left}
 .setup-btn.has{border-style:solid;border-color:transparent;background:var(--surface-2);color:var(--ink)}
 .setup-btn.has b{font-weight:500}
@@ -417,7 +419,25 @@ const START = {"Hip thrust a carrucola":25};
 const STEP = {"Panca inclinata 45° bilanciere (totale)":2.5,"Incline chest press Pure (kg per lato)":2.5};
 function stepOf(sl, name){ return STEP[name] || sl.step; }
 const OLDGRIP = {"Lat machine presa neutra (barra corta)":"Barra corta, presa neutra","Row Pure, presa stretta (kg per lato)":"Presa stretta","Row Pure Technogym presa stretta (kg per lato)":"Presa stretta","Row Pure, presa larga (kg per lato)":"Presa larga","Row Pure Technogym presa larga (kg per lato)":"Presa larga"};
-function migrateNames(sessions){ let n = 0; (sessions || []).forEach(s => (s.items || []).forEach(i => { if (OLDGRIP[i.name] && !i.grip){ i.grip = OLDGRIP[i.name]; n++; } const to = RENAME[i.name] || (FIX[s.date] || {})[i.name]; if (to){ i.name = to; n++; } })); return n; }
+function migrateNames(sessions){ let n = 0; (sessions || []).forEach(s => (s.items || []).forEach(i => { if (OLDGRIP[i.name] && !i.grip){ i.grip = OLDGRIP[i.name]; n++; } const to = RENAME[i.name] || (FIX[s.date] || {})[i.name]; if (to){ i.name = to; n++; }
+  if (i.name === "Incline chest press Pure (kg per lato)" && i.load === 40 && s.date <= "2026-12-06"){ i.load = 25; n++; } })); return n; }
+/* dischi: le macchine Pure si caricano a destra e a sinistra */
+const PLATES = [20, 10, 5, 2.5, 1.25];
+function plateMode(name){ return /Pure/.test(name) ? (/per lato/.test(name) ? "side" : "total") : null; }
+function plateInfo(name, load){
+  const m = plateMode(name); if (!m || !(load > 0)) return null;
+  const side = m === "side" ? load : load / 2, total = m === "side" ? load * 2 : load;
+  let r = round2(side); const ds = [];
+  for (const p of PLATES) while (r >= p - 1e-9){ ds.push(p); r = round2(r - p); }
+  return { main: m === "side" ? "Totale " + fmtNum(round2(total)) + " kg" : "Per lato " + fmtNum(round2(side)) + " kg",
+    discs: ds.length ? ds.map(fmtNum).join(" + ") + (r > 0 ? " (+" + fmtNum(r) + ")" : "") : "" };
+}
+function plateEl(name, load, id){
+  const p = plateInfo(name, load), el = h("p", { class: "plate-info", id: id || null });
+  if (!p){ el.hidden = true; return el; }
+  el.append(h("b", { text: p.main }), p.discs ? h("span", { text: " · dischi per lato: " + p.discs }) : null);
+  return el;
+}
 function lastGrip(name, day){ const ss = sortedSessions(); for (let i = ss.length - 1; i >= 0; i--){ if (day && ss[i].day !== day) continue; const it = ss[i].items.find(x => x.name === name && x.grip); if (it) return it.grip; } return ""; }
 function defaultGrip(name, day, sl){ const o = GRIPS[name]; if (!o) return ""; return lastGrip(name, day) || (sl && o.includes(sl.grip) ? sl.grip : "") || lastGrip(name) || o[0]; }
 function gripChips(name, cur, onPick){
@@ -651,6 +671,7 @@ function viewNext(){
     const foot = h("div", { class: "ex-foot" });
     if (t.last) foot.append(h("div", {}, "Ultima ", h("b", { text: shortDate(t.last.date) }), t.last.day !== day ? " (giorno " + t.last.day + ")" : "", " · " + fmtNum(t.last.load) + " kg  ", repsEl(t.last.reps)));
     if (LOADNOTE[name]) foot.append(h("div", { text: LOADNOTE[name] }));
+    if (t.load && plateInfo(name, t.load)){ const pi = plateInfo(name, t.load); foot.append(h("div", {}, "Carica: ", h("b", { text: pi.discs ? pi.discs + " per lato" : pi.main }), pi.discs ? " · " + pi.main.toLowerCase() : "")); }
     if (setupText(ui.place, name)) foot.append(h("div", {}, "Regolazioni: ", h("b", { text: setupText(ui.place, name) })));
     if (t.last && t.last.grip) foot.append(h("div", { text: "Presa: " + t.last.grip }));
     if (t.last && t.last.note) foot.append(h("div", { text: t.last.note }));
@@ -1036,7 +1057,7 @@ let stepperId = 0;
 function stepper(label, value, step, decimal, suffix){
   const id = "st-" + (++stepperId);
   const inp = h("input", { id, type: decimal ? "text" : "number", inputmode: decimal ? "decimal" : "numeric", value: value == null ? "" : value, autocomplete: "off" });
-  const bump = d => { const n = num(inp.value); inp.value = fmtNum(Math.max(0, round2((Number.isFinite(n) ? n : 0) + d))); };
+  const bump = d => { const n = num(inp.value); inp.value = fmtNum(Math.max(0, round2((Number.isFinite(n) ? n : 0) + d))); inp.dispatchEvent(new Event("input")); };
   const el = h("div", { class: "stepper" }, h("label", { class: "st-label", for: id, text: label }),
     h("div", { class: "st-row" },
       h("button", { class: "st-btn", type: "button", "aria-label": label + ": meno " + fmtNum(step), onclick: () => bump(-step) }, "−" + fmtNum(step)),
@@ -1128,7 +1149,7 @@ function viewRun(){
     if (GRIPS[e.name] && !e.grip) e.grip = defaultGrip(e.name, run.day, sl);
     const c = h("article", { class: "card run-card now-card" }, ss ? h("p", { class: "now-tag", text: "Adesso" }) : null, sl.from ? h("p", { class: "from-tag", text: "Saltato nella seduta " + sl.from + ": recuperalo ora (o salta)" }) : null, head(it.i, nameNode, labOf(it)), gripChips(e.name, e.grip, gg => { e.grip = gg; saveRun(); }),
       setupEl(run.place || "B", e.name),
-      h("div", { class: "goal" }, t.kind === "none" ? h("b", { text: "Prima volta: scegli tu il carico" }) : [h("span", { text: "Obiettivo" }), h("b", { text: fmtNum(t.load) + " kg × " + t.reps + " rip." })], h("span", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rip." })),
+      h("div", { class: "goal" }, t.kind === "none" ? h("b", { text: "Prima volta: scegli tu il carico" }) : [h("span", { text: "Obiettivo" }), h("b", { text: fmtNum(t.load) + " kg × " + t.reps + " rip." }), plateInfo(e.name, t.load) ? h("span", { text: "(" + plateInfo(e.name, t.load).main.toLowerCase() + ")" }) : null], h("span", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rip." })),
       LOADNOTE[e.name] ? h("p", { class: "loadnote", text: LOADNOTE[e.name] }) : null,
       setList(sl, e, t));
     const prev = e.sets[e.sets.length - 1], unit = nameParts(e.name).unit;
@@ -1138,10 +1159,11 @@ function viewRun(){
     const warmBox = h("input", { type: "checkbox", id: "warm", onchange: ev => { ui.warm = ev.target.checked; updRec(); } }); warmBox.checked = !!ui.warm;
     const effBtns = EFF.map((tx, k) => h("button", { type: "button", class: "chip" + (ui.eff === k + 1 ? " on" : ""), "aria-pressed": String(ui.eff === k + 1), onclick: () => {
       ui.eff = ui.eff === k + 1 ? 0 : k + 1; effBtns.forEach((b, j) => { b.classList.toggle("on", ui.eff === j + 1); b.setAttribute("aria-pressed", String(ui.eff === j + 1)); }); } }, tx));
-    c.append(h("div", { class: "entry" }, h("p", { class: "entry-title", id: "entry-title", text: ui.warm ? "Riscaldamento: cosa hai fatto?" : ui._entryLab }), h("div", { class: "steppers" }, load.el, reps.el),
+    c.append(h("div", { class: "entry" }, h("p", { class: "entry-title", id: "entry-title", text: ui.warm ? "Riscaldamento: cosa hai fatto?" : ui._entryLab }), h("div", { class: "steppers" }, load.el, reps.el), plateEl(e.name, num(load.inp.value), "plate-info"),
       h("div", { class: "eff", id: "eff-box", role: "group", "aria-label": "Sforzo della serie" }, h("span", { class: "flabel", text: "Quanto è stata dura? (facoltativo)" }), h("div", { class: "eff-chips" }, effBtns),
         h("small", { text: "Al limite = non ne avresti fatta un'altra, o hai rallentato molto (es. eccentrica lenta)." })),
       h("label", { class: "warm-row", for: "warm" }, warmBox, h("span", {}, h("b", { text: "Serie di riscaldamento" }), h("small", { text: "Non conta: le " + sl.sets + " serie vere restano da fare." })))));
+    load.inp.addEventListener("input", () => { const old = document.getElementById("plate-info"); if (old) old.replaceWith(plateEl(e.name, num(load.inp.value), "plate-info")); });
     runFields.push({ sl, e, load: load.inp, reps: reps.inp });
     return c;
   };
