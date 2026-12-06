@@ -256,6 +256,46 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .rest-actions .chip{flex:1;justify-content:center;border-color:color-mix(in srgb,var(--on-tint) 30%,transparent);color:var(--on-tint);min-height:44px;border-radius:22px}
 .rest-actions .chip.strong{background:var(--day);color:var(--on-day);border-color:transparent}
 .run-card.is-done{opacity:.7}
+.setup-btn{display:flex;align-items:center;gap:8px;width:100%;margin:12px 0 0;padding:10px 12px;border:1px dashed var(--line-2);border-radius:12px;background:transparent;color:var(--muted);font:400 14px/1.35 var(--f);text-align:left}
+.setup-btn.has{border-style:solid;border-color:transparent;background:var(--surface-2);color:var(--ink)}
+.setup-btn.has b{font-weight:500}
+.setup-btn svg{flex:none;width:18px;height:18px;color:var(--day)}
+.setup-btn>span:nth-of-type(1){flex:1}
+.setup-edit{font-size:13px;font-weight:500;color:var(--day)}
+.setup{margin:12px 0 0;padding:12px;border-radius:12px;background:var(--surface-2)}
+.setup-title{margin:0 0 8px;font-size:13px;color:var(--muted)}
+.setup-row{display:grid;grid-template-columns:1fr 92px 44px;gap:8px;margin:0 0 8px}
+.setup-row input{min-width:0;font-size:16px;padding:10px 12px}
+.setup-x{border:0;background:transparent;color:var(--muted);border-radius:12px;min-height:44px}
+.setup-x svg{width:18px;height:18px}
+.setup-actions{display:flex;gap:8px;justify-content:flex-end}
+.chip.on-day{background:var(--day);color:var(--on-day);border-color:transparent}
+.eff{margin:14px 0 0}
+.eff .flabel{display:block;margin:0 0 6px}
+.eff-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.eff-chips .chip{justify-content:center;padding:0 4px;min-height:44px;border-radius:12px;font-size:13px}
+.eff-chips .chip.on{background:var(--day);color:var(--on-day);border-color:transparent}
+.eff small{display:block;margin:6px 2px 0;font-size:12px;color:var(--muted);line-height:1.4}
+.warm-row{display:flex;align-items:flex-start;gap:12px;margin:14px 0 0;padding:12px;border-radius:12px;background:var(--surface-2);cursor:pointer}
+.warm-row input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--day)}
+.warm-row b{display:block;font-size:15px;font-weight:500}
+.warm-row small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.set-list li.warm{opacity:.75}
+.set-list li.warm .n{background:var(--surface-3);color:var(--ink);border-color:transparent;font-size:12px;font-weight:500}
+.from-tag{display:inline-block;margin:0 0 10px 6px;padding:3px 10px;border-radius:10px;background:var(--surface-3);color:var(--ink);font-size:12px;font-weight:500}
+.makeup{border:1px solid color-mix(in srgb,var(--day) 40%,transparent)}
+.makeup-h{display:flex;align-items:center;gap:8px}
+.makeup-h svg{width:20px;height:20px;color:var(--day)}
+.makeup p{margin:6px 0 8px;font-size:14px;color:var(--muted);line-height:1.45}
+.makeup ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.makeup li{display:flex;align-items:center;gap:10px;font-size:15px}
+.makeup .plate{width:26px;height:26px;font-size:12px}
+.sess-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px 14px}
+.sess-foot .small{margin:0;font-size:13px}
+.pgrid.two{grid-template-columns:1fr 1fr}
+.edit-meta .grips{margin-top:12px}
+.edit-item.bad{border:2px solid #B3261E}
+.edit-warm{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:14px;color:var(--muted)}
 .run-side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none}
 .run-clock{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:16px;background:var(--surface-2);color:var(--ink);font:500 15px/1 var(--f);font-variant-numeric:tabular-nums}
 .run-clock svg{width:16px;height:16px;color:var(--muted)}
@@ -494,6 +534,7 @@ const ICONS = {
   warn: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  sliders: '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>',
   clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M10 2h4"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   play: '<path d="M6 3l14 9-14 9z"/>',
@@ -548,7 +589,7 @@ function lastDates(){ const last = {}; sortedSessions().forEach(s => { last[s.da
 function renderNav(){
   const nav = document.getElementById("nav"); nav.textContent = "";
   [["next","Prossima"],["log","Seduta"],["hist","Storico"],["data","Dati"]].forEach(([k,l]) => {
-    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && (ui.tab === "plan" || ui.tab === "rem")) ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
+    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && (ui.tab === "plan" || ui.tab === "rem")) || (k === "hist" && ui.tab === "edit") ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
       h("span", { class: "ic" }, icon(k)), h("span", { text: l })));
   });
 }
@@ -598,11 +639,19 @@ function viewNext(){
     h("h2", { text: p.title }),
     h("button", { type: "button", class: "chip hero-edit", onclick: () => { ui.editDay = day; openPlanEditor(); } }, icon("log"), "Modifica scheda"),
     h("p", {}, h("b", { text: p.sub }), h("br"), p.slots.length + (p.slots.length === 1 ? " esercizio" : " esercizi") + (last ? " · ultima volta " + shortDate(last) + ", " + ago(last) : ""))));
+  const pend = ui.run && ui.run.day === day ? (ui.run.extra || []).map(sl => ({ day: sl.from, sl })) : pendingFor(day);
+  if (pend.length){
+    const from = [...new Set(pend.map(x => x.day))], lastDay = DAYS[DAYS.length - 1];
+    view.append(h("div", { class: "card makeup" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: "Da recuperare: " + pend.length + (pend.length === 1 ? " esercizio" : " esercizi") })),
+      h("p", { text: "Saltati nella seduta " + from.join(" e ") + ". Li trovi alla fine dell'allenamento. " + (day === lastDay ? "Oggi è l'ultima occasione: dalla prossima si riparte dalla " + DAYS[0] + "." : "Se li salti ancora, li ritrovi nella seduta dopo, fino alla " + lastDay + ".") }),
+      h("ul", {}, pend.map(x => h("li", {}, h("span", { class: "plate", "data-day": x.day, text: x.day }), nameParts(slotVariant(x.day, x.sl)).label + " · " + x.sl.sets + " serie")))));
+  }
   groups(p).forEach(g => view.append(groupEl(g, (sl, i, lab) => {
     const name = slotVariant(day, sl), t = target(sl, day, name);
     const foot = h("div", { class: "ex-foot" });
     if (t.last) foot.append(h("div", {}, "Ultima ", h("b", { text: shortDate(t.last.date) }), t.last.day !== day ? " (giorno " + t.last.day + ")" : "", " · " + fmtNum(t.last.load) + " kg  ", repsEl(t.last.reps)));
     if (LOADNOTE[name]) foot.append(h("div", { text: LOADNOTE[name] }));
+    if (setupText(ui.place, name)) foot.append(h("div", {}, "Regolazioni: ", h("b", { text: setupText(ui.place, name) })));
     if (t.last && t.last.grip) foot.append(h("div", { text: "Presa: " + t.last.grip }));
     if (t.last && t.last.note) foot.append(h("div", { text: t.last.note }));
     foot.append(...hints(sl, t));
@@ -779,17 +828,18 @@ function viewHistSed(){
       rows.forEach(({ it, c }) => {
         const p = prevItem(it.name, s.date);
         list.append(h("button", { type: "button", class: "row sess-row", onclick: () => { ui.hmode = "ex"; ui.hist = keyOf(it.name); ui.hback = "sed"; render(); window.scrollTo(0, 0); } },
-          h("div", { class: "when" }, nameParts(it.name).label, h("small", {}, repsEl(it.reps), it.grip ? " " + it.grip : "", p ? " · prima " + fmtNum(p.it.load) + " kg (" + shortDate(p.s.date) + ")" : "")),
+          h("div", { class: "when" }, nameParts(it.name).label, h("small", {}, repsEl(it.reps), it.grip ? " " + it.grip : "", p ? " · prima " + fmtNum(p.it.load) + " kg (" + shortDate(p.s.date) + ")" : "", extraTxt(it))),
           h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(it.load), h("span", { text: "kg" })), deltaEl(c))));
       });
-      card.append(list, h("p", { class: "small", style: "margin:8px 0 0", text: "Tocca un esercizio per vedere il grafico." }));
+      card.append(list, h("div", { class: "sess-foot" }, h("span", { class: "small", text: "Tocca un esercizio per il grafico." }),
+        h("button", { type: "button", class: "chip", onclick: () => openEdit(s) }, icon("log"), "Modifica seduta")));
     }
     view.append(card);
   });
 }
 function exRows(key){
   const since = histSince(), rows = [];
-  sortedSessions().forEach(s => { if (since && s.date < since) return; s.items.forEach(i => { if (keyOf(i.name) === key) rows.push({ date: s.date, day: s.day, place: s.place || "B", load: i.load, reps: i.reps, note: i.note || "", grip: i.grip || "" }); }); });
+  sortedSessions().forEach(s => { if (since && s.date < since) return; s.items.forEach(i => { if (keyOf(i.name) === key) rows.push({ date: s.date, day: s.day, place: s.place || "B", load: i.load, reps: i.reps, note: i.note || "", grip: i.grip || "", warm: i.warm, effort: i.effort }); }); });
   return rows;
 }
 function spark(rows){
@@ -837,7 +887,7 @@ function viewHistEx(){
     const prev = arr[i + 1];
     list.append(h("div", { class: "row" },
       h("span", { class: "plate", "data-day": r.day, text: r.day, title: OLDDAY[r.day] || "Giorno " + r.day }),
-      h("div", { class: "when" }, fmtDate(r.date) + (r.place === "G" ? " · Giubiasco" : ""), h("small", {}, repsEl(r.reps), r.grip ? " " + r.grip : "", r.note ? " " + r.note : "")),
+      h("div", { class: "when" }, fmtDate(r.date) + (r.place === "G" ? " · Giubiasco" : ""), h("small", {}, repsEl(r.reps), r.grip ? " " + r.grip : "", r.note ? " " + r.note : "", extraTxt(r))),
       h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(r.load), h("span", { text: "kg" })), prev ? deltaEl(cmpItem(r, prev)) : null)));
   });
   view.append(h("div", { class: "card" }, list));
@@ -866,7 +916,7 @@ function chart(rows){
 
 function viewData(){
   setDay(nextDay());
-  const json = JSON.stringify({ sessions: sortedSessions(), plan: PLAN });
+  const json = JSON.stringify({ sessions: sortedSessions(), plan: PLAN, setup: SETUP });
   const out = h("textarea", { id: "exp", readonly: true, "aria-label": "Backup", value: json });
   const inp = h("textarea", { id: "imp", placeholder: "Incolla qui un backup per ripristinarlo", "aria-label": "Testo del backup da ripristinare" });
   const file = h("input", { type: "file", accept: ".json,application/json,text/plain", hidden: true, onchange: async e => {
@@ -902,6 +952,7 @@ function restoreBackup(text){
     const plan = validPlan(d.plan) ? fixPlanNames(d.plan) : null;
     if (state.sessions.length && !confirm("Sostituire le " + state.sessions.length + " sedute attuali con le " + d.sessions.length + " del backup" + (plan ? " (scheda compresa)" : "") + "?")) return;
     if (plan) savePlan(plan);
+    if (d.setup && typeof d.setup === "object" && !Array.isArray(d.setup)){ SETUP = d.setup; saveSetup(); }
     state.sessions = d.sessions; persist(); toast("Backup ripristinato: " + d.sessions.length + " sedute" + (plan ? " e scheda" : "")); ui.day = null; ui.tab = "next"; render();
   } catch (e) { toast("Backup non valido"); }
 }
@@ -918,7 +969,7 @@ async function copyText(text){
 /* Superset: si fanno A1 e A2 una serie ciascuno, poi si conferma e parte il recupero. Esercizi singoli: recupero dopo ogni serie.
    Recupero: 2:30 sui due multiarticolari d'apertura, 1:30 sul resto (come dalla guida della scheda). */
 const RUN_KEY = "registro-palestra-run";
-function syncRun(){ const r = ui.run; if (!r) return; if (!PLAN[r.day]){ ui.run = null; saveRun(); return; } PLAN[r.day].slots.forEach(sl => { if (!r.ex[sl.id]) r.ex[sl.id] = { name: slotVariant(r.day, sl, r.place || "B"), sets: [] }; }); r.g = Math.min(r.g, groups(PLAN[r.day]).length); }
+function syncRun(){ const r = ui.run; if (!r) return; if (!PLAN[r.day]){ ui.run = null; saveRun(); return; } runPlan().slots.forEach(sl => { if (!r.ex[sl.id]) r.ex[sl.id] = { name: slotVariant(sl.from || r.day, sl, r.place || "B"), sets: [] }; }); r.g = Math.min(r.g, groups(runPlan()).length); }
 function loadRun(){ try { const r = JSON.parse(localStorage.getItem(RUN_KEY) || "null"); if (r && PLAN[r.day] && r.ex){ Object.values(r.ex).forEach(e => { if (OLDGRIP[e.name] && !e.grip) e.grip = OLDGRIP[e.name]; if (RENAME[e.name]) e.name = RENAME[e.name]; }); ui.run = r; } } catch (e) {} }
 function saveRun(){ try { if (ui.run) localStorage.setItem(RUN_KEY, JSON.stringify(ui.run)); else localStorage.removeItem(RUN_KEY); } catch (e) {} }
 function restFor(g){ return g.items.length === 1 && g.items[0].i < 2 ? 150 : 90; }
@@ -928,8 +979,10 @@ function beginRun(day){
   if (ui.run && ui.run.day === day){ ui.tab = "log"; render(); window.scrollTo(0,0); return; }
   if (ui.run && runHasSets() && !confirm("C'è una seduta in corso del giorno " + ui.run.day + ". Vuoi scartarla e iniziare il giorno " + day + "?")) return;
   const ex = {};
-  PLAN[day].slots.forEach(sl => { const nm = slotVariant(day, sl, ui.place); ex[sl.id] = { name: nm, sets: [] }; if (GRIPS[nm]) ex[sl.id].grip = defaultGrip(nm, day, sl); });
-  ui.run = { day, place: ui.place, date: todayIso(), g: 0, ex, rest: null, started: Date.now() };
+  const extra = pendingFor(day).map(({ day: d, sl }) => Object.assign(clone(sl), { id: "x" + d + "-" + sl.id, grp: "", from: d }));
+  PLAN[day].slots.concat(extra).forEach(sl => { const dd = sl.from || day, nm = slotVariant(dd, sl, ui.place); ex[sl.id] = { name: nm, sets: [] }; if (GRIPS[nm]) ex[sl.id].grip = defaultGrip(nm, dd, sl); });
+  ui.run = { day, place: ui.place, date: todayIso(), g: 0, ex, rest: null, started: Date.now(), extra };
+  if (extra.length) toast(extra.length + (extra.length === 1 ? " esercizio da recuperare: lo trovi alla fine" : " esercizi da recuperare: li trovi alla fine"));
   saveRun(); ui.tab = "log"; render(); window.scrollTo(0,0);
 }
 function runHasSets(){ return !!ui.run && Object.values(ui.run.ex).some(e => e.sets.length); }
@@ -1006,7 +1059,7 @@ const labOf = it => it.lab || String(it.i + 1);
 function exLine(it){ return labOf(it) + " " + nameParts(ui.run.ex[it.sl.id].name).label; }
 function viewRun(){
   syncRun(); if (!ui.run) return viewLog();
-  const run = ui.run, p = PLAN[run.day], gs = groups(p); setDay(run.day); keepAwake(true);
+  const run = ui.run, p = runPlan(), gs = groups(p); setDay(run.day); keepAwake(true);
   if (run.g >= gs.length) return viewSummary();
   const g = gs[run.g], ss = g.items.length > 1, cur = curItem(g);
   view.append(h("div", { class: "run-top" },
@@ -1047,15 +1100,17 @@ function viewRun(){
   runFields = [];
   const setList = (sl, e, t) => {
     const ol = h("ol", { class: "set-list", "aria-label": "Serie" });
+    (e.warm || []).forEach((s, k) => ol.append(h("li", { class: "done warm" }, h("span", { class: "n", text: "R" }), h("span", { text: "Riscaldamento" + (e.warm.length > 1 ? " " + (k + 1) : "") }),
+      h("span", { class: "v", text: fmtNum(s.load) + " kg × " + s.reps }))));
     for (let k = 0; k < sl.sets; k++){
       const s = e.sets[k], st = s ? "done" : k === e.sets.length ? "now" : "todo";
       ol.append(h("li", { class: st }, h("span", { class: "n" }, s ? icon("check") : String(k + 1)), h("span", { text: "Serie " + (k + 1) }),
-        h("span", { class: "v", text: s ? fmtNum(s.load) + " kg × " + s.reps : st === "now" ? "adesso" : t.kind === "none" ? "" : t.reps + " rip." })));
+        h("span", { class: "v", text: s ? fmtNum(s.load) + " kg × " + s.reps + (s.eff ? " · " + EFF[s.eff - 1].toLowerCase() : "") : st === "now" ? "adesso" : t.kind === "none" ? "" : t.reps + " rip." })));
     }
     return ol;
   };
   const card = it => {
-    const { sl } = it, e = run.ex[sl.id], t = target(sl, run.day, e.name), isDone = slotDone(sl), isCur = it === cur;
+    const { sl } = it, e = run.ex[sl.id], t = target(sl, sl.from || run.day, e.name), isDone = slotDone(sl), isCur = it === cur;
     if (!isCur){
       // esercizio in attesa (o finito) del superset: compatto
       const nextNo = e.sets.length + 1;
@@ -1071,14 +1126,22 @@ function viewRun(){
       nameNode = sel;
     } else nameNode = nameEl(e.name);
     if (GRIPS[e.name] && !e.grip) e.grip = defaultGrip(e.name, run.day, sl);
-    const c = h("article", { class: "card run-card now-card" }, ss ? h("p", { class: "now-tag", text: "Adesso" }) : null, head(it.i, nameNode, labOf(it)), gripChips(e.name, e.grip, gg => { e.grip = gg; saveRun(); }),
+    const c = h("article", { class: "card run-card now-card" }, ss ? h("p", { class: "now-tag", text: "Adesso" }) : null, sl.from ? h("p", { class: "from-tag", text: "Saltato nella seduta " + sl.from + ": recuperalo ora (o salta)" }) : null, head(it.i, nameNode, labOf(it)), gripChips(e.name, e.grip, gg => { e.grip = gg; saveRun(); }),
+      setupEl(run.place || "B", e.name),
       h("div", { class: "goal" }, t.kind === "none" ? h("b", { text: "Prima volta: scegli tu il carico" }) : [h("span", { text: "Obiettivo" }), h("b", { text: fmtNum(t.load) + " kg × " + t.reps + " rip." })], h("span", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rip." })),
       LOADNOTE[e.name] ? h("p", { class: "loadnote", text: LOADNOTE[e.name] }) : null,
       setList(sl, e, t));
     const prev = e.sets[e.sets.length - 1], unit = nameParts(e.name).unit;
     const load = stepper("Peso" + (unit ? " " + unit : ""), prev ? fmtNum(prev.load) : t.kind === "none" ? "" : fmtNum(t.load), stepOf(sl, e.name), true, "kg");
     const reps = stepper("Ripetizioni", prev && t.kind === "none" ? prev.reps : t.kind === "none" ? "" : t.reps, 1, false, "rip.");
-    c.append(h("div", { class: "entry" }, h("p", { class: "entry-title", text: "Serie " + (e.sets.length + 1) + " di " + sl.sets + ": cosa hai fatto?" }), h("div", { class: "steppers" }, load.el, reps.el)));
+    ui._entryLab = "Serie " + (e.sets.length + 1) + " di " + sl.sets + ": cosa hai fatto?";
+    const warmBox = h("input", { type: "checkbox", id: "warm", onchange: ev => { ui.warm = ev.target.checked; updRec(); } }); warmBox.checked = !!ui.warm;
+    const effBtns = EFF.map((tx, k) => h("button", { type: "button", class: "chip" + (ui.eff === k + 1 ? " on" : ""), "aria-pressed": String(ui.eff === k + 1), onclick: () => {
+      ui.eff = ui.eff === k + 1 ? 0 : k + 1; effBtns.forEach((b, j) => { b.classList.toggle("on", ui.eff === j + 1); b.setAttribute("aria-pressed", String(ui.eff === j + 1)); }); } }, tx));
+    c.append(h("div", { class: "entry" }, h("p", { class: "entry-title", id: "entry-title", text: ui.warm ? "Riscaldamento: cosa hai fatto?" : ui._entryLab }), h("div", { class: "steppers" }, load.el, reps.el),
+      h("div", { class: "eff", id: "eff-box", role: "group", "aria-label": "Sforzo della serie" }, h("span", { class: "flabel", text: "Quanto è stata dura? (facoltativo)" }), h("div", { class: "eff-chips" }, effBtns),
+        h("small", { text: "Al limite = non ne avresti fatta un'altra, o hai rallentato molto (es. eccentrica lenta)." })),
+      h("label", { class: "warm-row", for: "warm" }, warmBox, h("span", {}, h("b", { text: "Serie di riscaldamento" }), h("small", { text: "Non conta: le " + sl.sets + " serie vere restano da fare." })))));
     runFields.push({ sl, e, load: load.inp, reps: reps.inp });
     return c;
   };
@@ -1093,7 +1156,8 @@ function viewRun(){
     const e = run.ex[cur.sl.id];
     const after = afterThis(g, cur);
     view.append(h("div", { class: "dock" }, h("div", {},
-      h("button", { class: "btn day-btn", onclick: doneSet }, icon("check"), "Registra serie " + (e.sets.length + 1) + (after ? " · poi " + labOf(after) : ss ? " · poi recupero" : "")))));
+      h("button", { class: "btn day-btn", onclick: doneSet }, icon("check"), h("span", { id: "rec-lab", text: (ui._recLab = "Registra serie " + (e.sets.length + 1) + (after ? " · poi " + labOf(after) : ss ? " · poi recupero" : ""), ui.warm ? "Registra riscaldamento" : ui._recLab) })))));
+    updRec();
   }
 }
 /* chi viene dopo questo set senza recupero (solo nei superset, nello stesso giro) */
@@ -1103,16 +1167,30 @@ function afterThis(g, cur){
   const nx = g.items.find(it => it !== cur && !slotDone(it.sl) && ui.run.ex[it.sl.id].sets.length <= n);
   return nx || null;
 }
-function runHasSetsIn(g){ return g.items.some(({ sl }) => ui.run.ex[sl.id].sets.length); }
+function runHasSetsIn(g){ return g.items.some(({ sl }) => ui.run.ex[sl.id].sets.length || (ui.run.ex[sl.id].warm || []).length); }
+function updRec(){
+  const l = document.getElementById("rec-lab"), t = document.getElementById("entry-title"), eb = document.getElementById("eff-box");
+  if (l) l.textContent = ui.warm ? "Registra riscaldamento" : ui._recLab;
+  if (t) t.textContent = ui.warm ? "Riscaldamento: cosa hai fatto?" : ui._entryLab;
+  if (eb) eb.hidden = !!ui.warm;
+}
 function doneSet(){
   unlockAudio();
   const f = runFields[0]; if (!f) return;
   const load = num(f.load.value), reps = num(f.reps.value);
   if (load == null || Number.isNaN(load) || load < 0){ toast("Inserisci il peso"); f.load.focus(); return; }
   if (reps == null || Number.isNaN(reps) || reps <= 0){ toast("Inserisci le ripetizioni"); f.reps.focus(); return; }
-  const gs = groups(PLAN[ui.run.day]), g = gs[ui.run.g], cur = curItem(g);
+  const gs = groups(runPlan()), g = gs[ui.run.g], cur = curItem(g);
   const after = cur ? afterThis(g, cur) : null;
-  f.e.sets.push({ load, reps: Math.round(reps) });
+  if (ui.warm){
+    // riscaldamento: non conta tra le serie, recupero breve e poi si rifà lo stesso esercizio
+    f.e.warm = (f.e.warm || []).concat({ load, reps: Math.round(reps) });
+    ui.run.hist = (ui.run.hist || []).concat({ id: f.sl.id, w: 1 }); ui.warm = false; ui.eff = 0;
+    ui.run.rest = { end: Date.now() + 60000, total: 60, next: "Poi: " + exLine(cur) + ", serie " + (f.e.sets.length + 1) };
+    saveRun(); render(); window.scrollTo(0, 0); toast("Riscaldamento registrato"); return;
+  }
+  const s = { load, reps: Math.round(reps) }; if (ui.eff) s.eff = ui.eff;
+  f.e.sets.push(s); ui.eff = 0;
   ui.run.hist = (ui.run.hist || []).concat(f.sl.id); ui.run.cur = null;
   if ("Notification" in window && Notification.permission === "default" && !ui.run.askedNote){ ui.run.askedNote = true; Notification.requestPermission().catch(() => {}); }
   const rest = restFor(g);
@@ -1127,7 +1205,7 @@ function doneSet(){
   saveRun(); render(); window.scrollTo(0,0);
 }
 function nextGroup(withRest, rest){
-  const gs = groups(PLAN[ui.run.day]);
+  const gs = groups(runPlan());
   ui.run.g++; ui.run.cur = null;
   if (withRest && ui.run.g < gs.length){
     const n = gs[ui.run.g];
@@ -1136,10 +1214,11 @@ function nextGroup(withRest, rest){
   saveRun(); render(); window.scrollTo(0,0);
 }
 function undoSet(){
-  const run = ui.run, g = groups(PLAN[run.day])[run.g], ids = g.items.map(({ sl }) => sl.id);
+  const run = ui.run, g = groups(runPlan())[run.g], ids = g.items.map(({ sl }) => sl.id);
   const hist = run.hist || [];
-  let k = hist.length - 1; while (k >= 0 && !ids.includes(hist[k])) k--;
-  if (k >= 0){ run.ex[hist[k]].sets.pop(); hist.splice(k, 1); run.hist = hist; }
+  const idOf = x => typeof x === "string" ? x : x.id;
+  let k = hist.length - 1; while (k >= 0 && !ids.includes(idOf(hist[k]))) k--;
+  if (k >= 0){ const x = hist[k]; if (x.w) (run.ex[x.id].warm || []).pop(); else run.ex[idOf(x)].sets.pop(); hist.splice(k, 1); run.hist = hist; }
   else { const max = Math.max(...ids.map(id => run.ex[id].sets.length)); const id = [...ids].reverse().find(x => run.ex[x].sets.length === max); if (id) run.ex[id].sets.pop(); }
   run.rest = null; run.cur = null; saveRun(); restNote("close"); render();
 }
@@ -1164,22 +1243,26 @@ document.addEventListener("visibilitychange", () => {
 });
 function runItems(){
   const items = [];
-  PLAN[ui.run.day].slots.forEach(sl => {
-    const e = ui.run.ex[sl.id]; if (!e.sets.length) return;
+  runPlan().slots.forEach(sl => {
+    const e = ui.run.ex[sl.id]; if (!e || !e.sets.length) return;
     const top = Math.max(...e.sets.map(s => s.load));
     const note = e.sets.map((s, k) => s.load !== top ? "S" + (k + 1) + " a " + fmtNum(s.load) : null).filter(Boolean).join(", ");
-    const it = { name: e.name, load: top, reps: e.sets.map(s => s.reps), note }; if (GRIPS[e.name] && e.grip) it.grip = e.grip; items.push(it);
+    const it = { name: e.name, load: top, reps: e.sets.map(s => s.reps), note }; if (GRIPS[e.name] && e.grip) it.grip = e.grip;
+    if (e.warm && e.warm.length) it.warm = e.warm.map(w => ({ load: w.load, reps: w.reps }));
+    if (e.sets.some(s => s.eff)) it.effort = e.sets.map(s => s.eff || 0);
+    if (sl.from) it.from = sl.from;
+    items.push(it);
   });
   return items;
 }
 function viewSummary(){
-  const run = ui.run, p = PLAN[run.day], items = runItems(); keepAwake(false);
+  const run = ui.run, p = runPlan(), items = runItems(); keepAwake(false);
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow" }, h("span", { class: "dot" }), "Fine allenamento"),
     h("h2", { text: items.length ? "Ottimo lavoro" : "Niente da salvare" }),
     h("p", { text: p.title + " · " + items.length + " esercizi · durata " + fmtDur(Date.now() - run.started) })));
   const list = h("div", { class: "rows" });
   items.forEach(it => list.append(h("div", { class: "row" }, h("span", { class: "plate", "data-day": run.day, text: run.day }),
-    h("div", { class: "when" }, nameParts(it.name).label, h("small", {}, repsEl(it.reps), it.grip ? " " + it.grip : "", it.note ? " " + it.note : "")),
+    h("div", { class: "when" }, nameParts(it.name).label, h("small", {}, repsEl(it.reps), it.grip ? " " + it.grip : "", it.note ? " " + it.note : "", extraTxt(it))),
     h("div", { class: "kg" }, fmtNum(it.load), h("span", { text: "kg" })))));
   if (items.length) view.append(h("div", { class: "card" }, list));
   view.append(h("div", { class: "datebar" }, h("label", { for: "rdt", text: "Data" }),
@@ -1417,6 +1500,112 @@ function viewRem(){
     h("button", { class: "btn day-btn", onclick: async () => { ui.remDirty = false; await activateRem(); } }, icon("check"), R.active ? "Salva" : "Attiva promemoria"))));
 }
 
+/* ---------- regolazioni delle macchine (per palestra) ---------- */
+const SETUP_KEY = "registro-palestra-setup";
+let SETUP = (() => { try { const s = JSON.parse(localStorage.getItem(SETUP_KEY) || "{}"); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; } catch (e) { return {}; } })();
+const setupKey = (place, name) => (place || "B") + "|" + name;
+function saveSetup(){ try { localStorage.setItem(SETUP_KEY, JSON.stringify(SETUP)); } catch (e) {} }
+function setupText(place, name){ const l = SETUP[setupKey(place, name)]; return l && l.length ? l.filter(x => (x.v || "").trim()).map(x => ((x.k || "").trim() ? x.k.trim() + " " : "") + x.v.trim()).join(" · ") : ""; }
+function setupEl(place, name){
+  const key = setupKey(place, name), open = ui.setupOpen === key;
+  if (!open){
+    const txt = setupText(place, name);
+    return h("button", { type: "button", class: "setup-btn" + (txt ? " has" : ""), onclick: () => { ui.setupOpen = key; if (!SETUP[key] || !SETUP[key].length) SETUP[key] = [{ k: "Sedile", v: "" }]; render(); } },
+      icon("sliders"), txt ? h("span", {}, h("b", { text: "Regolazioni: " }), txt) : h("span", { text: "Aggiungi regolazioni della macchina" }), h("span", { class: "setup-edit", text: txt ? "Modifica" : "" }));
+  }
+  const list = SETUP[key];
+  const box = h("div", { class: "setup open" }, h("p", { class: "setup-title", text: "Regolazioni a " + PLACES[place || "B"] + " (es. sedile, schienale, cuscinetto)" }));
+  list.forEach((x, i) => box.append(h("div", { class: "setup-row" },
+    h("input", { type: "text", value: x.k || "", placeholder: "Regolazione", "aria-label": "Nome della regolazione", maxlength: "24", oninput: e => { x.k = e.target.value; saveSetup(); } }),
+    h("input", { type: "text", value: x.v || "", placeholder: "Valore", "aria-label": "Valore", maxlength: "12", oninput: e => { x.v = e.target.value; saveSetup(); } }),
+    h("button", { type: "button", class: "setup-x", "aria-label": "Togli questa regolazione", onclick: () => { list.splice(i, 1); saveSetup(); render(); } }, icon("x")))));
+  box.append(h("div", { class: "setup-actions" },
+    h("button", { type: "button", class: "chip", onclick: () => { list.push({ k: list.length ? "" : "Sedile", v: "" }); saveSetup(); render(); } }, icon("plus"), "Aggiungi"),
+    h("button", { type: "button", class: "chip on-day", onclick: () => { SETUP[key] = list.filter(x => (x.k || "").trim() || (x.v || "").trim()); if (!SETUP[key].length) delete SETUP[key]; saveSetup(); ui.setupOpen = null; render(); } }, icon("check"), "Fatto")));
+  return box;
+}
+
+/* ---------- sforzo e riscaldamento ---------- */
+const EFF = ["Facile", "Medio", "Duro", "Al limite"];
+/* testo extra per storico e riepilogo: riscaldamento e sforzo */
+function extraTxt(it){
+  const out = [];
+  if (it.warm && it.warm.length) out.push("risc. " + it.warm.map(w => fmtNum(w.load) + "×" + w.reps).join(", "));
+  if (it.effort && it.effort.some(Boolean)) out.push("sforzo " + it.effort.map(x => x ? EFF[x - 1].toLowerCase() : "–").join(" / "));
+  if (it.from) out.push("recuperato dalla " + it.from);
+  return out.length ? " · " + out.join(" · ") : "";
+}
+
+/* ---------- esercizi saltati: si recuperano nelle sedute dopo, fino all'ultima del giro ---------- */
+function pendingFor(day){
+  const pos = DAYS.indexOf(day); if (pos <= 0) return [];
+  const ss = sortedSessions().filter(s => DAYS.includes(s.day));
+  let k = -1; ss.forEach((s, i) => { if (s.day === DAYS[0]) k = i; });
+  if (k < 0) return [];
+  const cyc = ss.slice(k), today = new Set(PLAN[day].slots.flatMap(sl => sl.names)), out = [];
+  DAYS.slice(0, pos).forEach(d => {
+    const si = cyc.findIndex(s => s.day === d); if (si < 0) return;
+    PLAN[d].slots.forEach(sl => {
+      if (sl.names.some(n => today.has(n))) return; // c'e' gia' oggi
+      if (!cyc.slice(si).some(s => s.items.some(it => sl.names.includes(it.name)))) out.push({ day: d, sl });
+    });
+  });
+  return out;
+}
+function runPlan(){ const r = ui.run, p = PLAN[r.day]; return r.extra && r.extra.length ? Object.assign({}, p, { slots: p.slots.concat(r.extra) }) : p; }
+
+/* ---------- modifica di una seduta salvata ---------- */
+function openEdit(s){ const i = state.sessions.indexOf(s); if (i < 0) return; ui.edit = { i, d: clone(s), bad: {} }; ui.tab = "edit"; render(); window.scrollTo(0, 0); }
+function viewEdit(){
+  const E = ui.edit; if (!E || !state.sessions[E.i]){ ui.tab = "hist"; return viewHist(); }
+  const d = E.d; setDay(PLAN[d.day] ? d.day : nextDay());
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Storico · modifica" }), h("h2", { text: "Modifica seduta" }),
+    h("p", { text: "Correggi carichi, ripetizioni o note. Le modifiche valgono solo quando tocchi Salva." })));
+  const days = [...new Set([...DAYS, d.day])];
+  const daySelEl = h("select", { "aria-label": "Giorno", onchange: e => { d.day = e.target.value; render(); } }, days.map(x => h("option", { value: x, text: PLAN[x] ? x + " · " + shortOf(x) : x + " (vecchio)" })));
+  daySelEl.value = d.day;
+  view.append(h("div", { class: "card edit-meta" },
+    h("div", { class: "pgrid two" },
+      h("label", { class: "pfield" }, h("span", { text: "Data" }), h("input", { type: "date", value: d.date, onchange: e => { if (e.target.value) d.date = e.target.value; } })),
+      h("label", { class: "pfield" }, h("span", { text: "Giorno" }), daySelEl)),
+    h("div", { class: "grips" }, Object.entries(PLACES).map(([k, t]) => h("button", { type: "button", class: "chip" + ((d.place || "B") === k ? " on" : ""), onclick: () => { d.place = k; render(); } }, t)))));
+  const known = [...new Set([...allNames(), ...Object.values(PLAN).flatMap(x => x.slots.flatMap(s => s.names))])].sort((a, b) => a.localeCompare(b, "it"));
+  d.items.forEach((it, i) => {
+    const nameSel = h("select", { "aria-label": "Esercizio", onchange: e => { it.name = e.target.value; render(); } }, [...new Set([it.name, ...known])].map(n => h("option", { value: n, text: nameParts(n).label + (nameParts(n).unit ? " (" + nameParts(n).unit + ")" : "") })));
+    nameSel.value = it.name;
+    const unit = nameParts(it.name).unit;
+    const card = h("article", { class: "card edit-item" + (E.bad[i] ? " bad" : "") }, h("div", { class: "ex-head" }, h("span", { class: "idx", text: String(i + 1) }), h("div", { class: "ex-name" }, nameSel)),
+      h("div", { class: "pgrid two", style: "margin-top:12px" },
+        h("label", { class: "pfield" }, h("span", { text: "Peso" + (unit ? " (" + unit + ")" : "") + ", kg" }),
+          h("input", { type: "text", inputmode: "decimal", value: fmtNum(it.load), onchange: e => { const n = num(e.target.value); if (n == null || Number.isNaN(n) || n < 0){ E.bad[i] = 1; toast("Peso non valido"); } else { it.load = n; delete E.bad[i]; } } })),
+        h("label", { class: "pfield" }, h("span", { text: "Ripetizioni per serie" }),
+          h("input", { type: "text", inputmode: "numeric", value: (it.reps || []).join(", "), placeholder: "es. 10, 10, 8", onchange: e => {
+            const r = e.target.value.split(/[\s,;]+/).filter(Boolean).map(Number);
+            if (!r.length || r.some(x => !Number.isInteger(x) || x <= 0)){ E.bad[i] = 1; toast("Ripetizioni: scrivi i numeri separati da virgola"); return; }
+            it.reps = r; delete E.bad[i]; if (it.effort) it.effort = r.map((_, k) => it.effort[k] || 0);
+          } }))),
+      it.warm && it.warm.length ? h("p", { class: "edit-warm" }, "Riscaldamento: " + it.warm.map(w => fmtNum(w.load) + " kg × " + w.reps).join(", ") + " ",
+        h("button", { type: "button", class: "chip", onclick: () => { delete it.warm; render(); } }, "Togli")) : null,
+      h("label", { class: "pfield wide", style: "margin-top:10px" }, h("span", { text: "Nota" }), h("input", { type: "text", value: it.note || "", maxlength: "120", onchange: e => { it.note = e.target.value.trim(); } })),
+      h("div", { class: "run-links", style: "margin-top:10px" }, h("button", { type: "button", class: "chip danger", onclick: () => { if (!confirm("Togliere " + nameParts(it.name).label + " da questa seduta?")) return; d.items.splice(i, 1); E.bad = {}; render(); } }, icon("trash"), "Togli esercizio")));
+    view.append(card);
+  });
+  const add = h("select", { "aria-label": "Aggiungi esercizio", onchange: e => { if (!e.target.value) return; d.items.push({ name: e.target.value, load: 0, reps: [10], note: "" }); render(); } },
+    h("option", { value: "", text: "+ Aggiungi esercizio…" }), known.map(n => h("option", { value: n, text: nameParts(n).label + (nameParts(n).unit ? " (" + nameParts(n).unit + ")" : "") })));
+  view.append(h("div", { class: "card", style: "padding:12px 16px" }, add));
+  view.append(h("div", { class: "run-links", style: "margin-top:16px" }, h("button", { type: "button", class: "chip danger", onclick: () => {
+    if (!confirm("Eliminare la seduta del " + fmtDate(state.sessions[E.i].date) + "? Non si può annullare.")) return;
+    state.sessions.splice(E.i, 1); persist(); ui.edit = null; ui.tab = "hist"; render(); toast("Seduta eliminata");
+  } }, icon("trash"), "Elimina seduta")));
+  view.append(h("div", { class: "dock" }, h("div", {},
+    h("button", { class: "btn ghost", onclick: () => { ui.edit = null; ui.tab = "hist"; render(); } }, "Annulla"),
+    h("button", { class: "btn day-btn", onclick: () => {
+      if (Object.keys(E.bad).length){ toast("Correggi i campi segnati in rosso"); render(); return; }
+      if (!d.items.length){ toast("Lascia almeno un esercizio, oppure elimina la seduta"); return; }
+      state.sessions[E.i] = d; persist(); ui.edit = null; ui.tab = "hist"; ui.hopen = d.date + d.day; render(); window.scrollTo(0, 0); toast("Seduta aggiornata");
+    } }, icon("check"), "Salva"))));
+}
+
 function render(){
   view.textContent = ""; renderNav();
   if (ui.tab === "next") viewNext();
@@ -1424,6 +1613,7 @@ function render(){
   else if (ui.tab === "hist") viewHist();
   else if (ui.tab === "plan") viewPlan();
   else if (ui.tab === "rem") viewRem();
+  else if (ui.tab === "edit") viewEdit();
   else viewData();
 }
 
