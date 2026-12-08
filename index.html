@@ -535,7 +535,8 @@ function workOf(it){
   let w = null; cnt.forEach((c, l) => { if (w === null || c > cnt.get(w) || (c === cnt.get(w) && l > w)) w = l; });
   const reps = [], extra = [];
   R.forEach((r, k) => { if (L[k] === w) reps.push(r); else extra.push({ n: k + 1, load: L[k], reps: r }); });
-  return { load: w === null ? it.load : w, reps, extra, sets: R.length };
+  const pyramid = R.length > 1 && [...cnt.values()].every(c => c === 1);
+  return { load: w === null ? it.load : w, reps, extra, sets: R.length, pyramid };
 }
 /* e1RM (Epley) della serie migliore, solo indicativo */
 function e1rm(it){ const L = setLoads(it); return Math.round(Math.max(0, ...(it.reps || []).map((r, k) => L[k] * (1 + r / 30))) * 10) / 10; }
@@ -567,11 +568,15 @@ function cmpWork(it, prevIt){
   if (!prevIt) return { k: "new", t: "Prima volta" };
   const a = workOf(it), b = workOf(prevIt), dl = round2(a.load - b.load), e = { e1: e1rm(it), e1p: e1rm(prevIt) };
   const avg = r => r.length ? r.reduce((x, y) => x + y, 0) / r.length : 0;
-  if (dl > 0) return Object.assign({ k: "up", t: "+" + fmtNum(dl) + " kg" + (avg(b.reps) - avg(a.reps) < 2 ? ", tenuto" : "") }, e);
-  if (dl < 0) return Object.assign({ k: "down", t: "−" + fmtNum(-dl) + " kg" }, e);
+  if (a.pyramid || b.pyramid){ const c = cmpWorkPlain(a, b, dl, avg); c.t += " (piramide: confronto su 1 serie)"; return Object.assign(c, e); }
+  return Object.assign(cmpWorkPlain(a, b, dl, avg), e);
+}
+function cmpWorkPlain(a, b, dl, avg){
+  if (dl > 0) return { k: "up", t: "+" + fmtNum(dl) + " kg" + (avg(b.reps) - avg(a.reps) < 2 ? ", tenuto" : "") };
+  if (dl < 0) return { k: "down", t: "−" + fmtNum(-dl) + " kg" };
   const n = Math.min(a.reps.length, b.reps.length); let d = 0;
   for (let k = 0; k < n; k++) d += a.reps[k] - b.reps[k];
-  return Object.assign(d > 0 ? { k: "up", t: "+" + d + " rip" } : d < 0 ? { k: "down", t: "−" + (-d) + " rip" } : { k: "same", t: "Uguale" }, e, { n });
+  return Object.assign(d > 0 ? { k: "up", t: "+" + d + " rip" } : d < 0 ? { k: "down", t: "−" + (-d) + " rip" } : { k: "same", t: "Uguale" }, { n });
 }
 /* confronto completo di un esercizio di una seduta */
 function compareIn(it, s, list){
@@ -591,6 +596,7 @@ function target(slot, day, name, grip){
   const mn = Math.min(...w.reps), fit = r => Math.min(slot.max, Math.max(slot.min, r));
   const eff = it.effort || [], tired = eff.some(Boolean) && eff.filter(x => x === 4).length * 2 >= (it.reps || []).length;
   const base = { last: { day: p.s.day, date: p.s.date, load: w.load, reps: it.reps, work: w.reps, extra: w.extra, note: it.note || "", grip: it.grip || "", scheme: schemeOf(p.s.day, name) }, step, tired, sameDay: p.sameDay };
+  if (w.pyramid) return Object.assign(base, { kind: "complete", pyramid: true, load: w.load, reps: fit(mn + 1) });
   if (p.sameDay && w.sets < slot.sets) return Object.assign(base, { kind: "complete", load: w.load, reps: fit(mn + 1) });
   if (p.sameDay && mn < slot.min && p.before){
     const wb = workOf(p.before.it);
@@ -730,7 +736,7 @@ function repsEl(reps){ return h("span", { class: "reps" }, reps.map(r => h("i", 
 function hints(sl, t){
   const out = [];
   if (t.kind === "up") out.push(h("div", { class: "hint up" }, icon("up"), "Range chiuso: +" + fmtNum(t.step || sl.step) + " kg, riparti da " + sl.min + " rep."));
-  if (t.kind === "complete") out.push(h("div", { class: "hint" }, icon("warn"), "L'ultima volta hai registrato meno di " + sl.sets + " serie."));
+  if (t.kind === "complete") out.push(h("div", { class: "hint" }, icon("warn"), t.pyramid ? "L'ultima volta era una piramide (un peso diverso per serie): fai tutte le " + sl.sets + " serie a " + fmtNum(t.load) + " kg prima di salire." : "L'ultima volta hai registrato meno di " + sl.sets + " serie."));
   if (t.kind === "down") out.push(h("div", { class: "hint" }, icon("warn"), "Carico troppo alto: 2 sedute di fila sotto le " + sl.min + " rip. Scendi di " + fmtNum(t.step || sl.step) + " kg e riparti da " + sl.min + "."));
   if (t.low) out.push(h("div", { class: "hint" }, icon("warn"), "Sotto il range " + sl.min + "–" + sl.max + ": se si ripete, scendi di " + fmtNum(t.step || sl.step) + " kg."));
   if (t.tired) out.push(h("div", { class: "hint" }, icon("warn"), "Seduta molto faticosa: tieni il carico, fermati 1 rip prima del cedimento."));
@@ -1736,6 +1742,7 @@ function coachPrompt(){
   L.push("- Se l'ultima volta ho fatto meno serie del previsto, propone di completarle con lo stesso peso.");
   L.push("- Se la serie peggiore è sotto il minimo del range per 2 sedute di fila (stessa variante, stesso giorno), propone peso − passo e il minimo del range (\"carico troppo alto\").");
   L.push("- Se almeno metà delle serie è \"al limite\", segnala di tenere il carico e fermarsi 1 rip prima del cedimento.");
+  L.push("- Piramide (nessun peso ripetuto in almeno 2 serie): peso di lavoro = il più alto, esito \"piramide: confronto su 1 serie\"; obiettivo = stesso peso su tutte le serie, mai + passo.");
   L.push("- Conta solo il peso di lavoro; un riferimento da un altro giorno viene riadattato al range del giorno (mai sotto il minimo).");
   L.push("- Il ciclo è " + DAYS.join(" → ") + ", poi si ricomincia. Gli esercizi saltati vengono riproposti nei giorni dopo, fino alla fine del ciclo.");
   L.push("", "LA MIA SCHEDA ATTUALE (al " + fmtDate(todayIso()) + ")");
