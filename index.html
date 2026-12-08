@@ -826,14 +826,14 @@ const BIKE_TYPES = { out: "Bici all'aperto", cyc: "Cyclette" };
 const FEEL = ["", "facile", "media", "dura"];
 const QUADS = /Leg press|Leg extension/i;
 const BIKE_SET = { goal: 5, z1: 140, z2: 155 };
-/* durata: "1:04:19" (h:mm:ss), "48:19" (mm:ss), "1:30" (h:mm se il primo numero è sotto 10), "45" (minuti). Restituisce secondi o null */
+/* durata: 3 parti "1:04:19" = h:mm:ss; 2 parti "48:19" o "9:55" = mm:ss; numero senza ":" "45" = minuti. Restituisce secondi o null */
 function parseDur(s){
   s = String(s == null ? "" : s).trim().replace(",", "."); if (!s) return null;
   if (/^\d+(\.\d+)?$/.test(s)){ const m = Number(s); return m > 0 ? Math.round(m * 60) : NaN; }
   const p = s.split(/[:.]/); if (!p.every(x => /^\d+$/.test(x))) return NaN;
   const n = p.map(Number);
   if (n.length === 3 && n[1] < 60 && n[2] < 60) return n[0] * 3600 + n[1] * 60 + n[2];
-  if (n.length === 2 && n[1] < 60) return n[0] < 10 ? n[0] * 3600 + n[1] * 60 : n[0] * 60 + n[1];
+  if (n.length === 2 && n[1] < 60) return n[0] * 60 + n[1];
   return NaN;
 }
 function fmtHMS(sec, full){ sec = Math.round(sec); const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60, p2 = x => String(x).padStart(2, "0");
@@ -2602,7 +2602,7 @@ function gpxImportEl(from){
       let res; try { res = parseGpx(await f.text()); } catch (err) { res = { error: "File non leggibile." }; }
       if (res.error){ items.push({ name: f.name, err: res.error }); continue; }
       const r = res.r, dup = isDup(r, B.list);
-      items.push({ name: f.name, dup, sel: !dup, Fm: { date: r.date, start: r.start, type: "out", dur: fmtHMS(r.dur, true), durTot: r.durTot, km: r.km ? fmtNum(r.km) : "", hr: r.hr ? String(r.hr) : "", hrMax: r.hrMax ? String(r.hrMax) : "",
+      items.push({ name: f.name, dup, sel: !dup, Fm: { date: r.date, start: r.start, type: "out", dur: fmtHMS(r.dur), durTot: r.durTot, km: r.km ? fmtNum(r.km) : "", hr: r.hr ? String(r.hr) : "", hrMax: r.hrMax ? String(r.hrMax) : "",
         elev: r.elev ? String(r.elev) : "", kcal: "", feel: 0, note: "", src: "gpx" } });
     }
     ui.gpx = items; ui.bback = from; ui.tab = "gpximp"; render(); window.scrollTo(0, 0);
@@ -2626,7 +2626,7 @@ function viewGpxImp(){
       h("label", { class: "imp-row gpx-h" }, h("input", { type: "checkbox", checked: it.sel, onchange: e => { it.sel = e.target.checked; render(); } }), h("span", {}, h("b", { text: weekDate(Fm.date) + " " + Fm.start }), h("small", { text: " · " + it.name + (it.dup ? " · già presente" : "") }))),
       h("div", { class: "pgrid two" }, h("label", { class: "pfield" }, h("span", { text: "Data" }), h("input", { type: "date", value: Fm.date, onchange: e => { Fm.date = e.target.value; upd(); } })),
         h("label", { class: "pfield" }, h("span", { text: "Ora di inizio" }), h("input", { type: "time", value: Fm.start, onchange: e => { Fm.start = e.target.value; } }))),
-      inp("dur", "Durata in movimento", "h:mm:ss · totale con le pause " + fmtHMS(Fm.durTot), "text"), inp("km", "Distanza", "km", "decimal"), inp("elev", "Dislivello", "m", "numeric"),
+      inp("dur", "Durata in movimento", "mm:ss o h:mm:ss · totale con le pause " + fmtHMS(Fm.durTot), "text"), inp("km", "Distanza", "km", "decimal"), inp("elev", "Dislivello", "m", "numeric"),
       inp("hr", "FC media", Fm.hr ? "bpm" : "bpm · non presente nel file", "numeric"), inp("hrMax", "FC max", "bpm", "numeric"), out));
     upd();
   });
@@ -2642,7 +2642,7 @@ function viewGpxImp(){
       render(); window.scrollTo(0, 0); toast(ui.bimpMsg); } }, icon("check"), n ? "Salva " + n + (n === 1 ? " uscita" : " uscite") : "Salva"))));
 }
 function openBici(r){
-  ui.bform = r ? { id: r.id, date: r.date, start: r.start || "", type: r.type || "out", dur: fmtHMS(r.dur, true), km: r.km ? fmtNum(r.km) : "", hr: r.hr ? String(r.hr) : "", hrMax: r.hrMax ? String(r.hrMax) : "",
+  ui.bform = r ? { id: r.id, date: r.date, start: r.start || "", type: r.type || "out", dur: fmtHMS(r.dur), km: r.km ? fmtNum(r.km) : "", hr: r.hr ? String(r.hr) : "", hrMax: r.hrMax ? String(r.hrMax) : "",
     elev: r.elev ? String(r.elev) : "", kcal: r.kcal ? String(r.kcal) : "", feel: r.feel || 0, note: r.note || "", src: r.src, code: r.code, durTot: r.durTot }
     : { date: todayIso(), start: "", type: "out", dur: "", km: "", hr: "", hrMax: "", elev: "", kcal: "", feel: 0, note: "" };
   if (!ui.bback) ui.bback = ui.tab === "next" ? "next" : "hist";
@@ -2693,7 +2693,7 @@ function viewBici(){
     h("div", { class: "seg bike-type", role: "radiogroup", "aria-label": "Tipo" }, Object.entries(BIKE_TYPES).map(([v, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(Fm.type === v), class: Fm.type === v ? "on" : "",
       onclick: () => { Fm.type = v; render(); } }, t))),
     Fm.durTot > 0 ? h("p", { class: "small", text: "Dal GPX: totale con le pause " + fmtHMS(Fm.durTot) + "." }) : null,
-    inp("dur", Fm.durTot > 0 ? "Durata in movimento *" : "Durata *", "h:mm:ss", "text", "1:04:19"), inp("km", "Distanza", "km", "decimal", "16,04"), inp("hr", "FC media", "bpm", "numeric", "135"), inp("hrMax", "FC max", "bpm", "numeric", "162"),
+    inp("dur", Fm.durTot > 0 ? "Durata in movimento *" : "Durata *", "mm:ss o h:mm:ss (45 = minuti)", "text", "48:19"), inp("km", "Distanza", "km", "decimal", "16,04"), inp("hr", "FC media", "bpm", "numeric", "135"), inp("hrMax", "FC max", "bpm", "numeric", "162"),
     out));
   const more = h("details", { class: "card mis-card" }, h("summary", { text: "Altro (facoltativo): dislivello, calorie, fatica, note" }),
     inp("elev", "Dislivello", "m", "numeric", ""), inp("kcal", "Calorie", "kcal (orologio, indicative)", "numeric", ""),
