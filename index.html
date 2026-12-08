@@ -355,6 +355,35 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .ref-note{color:var(--muted)}
 .rest-warn{margin:0 0 12px}
 .seg.four{grid-template-columns:repeat(4,1fr)}
+.seg.three{grid-template-columns:repeat(3,1fr)}
+.seg.bike-type{margin:12px 0 4px}
+.seg.feel{margin:6px 0 10px}
+.seg.feel button.on::before{content:none}
+.bike-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.bike-bar-t{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.bike-bar-t svg.i{flex:none;margin-top:2px;color:var(--ink-2)}
+.bike-bar-t b{display:block;font-size:15px;font-weight:500}
+.bike-bar-t small{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
+.bike-msg{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.bike-msg p{margin:0}
+.bike-stats{margin:6px 0 0;font-size:16px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.bike-live{padding-top:4px}
+.bike-live p{margin:6px 0 0}
+.zone{display:inline-flex;margin-left:6px;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:500}
+.zone.easy{background:color-mix(in srgb,#2e9e5e 16%,transparent);color:#2a8a53}
+.zone.mid{background:var(--warn-bg);color:var(--warn)}
+.zone.hard{background:color-mix(in srgb,#d0605a 16%,transparent);color:#b4504b}
+.pfield-l{margin:12px 0 0;font-size:13px;font-weight:500;color:var(--ink-2)}
+.chart.bars{width:100%;height:auto;margin:4px 0 12px}
+.chart.bars .bar{fill:color-mix(in srgb,var(--tint) 55%,transparent)}
+.chart.bars .bar.now{fill:var(--tint)}
+.chart.bars text{font-size:11px;fill:var(--muted)}
+.imp-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.imp-row input{width:22px;height:22px;flex:none;accent-color:var(--tint)}
+.imp-row small{color:var(--muted)}
+.imp-row.dup{opacity:.55}
+.dock-two{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.actions.bike-act{display:grid;grid-template-columns:1fr;margin:0 0 12px}
 .seg.four button{font-size:14px}
 .seg.four button.on::before{content:none}
 .mis-due{margin:0 0 12px}
@@ -773,6 +802,158 @@ function misureText(Mx, today){
   return L.join("\n");
 }
 /*MIS_END*/
+/*BICI_START*/
+/* --- uscite in bici: cardio facoltativo, separato dal ciclo A/B/C --- */
+const BIKE_TYPES = { out: "Bici all'aperto", cyc: "Cyclette" };
+const FEEL = ["", "facile", "media", "dura"];
+const QUADS = /Leg press|Leg extension/i;
+const BIKE_SET = { goal: 5, z1: 140, z2: 155 };
+/* durata: "1:04:19" (h:mm:ss), "48:19" (mm:ss), "1:30" (h:mm se il primo numero è sotto 10), "45" (minuti). Restituisce secondi o null */
+function parseDur(s){
+  s = String(s == null ? "" : s).trim().replace(",", "."); if (!s) return null;
+  if (/^\d+(\.\d+)?$/.test(s)){ const m = Number(s); return m > 0 ? Math.round(m * 60) : NaN; }
+  const p = s.split(/[:.]/); if (!p.every(x => /^\d+$/.test(x))) return NaN;
+  const n = p.map(Number);
+  if (n.length === 3 && n[1] < 60 && n[2] < 60) return n[0] * 3600 + n[1] * 60 + n[2];
+  if (n.length === 2 && n[1] < 60) return n[0] < 10 ? n[0] * 3600 + n[1] * 60 : n[0] * 60 + n[1];
+  return NaN;
+}
+function fmtHMS(sec){ sec = Math.round(sec); const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60, p2 = x => String(x).padStart(2, "0");
+  return hh ? hh + ":" + p2(mm) + ":" + p2(ss) : mm + ":" + p2(ss); }
+/* velocità troncata a un decimale: 16,04 km in 1:04:19 = 14,96 → 14,9 (come il contachilometri, non arrotondata a 15,0) */
+const floor1 = x => Math.floor(x * 10 + 1e-9) / 10;
+function zoneOf(hr, set){ set = set || BIKE_SET; if (!(hr > 0)) return null;
+  return hr < set.z1 ? { k: "easy", t: "facile (zona 2)" } : hr <= set.z2 ? { k: "mid", t: "media" } : { k: "hard", t: "intensa" }; }
+function rideStats(r, set){
+  const kmh = r.km > 0 && r.dur > 0 ? floor1(r.km / (r.dur / 3600)) : null;
+  const ps = r.km > 0 && r.dur > 0 ? Math.round(r.dur / r.km) : null;
+  return { kmh, pace: ps ? Math.floor(ps / 60) + ":" + String(ps % 60).padStart(2, "0") + " /km" : null, zone: zoneOf(r.hr, set) };
+}
+/* avvisi di plausibilità (non bloccano il salvataggio) */
+function rideWarn(r){
+  const w = [];
+  if (r.dur > 0 && r.dur < 300) w.push("Durata sotto i 5 minuti: controlla.");
+  if (r.dur > 8 * 3600) w.push("Durata oltre le 8 ore: controlla.");
+  if (r.hr != null && (r.hr < 60 || r.hr > 220)) w.push("FC media fuori dal normale (60–220).");
+  if (r.hrMax != null && (r.hrMax < 60 || r.hrMax > 220)) w.push("FC max fuori dal normale (60–220).");
+  if (r.hr > 0 && r.hrMax > 0 && r.hrMax < r.hr) w.push("FC max più bassa della media: forse sono invertite.");
+  if (r.km > 0 && r.dur > 0){ const v = r.km / (r.dur / 3600); if (v < 5 || v > 50) w.push("Velocità di " + fmtNum(round1(v)) + " km/h: controlla km e durata."); }
+  return w;
+}
+const rideKey = r => r.date + " " + (r.start || "");
+const ridesSorted = list => list.slice().sort((a, b) => rideKey(a) < rideKey(b) ? -1 : rideKey(a) > rideKey(b) ? 1 : 0);
+function monthCount(list, today){ return list.filter(r => r.date.slice(0, 7) === today.slice(0, 7) && r.date <= today).length; }
+function weekCount(list, today){ const w = weekStart(today); return list.filter(r => r.date >= w && r.date <= today).length; }
+function lastRide(list, today){ const l = ridesSorted(list.filter(r => r.date <= today)); return l[l.length - 1] || null; }
+function biciLine(B, today){
+  const last = lastRide(B.list, today);
+  return "Bici: " + monthCount(B.list, today) + " di " + B.set.goal + " questo mese · " + (last ? "ultima " + weekDate(last.date) : "nessuna uscita ancora");
+}
+/* seduta con quadricipiti pesanti (leg press / leg extension) */
+function legDay(day, plan){ plan = plan || PLAN; const p = plan[day]; return !!(p && p.slots.some(sl => sl.names.some(n => QUADS.test(n)))); }
+/* ieri bici lunga (> 90 min) o intensa e oggi seduta gambe → avviso, solo informativo */
+function bikeRecovery(B, day, today, plan){
+  if (!legDay(day, plan)) return null;
+  const y = addDays(today, -1), rs = B.list.filter(r => r.date === y);
+  const long = rs.some(r => r.dur > 90 * 60), hard = rs.some(r => { const z = zoneOf(r.hr, B.set); return z && z.k === "hard"; });
+  if (!long && !hard) return null;
+  return { long, hard, t: "Ieri bici " + (long && hard ? "lunga e intensa" : long ? "lunga" : "intensa") + ": le gambe potrebbero essere stanche" };
+}
+/* --- Samsung Health: CSV com.samsung.shealth.exercise.*.csv --- */
+function csvRows(text){
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){ if (c === '"'){ if (text[i + 1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ","){ row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r"){ if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell !== "" || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+/* colonna per nome, anche con prefisso tipo "com.samsung.health.exercise." */
+function shCol(head, name){
+  const H = head.map(x => String(x).trim().toLowerCase());
+  let i = H.indexOf(name); if (i < 0) i = H.indexOf("com.samsung.health.exercise." + name);
+  if (i < 0) i = H.findIndex(x => x.endsWith("." + name)); return i;
+}
+/* "UTC+0100" → +60 minuti; se manca uso il fuso del telefono */
+function parseOffset(s){ const m = /([+-])(\d{1,2}):?(\d{2})/.exec(String(s || "")); return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : -new Date().getTimezoneOffset(); }
+const SH_COLS = ["start_time", "duration", "distance", "calorie", "mean_heart_rate", "max_heart_rate", "altitude_gain", "exercise_type", "time_offset"];
+function parseShealth(text){
+  const rows = csvRows(String(text || "").replace(/^﻿/, ""));
+  const hi = rows.slice(0, 10).findIndex(r => shCol(r, "start_time") >= 0 && shCol(r, "duration") >= 0);
+  if (hi < 0){
+    const cols = (rows.slice(0, 10).sort((a, b) => b.length - a.length)[0] || []).map(x => String(x).trim()).filter(Boolean);
+    return { error: "Non trovo le colonne start_time e duration: forse non è il file delle attività (com.samsung.shealth.exercise…csv).", cols };
+  }
+  const head = rows[hi], C = {}; SH_COLS.forEach(k => { C[k] = shCol(head, k); });
+  const out = []; let bad = 0;
+  rows.slice(hi + 1).forEach(r => {
+    if (r.length < 2 || r.every(x => !String(x).trim())) return;
+    const g = k => C[k] >= 0 ? String(r[C[k]] == null ? "" : r[C[k]]).trim() : "";
+    const st = g("start_time"), t = Date.parse(st.replace(" ", "T") + (/[zZ]$|[+-]\d\d:?\d\d$/.test(st) ? "" : "Z"));
+    const ms = Number(g("duration"));
+    if (!st || !Number.isFinite(t) || !(ms > 0)){ bad++; return; }
+    const loc = new Date(t + parseOffset(g("time_offset")) * 60000).toISOString();
+    const n = k => { const v = Number(g(k)); return g(k) !== "" && Number.isFinite(v) && v > 0 ? v : null; };
+    const rec = { date: loc.slice(0, 10), start: loc.slice(11, 16), dur: Math.round(ms / 1000), code: g("exercise_type") || "?" };
+    const dist = n("distance"); if (dist) rec.km = round2(dist / 1000);
+    if (n("mean_heart_rate")) rec.hr = Math.round(n("mean_heart_rate"));
+    if (n("max_heart_rate")) rec.hrMax = Math.round(n("max_heart_rate"));
+    if (n("altitude_gain")) rec.elev = Math.round(n("altitude_gain"));
+    if (n("calorie")) rec.kcal = Math.round(n("calorie"));
+    out.push(rec);
+  });
+  return { rows: out, cols: head.map(x => String(x).trim()).filter(Boolean), bad };
+}
+const hmOf = s => s ? Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)) : null;
+/* doppione: stessa data e inizio entro ±5 minuti (se un'uscita non ha l'ora: stessa data e durata entro 2 minuti) */
+function isDup(r, list){
+  return list.some(x => x.date === r.date && (x.start && r.start ? Math.abs(hmOf(x.start) - hmOf(r.start)) <= 5 : Math.abs((x.dur || 0) - (r.dur || 0)) <= 120));
+}
+const rawKmh = r => r.km > 0 && r.dur > 0 ? r.km / (r.dur / 3600) : null;
+const impSel = (r, bike) => !r.dup && bike.includes(r.code) && (r.kmh == null || (r.kmh >= 10 && r.kmh <= 45));
+/* codici bici: quelli ricordati; altrimenti 11007 (ciclismo) o i tipi con velocità mediana da bici (13–45 km/h) */
+function importPrep(rows, list, codes){
+  const R = rows.map((r, i) => Object.assign({}, r, { i, kmh: rawKmh(r), dup: isDup(r, list) }));
+  const all = [...new Set(R.map(r => r.code))];
+  let bike = (codes || []).filter(c => all.includes(c));
+  if (!bike.length) bike = all.filter(c => { if (c === "11007") return true;
+    const v = R.filter(r => r.code === c && r.kmh != null).map(r => r.kmh).sort((a, b) => a - b); const md = v[Math.floor(v.length / 2)];
+    return v.length > 0 && md >= 13 && md <= 45; });
+  R.forEach(r => { r.sel = impSel(r, bike); });
+  return { rows: R, codes: all.map(c => ({ code: c, n: R.filter(r => r.code === c).length })), bike };
+}
+function importApply(prep, list){
+  const out = list.slice(); let added = 0, dup = 0;
+  prep.rows.forEach(r => {
+    if (r.dup){ dup++; return; }
+    if (!r.sel) return;
+    if (isDup(r, out)){ dup++; return; }
+    const rec = { id: "s" + r.date.replace(/-/g, "") + (r.start || "").replace(":", "") + "-" + r.i, date: r.date, start: r.start, type: r.km ? "out" : "cyc", dur: r.dur, src: "shealth", code: r.code };
+    ["km", "hr", "hrMax", "elev", "kcal"].forEach(k => { if (r[k] != null) rec[k] = r[k]; });
+    out.push(rec); added++;
+  });
+  return { list: out, added, dup, skipped: prep.rows.length - added - dup, codes: prep.bike.slice() };
+}
+function rideTxt(r, set){
+  const st = rideStats(r, set);
+  return [weekDate(r.date) + (r.start ? " " + r.start : ""), BIKE_TYPES[r.type] || "Bici", fmtHMS(r.dur), r.km ? fmtNum(r.km) + " km" : null, st.kmh ? fmtNum(st.kmh) + " km/h" : null,
+    r.hr ? "FC media " + r.hr + (r.hrMax ? " (max " + r.hrMax + ")" : "") + " → " + st.zone.t : null, r.elev ? "dislivello " + r.elev + " m" : null, r.feel ? "percepita " + FEEL[r.feel] : null, r.note || null].filter(Boolean).join(" · ");
+}
+/* per l'export a Claude: uscite degli ultimi 14 giorni e conteggio del mese */
+function biciText(B, today){
+  if (!B.list.length) return "";
+  const from = addDays(today, -13), l = ridesSorted(B.list.filter(r => r.date >= from && r.date <= today));
+  const L = ["CARDIO FACOLTATIVO (bici, ultimi 14 giorni)"];
+  if (l.length) l.forEach(r => L.push("- " + rideTxt(r, B.set))); else L.push("- Nessuna uscita negli ultimi 14 giorni.");
+  L.push("Bici questo mese: " + monthCount(B.list, today) + " di " + B.set.goal + " (obiettivo: " + B.set.goal + " al mese, almeno 1 a settimana). Zone FC: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa.");
+  return L.join("\n");
+}
+/*BICI_END*/
 /* il ciclo continua dalla seduta fatta per ultima (A → B → C → A) */
 function nextDay(){
   const ss = sortedSessions(); if (!ss.length) return DAYS[0];
@@ -824,6 +1005,7 @@ const ICONS = {
   dn: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
+  bike: '<circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>',
   bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   upl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>'
 };
@@ -870,7 +1052,7 @@ function lastDates(){ const last = {}; sortedSessions().forEach(s => { last[s.da
 function renderNav(){
   const nav = document.getElementById("nav"); nav.textContent = "";
   [["next","Prossima"],["log","Seduta"],["hist","Storico"],["misure","Misure"],["data","Dati"]].forEach(([k,l]) => {
-    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && (ui.tab === "plan" || ui.tab === "rem")) || (k === "hist" && ui.tab === "edit") ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
+    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && (ui.tab === "plan" || ui.tab === "rem")) || (k === "hist" && (ui.tab === "edit" || ui.tab === "bici" || ui.tab === "biciimp")) ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
       h("span", { class: "ic" }, icon(k)), h("span", { text: l })));
   });
 }
@@ -934,6 +1116,12 @@ function viewNext(){
     } else if (rc.last && day === nextDay()) view.append(h("p", { class: "small rest-ok", text: rc.from > today ? "" : "Recupero rispettato: puoi farla oggi." }));
   }
   if (!ui.run){ const md = dueBox(); if (md) view.append(md); }
+  if (!ui.run){
+    const today = todayIso(), br = bikeRecovery(B, day, today);
+    if (br) view.append(h("div", { class: "card rest-warn" }, h("div", { class: "makeup-h" }, icon("bike"), h("b", { text: br.t })),
+      h("p", { text: "La " + day + " carica le gambe. Puoi farla lo stesso: è solo un'informazione. Se senti le gambe pesanti, tieni i carichi e non forzare l'ultima serie." })));
+    view.append(bikeBar(today));
+  }
   const pend = ui.run && ui.run.day === day ? (ui.run.extra || []).map(sl => ({ day: sl.from, sl })) : pendingFor(day);
   if (pend.length){
     const from = [...new Set(pend.map(x => x.day))], lastDay = DAYS[DAYS.length - 1];
@@ -1071,8 +1259,9 @@ function viewHist(){
   ui.hmode = ui.hmode || "sed"; ui.hday = ui.hday || "all"; ui.hplace = ui.hplace || "all"; ui.hper = ui.hper || "90";
   if (ui.hmode === "ex" && ui.hist) return viewHistEx();
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Storico" }), h("h2", { text: "Progressi" })));
-  view.append(h("div", { class: "seg", role: "tablist" },
-    [["sed", "Sedute"], ["ex", "Esercizi"]].map(([v, t]) => h("button", { type: "button", role: "tab", "aria-selected": String(ui.hmode === v), class: ui.hmode === v ? "on" : "", onclick: () => { ui.hmode = v; ui.hist = null; render(); } }, t))));
+  view.append(h("div", { class: "seg three", role: "tablist" },
+    [["sed", "Sedute"], ["ex", "Esercizi"], ["bici", "Cardio"]].map(([v, t]) => h("button", { type: "button", role: "tab", "aria-selected": String(ui.hmode === v), class: ui.hmode === v ? "on" : "", onclick: () => { ui.hmode = v; ui.hist = null; render(); } }, t))));
+  if (ui.hmode === "bici") return viewCardio();
   view.append(histFilters(ui.hmode === "sed"));
   if (!state.sessions.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Ancora niente qui" }), h("p", { text: "Registra la prima seduta per vedere i progressi." }))); return; }
   if (ui.hmode === "sed") viewHistSed(); else viewHistList();
@@ -1204,7 +1393,7 @@ function chart(rows){
 
 function viewData(){
   setDay(nextDay());
-  const json = JSON.stringify({ sessions: sortedSessions(), plan: PLAN, setup: SETUP, misure: { list: M.list, set: M.set } });
+  const json = JSON.stringify({ sessions: sortedSessions(), plan: PLAN, setup: SETUP, misure: { list: M.list, set: M.set }, bici: { list: B.list, set: B.set, codes: B.codes } });
   const out = h("textarea", { id: "exp", readonly: true, "aria-label": "Backup", value: json });
   const inp = h("textarea", { id: "imp", placeholder: "Incolla qui un backup per ripristinarlo", "aria-label": "Testo del backup da ripristinare" });
   const file = h("input", { type: "file", accept: ".json,application/json,text/plain", hidden: true, onchange: async e => {
@@ -1247,6 +1436,7 @@ function restoreBackup(text){
     if (plan) savePlan(plan);
     if (d.setup && typeof d.setup === "object" && !Array.isArray(d.setup)){ SETUP = d.setup; saveSetup(); }
     if (d.misure && Array.isArray(d.misure.list)){ M.list = d.misure.list.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.date)); if (d.misure.set) M.set = Object.assign({ circ: 14, photo: 28 }, d.misure.set); saveM(); }
+    if (d.bici && Array.isArray(d.bici.list)){ B.list = d.bici.list.filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.dur > 0); B.set = Object.assign({}, BIKE_SET, d.bici.set || {}); B.codes = Array.isArray(d.bici.codes) ? d.bici.codes : []; saveB(); }
     state.sessions = d.sessions; persist(); toast("Backup ripristinato: " + d.sessions.length + " sedute" + (plan ? " e scheda" : "")); ui.day = null; ui.tab = "next"; render();
   } catch (e) { toast("Backup non valido"); }
 }
@@ -1907,6 +2097,7 @@ function sessionText(s){
   out.push("");
   out.push("Riepilogo: " + up + " migliorati, " + eq + " uguali, " + dn + " peggiorati, " + (s.items.length - up - eq - dn) + " nuovi.");
   const mt = misureText(M, s.date); if (mt) out.push("", mt);
+  const bt = biciText(B, s.date); if (bt) out.push("", bt);
   return out.join("\n");
 }
 /* istruzioni per la chat di Claude: regole dell'app + scheda attuale */
@@ -1956,6 +2147,11 @@ function coachPrompt(){
   L.push("- Circonferenze in cm, ogni " + M.set.circ + " giorni circa, al mattino, sempre lato destro: vita all'ombelico, vita nel punto più stretto, fianchi (punto più largo dei glutei), torace (sotto le ascelle), braccio contratto e rilassato, coscia (metà coscia), polpaccio, collo.");
   L.push("- Massa grassa % e massa magra kg solo se c'è un referto BIA del nutrizionista.");
   L.push("- Ricomposizione = vita in calo con braccio e torace stabili o in crescita. Variazioni sotto 0,5 cm sono nel margine d'errore del metro.");
+  L.push("", "CARDIO FACOLTATIVO (bici, in fondo all'esportazione quando c'è)");
+  L.push("- Uscite in bici all'aperto o cyclette, fuori dal ciclo " + DAYS.join("/") + ": non spostano le sedute. Obiettivo: " + B.set.goal + " al mese, almeno 1 a settimana.");
+  L.push("- Zone FC media: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa. Velocità e passo sono calcolati da km e durata.");
+  L.push("- Se il giorno prima di una seduta con leg press / leg extension c'è stata bici lunga (oltre 90 minuti) o intensa e gli esercizi gambe sono calati, dimmi se la bici sta pesando sul recupero e cosa cambiare (giorno, durata, intensità).");
+  L.push("- Le calorie dell'orologio sono indicative e di solito sovrastimate: non usarle per i conti della dieta.");
   L.push("Rispondi in italiano, semplice e conciso. Se per giudicare ti servono sedute precedenti, chiedimele.");
   return L.join("\n");
 }
@@ -2264,6 +2460,205 @@ function misFoto(){
   }).catch(() => { box.textContent = "Non riesco a leggere le foto su questo browser."; });
 }
 
+/* ---------- bici ---------- */
+const BICI_KEY = "registro-palestra-bici";
+function loadB(){
+  let d = {}; try { d = JSON.parse(localStorage.getItem(BICI_KEY)) || {}; } catch (e) {}
+  return { list: Array.isArray(d.list) ? d.list.filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.dur > 0) : [], set: Object.assign({}, BIKE_SET, d.set || {}), codes: Array.isArray(d.codes) ? d.codes : [] };
+}
+let B = loadB();
+function saveB(){ try { localStorage.setItem(BICI_KEY, JSON.stringify(B)); } catch (e) { toast("Spazio pieno: uscita non salvata"); } }
+function openBici(r){
+  ui.bform = r ? { id: r.id, date: r.date, start: r.start || "", type: r.type || "out", dur: fmtHMS(r.dur), km: r.km ? fmtNum(r.km) : "", hr: r.hr ? String(r.hr) : "", hrMax: r.hrMax ? String(r.hrMax) : "",
+    elev: r.elev ? String(r.elev) : "", kcal: r.kcal ? String(r.kcal) : "", feel: r.feel || 0, note: r.note || "", src: r.src, code: r.code }
+    : { date: todayIso(), start: "", type: "out", dur: "", km: "", hr: "", hrMax: "", elev: "", kcal: "", feel: 0, note: "" };
+  ui.tab = "bici"; render(); window.scrollTo(0, 0);
+}
+function bikeBar(today){
+  const wk = weekCount(B.list, today);
+  return h("div", { class: "card bike-bar" }, h("div", { class: "bike-bar-t" }, icon("bike"), h("div", {}, h("b", { text: biciLine(B, today) }),
+      h("small", { text: wk ? "Questa settimana: " + wk + (wk === 1 ? " uscita" : " uscite") : "Questa settimana ancora nessuna (obiettivo: almeno 1)" }))),
+    h("button", { type: "button", class: "chip", onclick: () => openBici() }, icon("plus"), "Bici"));
+}
+/* form uscita: tutto in ui.bform; si salvano solo data e durata obbligatorie */
+function rideFromForm(Fm){
+  const r = { date: Fm.date, type: Fm.type }, errs = [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(Fm.date || "")) errs.push("Manca la data.");
+  if (Fm.start) r.start = Fm.start;
+  const d = parseDur(Fm.dur);
+  if (d == null) errs.push("Manca la durata."); else if (Number.isNaN(d) || !(d > 0)) errs.push("Durata non valida: scrivi es. 1:04:19 o 48:19."); else r.dur = d;
+  [["km", "km", 2, 0, 1000], ["hr", "FC media", 0, 1, 300], ["hrMax", "FC max", 0, 1, 300], ["elev", "dislivello", 0, 0, 20000], ["kcal", "calorie", 0, 0, 20000]].forEach(([k, label, dec, lo, hi]) => {
+    const v = num(Fm[k] || ""); if (v == null) return;
+    if (Number.isNaN(v) || v < lo || v > hi) errs.push("Numero non valido: " + label + ".");
+    else if (v > 0) r[k] = dec ? round2(v) : Math.round(v);
+  });
+  if (Fm.feel) r.feel = Fm.feel;
+  if (Fm.note && Fm.note.trim()) r.note = Fm.note.trim().slice(0, 200);
+  if (Fm.src) r.src = Fm.src; if (Fm.code) r.code = Fm.code;
+  return { r, errs };
+}
+function viewBici(){
+  const Fm = ui.bform; if (!Fm){ ui.tab = "hist"; ui.hmode = "bici"; return render(); }
+  setDay(nextDay());
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Cardio facoltativo" }), h("h2", { text: Fm.id ? "Modifica uscita" : "Nuova uscita in bici" }),
+    h("p", { text: "Non fa parte del ciclo " + DAYS.join("/") + ": serve a tenere d'occhio il cardio e il recupero delle gambe." })));
+  const out = h("div", { class: "bike-live", "aria-live": "polite" });
+  const upd = () => {
+    const { r, errs } = rideFromForm(Fm); out.textContent = "";
+    if (r.dur){ const st = rideStats(r, B.set);
+      out.append(h("p", { class: "bike-stats" }, h("b", { text: fmtHMS(r.dur) }), st.kmh ? " · " + fmtNum(st.kmh) + " km/h" : "", st.pace ? " · " + st.pace : "",
+        st.zone ? h("span", { class: "zone " + st.zone.k, text: st.zone.t }) : null)); }
+    const w = errs.filter(e => !/^Manca/.test(e)).concat(r.dur ? rideWarn(r) : []);
+    w.forEach(t => out.append(h("p", { class: "mis-msg warn", text: t })));
+  };
+  const inp = (k, label, unit, mode, ph) => h("div", { class: "mis-field" }, h("label", { for: "b-" + k }, h("span", { text: label }), h("small", { text: unit })),
+    h("input", { id: "b-" + k, type: "text", inputmode: mode, autocomplete: "off", value: Fm[k] || "", placeholder: ph || "", oninput: e => { Fm[k] = e.target.value; upd(); } }));
+  view.append(h("div", { class: "card mis-card" },
+    h("div", { class: "pgrid two" }, h("label", { class: "pfield" }, h("span", { text: "Data" }), h("input", { type: "date", value: Fm.date, max: todayIso(), onchange: e => { Fm.date = e.target.value; upd(); } })),
+      h("label", { class: "pfield" }, h("span", { text: "Ora di inizio (facoltativa)" }), h("input", { type: "time", value: Fm.start, onchange: e => { Fm.start = e.target.value; } }))),
+    h("div", { class: "seg bike-type", role: "radiogroup", "aria-label": "Tipo" }, Object.entries(BIKE_TYPES).map(([v, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(Fm.type === v), class: Fm.type === v ? "on" : "",
+      onclick: () => { Fm.type = v; render(); } }, t))),
+    inp("dur", "Durata *", "h:mm:ss", "text", "1:04:19"), inp("km", "Distanza", "km", "decimal", "16,04"), inp("hr", "FC media", "bpm", "numeric", "135"), inp("hrMax", "FC max", "bpm", "numeric", "162"),
+    out));
+  const more = h("details", { class: "card mis-card" }, h("summary", { text: "Altro (facoltativo): dislivello, calorie, fatica, note" }),
+    inp("elev", "Dislivello", "m", "numeric", ""), inp("kcal", "Calorie", "kcal (orologio, indicative)", "numeric", ""),
+    h("p", { class: "pfield-l", text: "Com'è andata" }),
+    h("div", { class: "seg three feel", role: "radiogroup", "aria-label": "Fatica percepita" }, [1, 2, 3].map(v => h("button", { type: "button", role: "radio", "aria-checked": String(Fm.feel === v), class: Fm.feel === v ? "on" : "",
+      onclick: () => { Fm.feel = Fm.feel === v ? 0 : v; more.open = true; render(); } }, FEEL[v]))),
+    h("label", { class: "pfield wide" }, h("span", { text: "Note" }), h("input", { type: "text", maxlength: "200", value: Fm.note, placeholder: "es. vento contro al ritorno", oninput: e => { Fm.note = e.target.value; } })));
+  if (Fm.elev || Fm.kcal || Fm.feel || Fm.note || ui.bmore) more.open = true;
+  more.addEventListener("toggle", () => { ui.bmore = more.open; });
+  view.append(more);
+  view.append(h("p", { class: "small hist-note", text: "Obbligatori solo data e durata. Puoi usare la virgola nei decimali." }));
+  view.append(h("div", { class: "dock" }, h("div", { class: "dock-two" }, h("button", { class: "btn ghost", onclick: () => { ui.bform = null; ui.bmore = false; ui.tab = "hist"; ui.hmode = "bici"; render(); } }, "Annulla"),
+    h("button", { class: "btn day-btn", onclick: saveRide }, icon("check"), "Salva uscita"))));
+  upd();
+}
+function saveRide(){
+  const Fm = ui.bform, { r, errs } = rideFromForm(Fm);
+  if (errs.length) return toast(errs[0]);
+  if (!Fm.id && isDup(r, B.list) && !confirm("C'è già un'uscita molto simile il " + fmtDate(r.date) + ". Salvarla lo stesso?")) return;
+  r.id = Fm.id || "m" + Date.now().toString(36);
+  B.list = B.list.filter(x => x.id !== r.id).concat(r); saveB();
+  ui.bform = null; ui.bmore = false; ui.tab = "hist"; ui.hmode = "bici"; render(); window.scrollTo(0, 0);
+  toast("Uscita salvata · " + monthCount(B.list, todayIso()) + " di " + B.set.goal + " questo mese");
+}
+/* grafico a barre semplice */
+function barChart(items, unit){
+  const W = 320, H = 120, L = 8, R = 8, T = 16, Bt = 20, ns = "http://www.w3.org/2000/svg";
+  const el = (t, a, txt) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+  const max = Math.max(1, ...items.map(x => x.v)), bw = (W - L - R) / items.length;
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H, class: "chart bars", role: "img", "aria-label": items.map(x => x.label + ": " + fmtNum(x.v) + " " + unit).join(", ") });
+  svg.append(el("line", { x1: L, x2: W - R, y1: H - Bt, y2: H - Bt, class: "grid" }));
+  items.forEach((x, i) => {
+    const bh = (H - T - Bt) * x.v / max, cx = L + bw * i + bw / 2;
+    if (x.v > 0){ svg.append(el("rect", { x: cx - bw * 0.32, y: H - Bt - bh, width: bw * 0.64, height: Math.max(bh, 2), rx: 3, class: "bar" + (x.now ? " now" : "") }));
+      svg.append(el("text", { x: cx, y: H - Bt - bh - 4, "text-anchor": "middle" }, fmtNum(x.v))); }
+    svg.append(el("text", { x: cx, y: H - 5, "text-anchor": "middle" }, x.label));
+  });
+  return svg;
+}
+function viewCardio(){
+  const today = todayIso();
+  view.append(bikeBar(today));
+  if (ui.bimpMsg){ view.append(h("div", { class: "card bike-msg" }, h("p", { text: ui.bimpMsg }), h("button", { type: "button", class: "chip", onclick: () => { ui.bimpMsg = null; render(); } }, "Ok"))); }
+  if (ui.bimpErr){ view.append(h("div", { class: "card rest-warn" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: "Importazione non riuscita" })),
+    h("p", { text: ui.bimpErr.msg }), ui.bimpErr.cols && ui.bimpErr.cols.length ? h("p", { class: "small", text: "Colonne trovate: " + ui.bimpErr.cols.slice(0, 40).join(", ") }) : null,
+    h("button", { type: "button", class: "chip", onclick: () => { ui.bimpErr = null; render(); } }, "Chiudi"))); }
+  view.append(h("div", { class: "actions bike-act" }, h("button", { class: "btn", onclick: () => openBici() }, icon("plus"), "Aggiungi uscita"), shImportEl()));
+  const l = ridesSorted(B.list).reverse();
+  if (!l.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Nessuna uscita in bici" }), h("p", { text: "Aggiungila a mano o importala da Samsung Health. È facoltativa: non sposta il ciclo delle sedute." }))); }
+  else {
+    const weeks = [], w0 = weekStart(today);
+    for (let k = 7; k >= 0; k--){ const ws = addDays(w0, -7 * k), we = addDays(ws, 6), rs = B.list.filter(r => r.date >= ws && r.date <= we);
+      weeks.push({ label: shortDate(ws), n: rs.length, min: Math.round(rs.reduce((a, r) => a + r.dur, 0) / 60), now: k === 0 }); }
+    const months = []; const [yy, mm] = today.split("-").map(Number);
+    for (let k = 5; k >= 0; k--){ const d = new Date(Date.UTC(yy, mm - 1 - k, 1)), key = d.toISOString().slice(0, 7);
+      months.push({ label: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"][d.getUTCMonth()], v: round1(B.list.filter(r => r.date.slice(0, 7) === key).reduce((a, r) => a + (r.km || 0), 0)), now: k === 0 }); }
+    view.append(h("div", { class: "card" }, h("h3", { text: "Uscite a settimana" }), h("p", { class: "small", text: "Ultime 8 settimane (da lunedì). Obiettivo: almeno 1." }), barChart(weeks.map(x => ({ label: x.label, v: x.n, now: x.now })), "uscite"),
+      h("h3", { text: "Minuti a settimana" }), barChart(weeks.map(x => ({ label: x.label, v: x.min, now: x.now })), "minuti"),
+      h("h3", { text: "Km al mese" }), barChart(months, "km")));
+    l.forEach(r => {
+      const st = rideStats(r, B.set);
+      view.append(h("article", { class: "card mis-row bike-row" }, h("div", { class: "mis-row-h" }, h("b", { text: weekDate(r.date) + (r.start ? " · " + r.start : "") }),
+        h("span", {}, h("button", { type: "button", class: "chip", onclick: () => openBici(r) }, icon("log"), "Modifica"),
+          h("button", { type: "button", class: "chip danger", "aria-label": "Elimina l'uscita del " + fmtDate(r.date), onclick: () => { if (!confirm("Eliminare l'uscita del " + fmtDate(r.date) + "?")) return; B.list = B.list.filter(x => x !== r); saveB(); render(); } }, icon("trash")))),
+        h("p", { class: "bike-stats" }, h("b", { text: fmtHMS(r.dur) }), r.km ? " · " + fmtNum(r.km) + " km" : "", st.kmh ? " · " + fmtNum(st.kmh) + " km/h" : "", st.zone ? h("span", { class: "zone " + st.zone.k, text: st.zone.t }) : null),
+        h("p", { class: "small", text: [BIKE_TYPES[r.type] || "Bici", r.hr ? "FC " + r.hr + (r.hrMax ? "/" + r.hrMax : "") : null, st.pace, r.elev ? r.elev + " m D+" : null, r.kcal ? r.kcal + " kcal" : null, r.feel ? FEEL[r.feel] : null, r.src === "shealth" ? "da Samsung Health" : null, r.note || null].filter(Boolean).join(" · ") })));
+    });
+  }
+  const sv = (label, key, lo, hi) => h("label", { class: "pfield" }, h("span", { text: label }), h("input", { type: "number", inputmode: "numeric", min: String(lo), max: String(hi), value: String(B.set[key]),
+    onchange: e => { const n = Math.round(Number(e.target.value)); if (n >= lo && n <= hi){ const s = Object.assign({}, B.set, { [key]: n }); if (s.z1 < s.z2){ B.set = s; saveB(); } else toast("La soglia media deve essere sotto quella intensa"); } render(); } }));
+  view.append(h("h3", { text: "Impostazioni cardio" }), h("div", { class: "card" }, h("div", { class: "pgrid" }, sv("Uscite al mese", "goal", 1, 31), sv("Facile sotto (bpm)", "z1", 80, 200), sv("Intensa sopra (bpm)", "z2", 90, 220)),
+    h("p", { class: "small", text: "Zone FC: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa. Se il giorno prima di una seduta gambe la bici dura più di 90 minuti o è intensa, Prossima ti avvisa." }),
+    h("p", { class: "small", text: "Le calorie dell'orologio sono indicative (di solito sovrastimate)." })));
+}
+/* --- lettura ZIP (anche compresso) solo per trovare il CSV delle attività --- */
+async function zipEntries(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder(); let e = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  if (e < 0) throw new Error("ZIP non leggibile.");
+  const n = dv.getUint16(e + 10, true), out = []; let p = dv.getUint32(e + 16, true);
+  for (let k = 0; k < n; k++){
+    const method = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    out.push({ name, read: async () => { const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.slice(ds, ds + csz);
+      if (method === 0) return dec.decode(raw);
+      if (method !== 8) throw new Error("Compressione dello ZIP non supportata.");
+      if (typeof DecompressionStream === "undefined") throw new Error("Questo browser non sa aprire lo ZIP: estrai il file com.samsung.shealth.exercise…csv e scegli quello.");
+      return await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text(); } });
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+/* il file si legge qui nel browser: non viene salvato né inviato */
+function shImportEl(){
+  const file = h("input", { type: "file", accept: ".csv,.zip,text/csv,application/zip", hidden: true, onchange: async e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    ui.bimpErr = null; ui.bimpMsg = null;
+    try {
+      const buf = await f.arrayBuffer(), u8 = new Uint8Array(buf);
+      let res;
+      if (u8[0] === 0x50 && u8[1] === 0x4b){
+        const ents = (await zipEntries(buf)).filter(x => /com\.samsung\.shealth\.exercise\.[^/]*\.csv$/i.test(x.name));
+        ents.sort((a, b) => (/exercise\.\d+\.csv$/i.test(b.name) ? 1 : 0) - (/exercise\.\d+\.csv$/i.test(a.name) ? 1 : 0));
+        if (!ents.length) throw Object.assign(new Error("Nello ZIP non c'è il file com.samsung.shealth.exercise…csv."), { cols: [] });
+        for (const x of ents){ res = parseShealth(await x.read()); if (!res.error) break; }
+      } else res = parseShealth(new TextDecoder().decode(u8));
+      if (res.error){ ui.bimpErr = { msg: res.error, cols: res.cols }; ui.tab = "hist"; ui.hmode = "bici"; return render(); }
+      if (!res.rows.length){ ui.bimpErr = { msg: "Il file non contiene attività leggibili.", cols: res.cols }; ui.tab = "hist"; ui.hmode = "bici"; return render(); }
+      ui.bimp = importPrep(res.rows, B.list, B.codes); ui.bimpAll = false; ui.tab = "biciimp"; render(); window.scrollTo(0, 0);
+    } catch (err) { ui.bimpErr = { msg: err.message || "File non leggibile.", cols: err.cols }; ui.tab = "hist"; ui.hmode = "bici"; render(); }
+  } });
+  return h("button", { class: "btn ghost", onclick: () => file.click() }, icon("upl"), "Importa da Samsung Health", file);
+}
+function viewBiciImp(){
+  const P = ui.bimp; if (!P){ ui.tab = "hist"; ui.hmode = "bici"; return render(); }
+  setDay(nextDay());
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Importa" }), h("h2", { text: "Da Samsung Health" }),
+    h("p", { text: "Il file è letto solo qui sul telefono: non viene salvato né inviato da nessuna parte." })));
+  const codeName = c => c === "11007" ? "ciclismo" : c === "1001" ? "camminata" : c === "1002" ? "corsa" : "";
+  view.append(h("div", { class: "card" }, h("h3", { text: "Quali tipi sono bici?" }), h("p", { class: "small", text: "Samsung indica il tipo con un codice. Me lo ricordo per la prossima volta." }),
+    P.codes.map(c => h("label", { class: "imp-row" }, h("input", { type: "checkbox", checked: P.bike.includes(c.code), onchange: e => {
+      P.bike = e.target.checked ? P.bike.concat(c.code) : P.bike.filter(x => x !== c.code);
+      P.rows.forEach(r => { if (r.code === c.code) r.sel = impSel(r, P.bike); }); render(); } }),
+      h("span", {}, h("b", { text: "Codice " + c.code }), codeName(c.code) ? " (" + codeName(c.code) + ")" : "", h("small", { text: " · " + c.n + (c.n === 1 ? " attività" : " attività") }))))));
+  const shown = ridesSorted(P.rows.filter(r => ui.bimpAll || P.bike.includes(r.code))).reverse();
+  const nSel = P.rows.filter(r => r.sel && !r.dup).length;
+  view.append(h("div", { class: "run-links", style: "margin:0 0 8px" }, h("button", { type: "button", class: "chip", onclick: () => { ui.bimpAll = !ui.bimpAll; render(); } }, ui.bimpAll ? "Mostra solo i tipi bici" : "Mostra anche gli altri tipi (" + P.rows.length + ")")));
+  const box = h("div", { class: "card" }, h("h3", { text: "Attività (" + shown.length + ")" }), h("p", { class: "small", text: "Preselezionate quelle con velocità tra 10 e 45 km/h. Quelle già presenti (stessa data, inizio entro 5 minuti) vengono saltate." }));
+  shown.forEach(r => box.append(h("label", { class: "imp-row" + (r.dup ? " dup" : "") }, h("input", { type: "checkbox", checked: r.sel && !r.dup, disabled: r.dup, onchange: e => { r.sel = e.target.checked; render(); } }),
+    h("span", {}, h("b", { text: weekDate(r.date) + " " + r.start }), " · " + fmtHMS(r.dur) + (r.km ? " · " + fmtNum(r.km) + " km" : "") + (r.kmh ? " · " + fmtNum(floor1(r.kmh)) + " km/h" : ""),
+      h("small", { text: " · cod. " + r.code + (r.hr ? " · FC " + r.hr : "") + (r.dup ? " · già presente" : "") })))));
+  if (!shown.length) box.append(h("p", { class: "small", text: "Nessuna attività di questi tipi: scegli sopra quali codici sono bici." }));
+  view.append(box);
+  view.append(h("div", { class: "dock" }, h("div", { class: "dock-two" }, h("button", { class: "btn ghost", onclick: () => { ui.bimp = null; ui.tab = "hist"; ui.hmode = "bici"; render(); } }, "Annulla"),
+    h("button", { class: "btn day-btn", disabled: false, onclick: () => {
+      const res = importApply(P, B.list); B.list = res.list; B.codes = res.codes; saveB();
+      ui.bimp = null; ui.tab = "hist"; ui.hmode = "bici"; ui.bimpMsg = "Importate " + res.added + ", già presenti " + res.dup + ", scartate " + res.skipped + ".";
+      render(); window.scrollTo(0, 0); toast(ui.bimpMsg); } }, icon("check"), nSel ? "Importa " + nSel + (nSel === 1 ? " uscita" : " uscite") : "Importa"))));
+}
+
 function render(){
   view.textContent = ""; renderNav();
   if (ui.tab === "next") viewNext();
@@ -2273,6 +2668,8 @@ function render(){
   else if (ui.tab === "rem") viewRem();
   else if (ui.tab === "edit") viewEdit();
   else if (ui.tab === "misure") viewMisure();
+  else if (ui.tab === "bici") viewBici();
+  else if (ui.tab === "biciimp") viewBiciImp();
   else viewData();
 }
 
