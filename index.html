@@ -228,7 +228,7 @@ textarea{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;min-height:120px}
 
 /* barra di navigazione M3 */
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);padding:0 8px env(safe-area-inset-bottom)}
-nav>div{display:grid;grid-template-columns:repeat(4,1fr);max-width:560px;margin:0 auto;height:var(--nav-h)}
+nav>div{display:grid;grid-template-columns:repeat(5,1fr);max-width:560px;margin:0 auto;height:var(--nav-h)}
 nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:none;border:0;color:var(--muted);font-size:12px;font-weight:500}
 nav button span.ic{display:grid;place-items:center;width:64px;height:32px;border-radius:16px;transition:background .2s,color .2s}
 nav button[aria-current="page"]{color:var(--ink)}
@@ -354,6 +354,47 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .set-adj small{color:var(--muted);font-size:13px}
 .ref-note{color:var(--muted)}
 .rest-warn{margin:0 0 12px}
+.seg.four{grid-template-columns:repeat(4,1fr)}
+.seg.four button{font-size:14px}
+.seg.four button.on::before{content:none}
+.mis-due{margin:0 0 12px}
+.mis-due p{margin:6px 0 10px;font-size:14px;color:var(--ink-2);line-height:1.45}
+.mis-card h3{margin:0 0 4px}
+.mis-card summary{font-weight:500;cursor:pointer;min-height:32px}
+.mis-field{display:grid;grid-template-columns:1fr 112px;align-items:center;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.mis-field:first-of-type{border-top:0}
+.mis-field label{display:flex;flex-direction:column;font-size:15px}
+.mis-field label small{color:var(--muted);font-size:12px}
+.mis-field input{height:48px;text-align:center;font:400 20px/1 var(--f)}
+.mis-help{grid-column:1/-1;margin:0;font-size:13px;color:var(--muted);line-height:1.4}
+.mis-msg{grid-column:1/-1;margin:0;font-size:13px}
+.mis-msg:empty{display:none}
+.mis-msg.err{color:#B3261E}
+.mis-msg.warn{color:var(--warn)}
+.wk-row{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.wk-row small{color:var(--muted)}
+.mis-row-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mis-row-h span{display:flex;gap:6px}
+.mis-row p{margin:6px 0 0}
+.mis-sum{margin:4px 0;font-size:16px}
+.recomp{margin:6px 0 0;font-size:14px;padding:8px 10px;border-radius:12px;background:var(--surface-3)}
+.recomp.up{background:var(--up-bg);color:var(--up)}
+.recomp.down{background:var(--warn-bg);color:var(--warn)}
+.mis-chart.hl{outline:2px solid var(--day)}
+.mchart .ln{stroke:var(--ink-2)}
+.mchart.big .ln{stroke:var(--day);stroke-width:3}
+.mchart .dot{fill:var(--ink-2)}
+.mchart.big .dot{fill:var(--day)}
+.mis-priv p{margin:6px 0 0}
+.pose{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.pose img,.pose-ph{width:84px;height:112px;object-fit:cover;border-radius:12px;background:var(--surface-3);display:grid;place-items:center;color:var(--muted)}
+.pose p{margin:2px 0 8px}
+.cmp{position:relative;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:#000;margin:10px 0 6px}
+.cmp img,.cmp-top{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.cmp-top img{width:100%;height:100%;object-fit:contain}
+.cmp-l,.cmp-r{position:absolute;bottom:8px;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px}
+.cmp-l{left:8px}.cmp-r{right:8px}
+.cmp+input[type=range]{width:100%}
 .rest-warn p{margin:6px 0 10px;font-size:14px;color:var(--ink-2)}
 .rest-ok{margin:-4px 0 12px;color:var(--muted)}
 .guided{background:var(--tint);color:var(--on-tint);border-radius:var(--radius);padding:16px;margin:0 0 16px}
@@ -640,6 +681,95 @@ function restCheck(day, today){
   return { ok: false, from, last, diff, need, alt };
 }
 /*CMP_END*/
+/*MIS_START*/
+/* misure corporee: tutti i campi sono facoltativi; circonferenze in cm, lato destro */
+const MF = [
+  ["w", "Peso", "kg", 35, 250, "Al mattino, dopo il bagno e prima di colazione, senza vestiti (o sempre con gli stessi).", "peso"],
+  ["vo", "Vita all'ombelico", "cm", 50, 200, "Metro orizzontale all'altezza dell'ombelico, a fine espirazione normale, pancia rilassata (non tirarla in dentro).", "circ"],
+  ["vs", "Vita nel punto più stretto", "cm", 50, 200, "Nel punto più stretto tra costole e anca (di solito qualche cm sopra l'ombelico), a fine espirazione.", "circ"],
+  ["hi", "Fianchi", "cm", 60, 200, "Piedi uniti, metro orizzontale nel punto più largo dei glutei.", "circ"],
+  ["ch", "Torace", "cm", 60, 200, "Sotto le ascelle, metro orizzontale, braccia lungo i fianchi, petto rilassato a fine espirazione.", "circ"],
+  ["ac", "Braccio destro contratto", "cm", 15, 70, "Gomito piegato a 90° e bicipite contratto: nel punto più grosso.", "circ"],
+  ["ar", "Braccio destro rilassato", "cm", 15, 70, "Braccio disteso lungo il fianco e rilassato, a metà tra spalla e gomito.", "circ"],
+  ["th", "Coscia destra", "cm", 30, 110, "In piedi con il peso su entrambe le gambe, a metà tra inguine e ginocchio.", "circ"],
+  ["ca", "Polpaccio destro", "cm", 20, 70, "In piedi, nel punto più grosso del polpaccio.", "circ"],
+  ["ne", "Collo", "cm", 25, 65, "Appena sotto il pomo d'Adamo, metro orizzontale, senza stringere.", "circ"],
+  ["bf", "Massa grassa (BIA)", "%", 3, 60, "Solo dal referto BIA del nutrizionista.", "bia"],
+  ["lm", "Massa magra (BIA)", "kg", 20, 120, "Solo dal referto BIA del nutrizionista.", "bia"]
+].map(([k, label, unit, min, max, help, g]) => ({ k, label, unit, min, max, help, g }));
+const MFK = Object.fromEntries(MF.map(f => [f.k, f]));
+const CIRC = MF.filter(f => f.g === "circ").map(f => f.k);
+const round1 = x => Math.round(x * 10) / 10;
+const sgn = d => d > 0 ? "+" + fmtNum(d) : d < 0 ? "−" + fmtNum(-d) : "0";
+const mSorted = list => (list || []).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+function mLastBefore(list, k, date){ const l = mSorted(list).filter(m => m.date < date && Number.isFinite(m[k])); return l.length ? l[l.length - 1] : null; }
+/* valore fuori scala = errore (non si salva); variazione oltre il 5% dall'ultima misura = avviso */
+function checkValue(k, v, list, date){
+  const f = MFK[k]; if (!f || !Number.isFinite(v)) return {};
+  if (v < f.min || v > f.max) return { err: "Fuori scala per " + f.label.toLowerCase() + ": valori plausibili " + f.min + "–" + f.max + " " + f.unit };
+  const p = mLastBefore(list, k, date);
+  if (p && Math.abs(v - p[k]) / p[k] > 0.05) return { warn: "Controlla: possibile errore (l'ultima era " + fmtNum(p[k]) + " " + f.unit + " il " + fmtDate(p.date) + ")" };
+  return {};
+}
+/* settimana da lunedì a domenica */
+function weekStart(iso){ const wd = (new Date(dayNum(iso) * 86400000).getUTCDay() + 6) % 7; return addDays(iso, -wd); }
+/* media del peso per settimana, solo sui giorni pesati; variazione sulla settimana subito prima */
+function weekAvgs(list){
+  const by = new Map();
+  mSorted(list).forEach(m => { if (!Number.isFinite(m.w)) return; const w = weekStart(m.date); if (!by.has(w)) by.set(w, []); by.get(w).push(m.w); });
+  const out = [...by.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([wk, v]) => ({ wk, n: v.length, avg: round2(v.reduce((a, b) => a + b, 0) / v.length) }));
+  out.forEach((x, i) => { const p = out[i - 1]; x.delta = p && dayNum(x.wk) - dayNum(p.wk) === 7 ? round2(x.avg - p.avg) : null; });
+  return out;
+}
+function lastCircDate(list){ const l = mSorted(list).filter(m => CIRC.some(k => Number.isFinite(m[k]))); return l.length ? l[l.length - 1].date : null; }
+/* misure dovute: circonferenze ogni N giorni, foto ogni N giorni (date delle foto tenute a parte, le foto no) */
+function dueCheck(Mx, today){
+  const s = Mx.set || {}, ci = s.circ || 14, ph = s.photo || 28;
+  const lc = lastCircDate(Mx.list), lp = (Mx.photoDates || []).slice().sort().pop() || null;
+  const circ = !lc || dayNum(today) - dayNum(lc) >= ci, photo = !lp || dayNum(today) - dayNum(lp) >= ph;
+  return { circ, photo, any: circ || photo, lastCirc: lc, lastPhoto: lp };
+}
+function mDelta(list, k, since){ const l = mSorted(list).filter(m => Number.isFinite(m[k]) && (!since || m.date >= since)); return l.length < 2 ? null : round2(l[l.length - 1][k] - l[0][k]); }
+function wDelta(list, since){ const w = weekAvgs(list).filter(x => !since || x.wk >= weekStart(since)); return w.length < 2 ? null : round2(w[w.length - 1].avg - w[0].avg); }
+const either = (a, b) => a != null ? a : b;
+function mSummary(list, since){
+  return [["Peso medio", wDelta(list, since), "kg"], ["Vita", either(mDelta(list, "vo", since), mDelta(list, "vs", since)), "cm"], ["Braccio", either(mDelta(list, "ac", since), mDelta(list, "ar", since)), "cm"],
+    ["Torace", mDelta(list, "ch", since), "cm"], ["Coscia", mDelta(list, "th", since), "cm"]].filter(x => x[1] != null).map(([label, d, unit]) => ({ label, d, unit }));
+}
+/* indicatore: vita in calo con braccio e torace stabili o in crescita = ricomposizione */
+function recomp(list, since){
+  const v = either(mDelta(list, "vo", since), mDelta(list, "vs", since)), a = either(mDelta(list, "ac", since), mDelta(list, "ar", since)), c = mDelta(list, "ch", since);
+  if (v == null) return null;
+  if (v <= -0.5 && (a != null || c != null)){
+    if ((a == null || a >= -0.3) && (c == null || c >= -0.5)) return { k: "up", t: "Ricomposizione in corso", d: "Vita in calo, braccio e torace stabili o in crescita." };
+    return { k: "down", t: "Vita in calo, ma anche braccio o torace", d: "Possibile perdita di massa magra: controlla proteine e carichi." };
+  }
+  if (v <= -0.5) return { k: "same", t: "Vita in calo", d: "Misura anche braccio e torace per capire se è ricomposizione." };
+  if (v >= 0.5) return { k: "down", t: "Vita in aumento", d: "Se non è voluto, controlla l'alimentazione." };
+  return { k: "same", t: "Stabile", d: "Nessuna variazione chiara della vita." };
+}
+/* testo per Claude: solo numeri, mai foto */
+function misureText(Mx, today){
+  const l = mSorted(Mx.list); if (!l.length) return "";
+  const L = ["MISURE CORPOREE (peso in kg, circonferenze in cm, lato destro)"];
+  const circ = l.filter(m => CIRC.some(k => Number.isFinite(m[k])) || Number.isFinite(m.bf) || Number.isFinite(m.lm)).slice(-3);
+  if (circ.length){
+    L.push("Ultime circonferenze (tra parentesi la variazione sulla misura precedente):");
+    circ.forEach(m => {
+      const parts = CIRC.concat(["bf", "lm"]).filter(k => Number.isFinite(m[k])).map(k => { const p = mLastBefore(Mx.list, k, m.date); return MFK[k].label + " " + fmtNum(m[k]) + (MFK[k].unit === "cm" ? "" : " " + MFK[k].unit) + (p ? " (" + sgn(round2(m[k] - p[k])) + ")" : ""); });
+      L.push("- " + fmtDate(m.date) + ": " + parts.join(" · ") + (m.note ? " · nota: " + m.note : ""));
+    });
+  }
+  const since = addDays(weekStart(today), -21), wk = weekAvgs(Mx.list).filter(x => x.wk >= since);
+  if (wk.length){
+    L.push("Peso, media settimanale (lun–dom), ultime 4 settimane:");
+    wk.forEach(x => L.push("- settimana dal " + fmtDate(x.wk) + ": " + fmtNum(round1(x.avg)) + " kg (" + x.n + (x.n === 1 ? " pesata" : " pesate") + ")" + (x.delta != null ? ", " + sgn(round1(x.delta)) + " kg sulla settimana prima" : "")));
+  }
+  const s = mSummary(Mx.list, null); if (s.length) L.push("Dall'inizio: " + s.map(x => x.label + " " + sgn(round1(x.d)) + " " + x.unit).join(" · "));
+  const r = recomp(Mx.list, null); if (r) L.push("Indicatore: " + r.t + " – " + r.d);
+  return L.join("\n");
+}
+/*MIS_END*/
 /* il ciclo continua dalla seduta fatta per ultima (A → B → C → A) */
 function nextDay(){
   const ss = sortedSessions(); if (!ss.length) return DAYS[0];
@@ -671,6 +801,8 @@ function sheetText(day){
 const ui = { tab: "next", day: null, logDay: null, date: todayIso(), hist: null, place: (() => { try { return PLACES[localStorage.getItem(PLACE_KEY)] ? localStorage.getItem(PLACE_KEY) : "B"; } catch (e) { return "B"; } })() };
 const ICONS = {
   next: '<path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/>',
+  misure: '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/>',
   log: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
   hist: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
@@ -734,7 +866,7 @@ function lastDates(){ const last = {}; sortedSessions().forEach(s => { last[s.da
 
 function renderNav(){
   const nav = document.getElementById("nav"); nav.textContent = "";
-  [["next","Prossima"],["log","Seduta"],["hist","Storico"],["data","Dati"]].forEach(([k,l]) => {
+  [["next","Prossima"],["log","Seduta"],["hist","Storico"],["misure","Misure"],["data","Dati"]].forEach(([k,l]) => {
     nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && (ui.tab === "plan" || ui.tab === "rem")) || (k === "hist" && ui.tab === "edit") ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
       h("span", { class: "ic" }, icon(k)), h("span", { text: l })));
   });
@@ -798,6 +930,7 @@ function viewNext(){
           : h("p", { class: "small", text: "Nessun'altra seduta rispetta il recupero oggi: meglio un giorno di riposo." })));
     } else if (rc.last && day === nextDay()) view.append(h("p", { class: "small rest-ok", text: rc.from > today ? "" : "Recupero rispettato: puoi farla oggi." }));
   }
+  if (!ui.run){ const md = dueBox(); if (md) view.append(md); }
   const pend = ui.run && ui.run.day === day ? (ui.run.extra || []).map(sl => ({ day: sl.from, sl })) : pendingFor(day);
   if (pend.length){
     const from = [...new Set(pend.map(x => x.day))], lastDay = DAYS[DAYS.length - 1];
@@ -1068,7 +1201,7 @@ function chart(rows){
 
 function viewData(){
   setDay(nextDay());
-  const json = JSON.stringify({ sessions: sortedSessions(), plan: PLAN, setup: SETUP });
+  const json = JSON.stringify({ sessions: sortedSessions(), plan: PLAN, setup: SETUP, misure: { list: M.list, set: M.set } });
   const out = h("textarea", { id: "exp", readonly: true, "aria-label": "Backup", value: json });
   const inp = h("textarea", { id: "imp", placeholder: "Incolla qui un backup per ripristinarlo", "aria-label": "Testo del backup da ripristinare" });
   const file = h("input", { type: "file", accept: ".json,application/json,text/plain", hidden: true, onchange: async e => {
@@ -1090,6 +1223,9 @@ function viewData(){
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }}, icon("down"), "Salva file"),
       h("button", { class: "btn ghost", onclick: () => copyText(json) }, icon("copy"), "Copia")),
+    h("h3", { text: "Foto delle misure" }),
+    h("p", { class: "small", text: "Le foto non sono nel backup qui sopra: restano solo sul telefono. Per conservarle o spostarle usa un file a parte." }),
+    (() => { const imp = importPhotosEl(); return h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: exportPhotos }, icon("down"), "Esporta foto"), h("button", { class: "btn ghost", onclick: () => imp.click() }, icon("upl"), "Importa foto"), imp); })(),
     h("h3", { text: "Ripristina" }),
     h("p", { class: "small", text: "Sostituisce le sedute attuali con quelle del backup." }),
     h("div", { class: "actions" }, h("button", { class: "btn ghost full", onclick: () => file.click() }, icon("upl"), "Importa file di backup")),
@@ -1107,6 +1243,7 @@ function restoreBackup(text){
     if (state.sessions.length && !confirm("Sostituire le " + state.sessions.length + " sedute attuali con le " + d.sessions.length + " del backup" + (plan ? " (scheda compresa)" : "") + "?")) return;
     if (plan) savePlan(plan);
     if (d.setup && typeof d.setup === "object" && !Array.isArray(d.setup)){ SETUP = d.setup; saveSetup(); }
+    if (d.misure && Array.isArray(d.misure.list)){ M.list = d.misure.list.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.date)); if (d.misure.set) M.set = Object.assign({ circ: 14, photo: 28 }, d.misure.set); saveM(); }
     state.sessions = d.sessions; persist(); toast("Backup ripristinato: " + d.sessions.length + " sedute" + (plan ? " e scheda" : "")); ui.day = null; ui.tab = "next"; render();
   } catch (e) { toast("Backup non valido"); }
 }
@@ -1766,6 +1903,7 @@ function sessionText(s){
   });
   out.push("");
   out.push("Riepilogo: " + up + " migliorati, " + eq + " uguali, " + dn + " peggiorati, " + (s.items.length - up - eq - dn) + " nuovi.");
+  const mt = misureText(M, s.date); if (mt) out.push("", mt);
   return out.join("\n");
 }
 /* istruzioni per la chat di Claude: regole dell'app + scheda attuale */
@@ -1809,6 +1947,12 @@ function coachPrompt(){
   L.push("2. Segnali di stallo (stesso peso e ripetizioni per 2-3 volte) o di troppa fatica (tante serie \"al limite\", ripetizioni che crollano nelle ultime serie).");
   L.push("3. Cosa fare la prossima volta, con peso e ripetizioni concreti, coerente con le regole dell'app. Se proponi di cambiare serie, range o passo, dimmelo chiaramente così lo cambio nella scheda.");
   L.push("4. Se qualcosa nei dati non torna (unità, peso doppio o dimezzato, errori di battitura), segnalamelo.");
+  L.push("5. Commenta l'andamento delle misure corporee insieme ai carichi: se la vita cala e i carichi salgono o tengono è ricomposizione; se cala anche il braccio o il torace, dimmelo.");
+  L.push("", "MISURE CORPOREE (in fondo all'esportazione, quando ci sono)");
+  L.push("- Peso in kg al mattino a digiuno: conta la media settimanale (lunedì–domenica), non il singolo giorno.");
+  L.push("- Circonferenze in cm, ogni " + M.set.circ + " giorni circa, al mattino, sempre lato destro: vita all'ombelico, vita nel punto più stretto, fianchi (punto più largo dei glutei), torace (sotto le ascelle), braccio contratto e rilassato, coscia (metà coscia), polpaccio, collo.");
+  L.push("- Massa grassa % e massa magra kg solo se c'è un referto BIA del nutrizionista.");
+  L.push("- Ricomposizione = vita in calo con braccio e torace stabili o in crescita. Variazioni sotto 0,5 cm sono nel margine d'errore del metro.");
   L.push("Rispondi in italiano, semplice e conciso. Se per giudicare ti servono sedute precedenti, chiedimele.");
   return L.join("\n");
 }
@@ -1875,6 +2019,231 @@ function viewEdit(){
     } }, icon("check"), "Salva"))));
 }
 
+/* ---------- misure: dati sul telefono (localStorage), foto solo in IndexedDB ---------- */
+const MIS_KEY = "registro-palestra-misure";
+function loadM(){ const d = { list: [], set: { circ: 14, photo: 28 }, help: true, photoDates: [] }; try { const m = JSON.parse(localStorage.getItem(MIS_KEY) || "null"); if (m && Array.isArray(m.list)) return Object.assign(d, m, { set: Object.assign(d.set, m.set || {}) }); } catch (e) {} return d; }
+let M = loadM();
+function saveM(){ try { localStorage.setItem(MIS_KEY, JSON.stringify(M)); } catch (e) {} }
+const LEGS = /Leg press|Leg extension|Leg curl|Hip thrust|Calf/i;
+function dueBox(){
+  const d = dueCheck(M, todayIso()); if (!d.any) return null;
+  const what = [d.circ ? "circonferenze (e peso)" : null, d.photo ? "foto" : null].filter(Boolean).join(" e ");
+  const lastDue = d.circ ? d.lastCirc : d.lastPhoto, y = addDays(todayIso(), -1);
+  const legs = state.sessions.some(s => s.date === y && s.items.some(i => LEGS.test(i.name)));
+  return h("div", { class: "card mis-due" }, h("div", { class: "makeup-h" }, icon("misure"), h("b", { text: "Misure dovute" + (lastDue ? " (ultime il " + fmtDate(lastDue).slice(0, 5) + ")" : ": inizia quando vuoi") })),
+    h("p", { text: "Da fare: " + what + ". Meglio al mattino, a digiuno, dopo il bagno." + (legs ? " Ieri hai allenato le gambe: se puoi, rimanda a domani (coscia e polpaccio possono essere gonfi)." : " Evita il giorno dopo una seduta gambe.") }),
+    ui.tab !== "misure" ? h("button", { type: "button", class: "btn ghost", onclick: () => { ui.tab = "misure"; ui.mtab = d.circ ? "add" : "foto"; render(); window.scrollTo(0, 0); } }, icon("misure"), "Vai alle misure") : null);
+}
+function viewMisure(){
+  (ui._urls || []).forEach(u => URL.revokeObjectURL(u)); ui._urls = [];
+  setDay(nextDay()); ui.mtab = ui.mtab || "add";
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Misure" }), h("h2", { text: "Ricomposizione" }),
+    h("p", { text: "Peso, circonferenze e foto: per vedere se perdi grasso mantenendo (o aumentando) i muscoli." })));
+  const due = dueBox(); if (due) view.append(due);
+  view.append(h("div", { class: "seg four", role: "tablist" }, [["add", "Inserisci"], ["hist", "Storico"], ["graf", "Grafici"], ["foto", "Foto"]].map(([v, t]) =>
+    h("button", { type: "button", role: "tab", "aria-selected": String(ui.mtab === v), class: ui.mtab === v ? "on" : "", onclick: () => { ui.mtab = v; render(); } }, t))));
+  ({ add: misAdd, hist: misHist, graf: misGraf, foto: misFoto })[ui.mtab]();
+}
+function mFormFor(date){ const m = M.list.find(x => x.date === date) || {}, vals = {}; MF.forEach(f => { if (Number.isFinite(m[f.k])) vals[f.k] = fmtNum(m[f.k]); }); return { date, vals, note: m.note || "" }; }
+function fieldEl(k, Fm){
+  const f = MFK[k], id = "m-" + k, msg = h("p", { class: "mis-msg", "aria-live": "polite" });
+  const inp = h("input", { id, type: "text", inputmode: "decimal", autocomplete: "off", value: Fm.vals[k] || "", placeholder: f.unit });
+  const upd = () => { const v = num(inp.value), r = v == null ? {} : Number.isNaN(v) ? { err: "Scrivi un numero, es. 38,5" } : checkValue(k, v, M.list, Fm.date);
+    msg.textContent = r.err || r.warn || ""; msg.className = "mis-msg" + (r.err ? " err" : r.warn ? " warn" : ""); };
+  inp.addEventListener("input", () => { Fm.vals[k] = inp.value; upd(); }); upd();
+  return h("div", { class: "mis-field" }, h("label", { for: id }, h("span", { text: f.label }), h("small", { text: f.unit })), inp, M.help ? h("p", { class: "mis-help", text: f.help }) : null, msg);
+}
+function misAdd(){
+  const Fm = ui.mform && ui.mform.date ? ui.mform : (ui.mform = mFormFor(todayIso()));
+  view.append(h("div", { class: "datebar" }, h("label", { for: "mdt", text: "Data" }),
+    h("input", { id: "mdt", type: "date", value: Fm.date, max: todayIso(), onchange: e => { if (e.target.value){ ui.mform = mFormFor(e.target.value); render(); } } })));
+  if (M.list.some(m => m.date === Fm.date)) view.append(h("p", { class: "small hist-note", text: "C'è già una misura in questa data: la stai modificando." }));
+  view.append(h("div", { class: "run-links", style: "margin:0 0 8px" }, h("button", { type: "button", class: "chip", onclick: () => { M.help = !M.help; saveM(); render(); } }, M.help ? "Nascondi istruzioni" : "Mostra istruzioni")));
+  const group = (title, keys, sub) => h("div", { class: "card mis-card" }, h("h3", { text: title }), sub ? h("p", { class: "small", text: sub }) : null, keys.map(k => fieldEl(k, Fm)));
+  view.append(group("Peso", ["w"], "Puoi salvare anche solo il peso, quando vuoi: conta la media della settimana."));
+  view.append(group("Circonferenze", CIRC, "Ogni " + M.set.circ + " giorni. Metro aderente ma senza stringere, sempre sul lato destro."));
+  const bia = h("details", { class: "card mis-card" }, h("summary", { text: "Dal nutrizionista (BIA), facoltativo" }), fieldEl("bf", Fm), fieldEl("lm", Fm));
+  if (Fm.vals.bf || Fm.vals.lm) bia.open = true;
+  view.append(bia);
+  view.append(h("div", { class: "card mis-card" }, h("label", { class: "pfield wide" }, h("span", { text: "Note" }),
+    h("input", { type: "text", maxlength: "160", value: Fm.note, placeholder: "es. dopo una cena salata", oninput: e => { Fm.note = e.target.value; } }))));
+  view.append(h("div", { class: "dock" }, h("div", {}, h("button", { class: "btn day-btn", onclick: saveMeasure }, icon("check"), "Salva misura"))));
+}
+function saveMeasure(){
+  const Fm = ui.mform, rec = { date: Fm.date };
+  for (const f of MF){
+    const s = String(Fm.vals[f.k] || "").trim(); if (!s) continue;
+    const v = num(s); if (v == null || Number.isNaN(v)) return toast("Numero non valido: " + f.label);
+    const r = checkValue(f.k, v, M.list, Fm.date); if (r.err) return toast(r.err);
+    rec[f.k] = round2(v);
+  }
+  if (Fm.note.trim()) rec.note = Fm.note.trim();
+  if (Object.keys(rec).length === 1) return toast("Inserisci almeno un valore");
+  M.list = M.list.filter(m => m.date !== Fm.date).concat(rec); saveM();
+  ui.mform = null; ui.mtab = "hist"; render(); window.scrollTo(0, 0); toast("Misura salvata");
+}
+function misHist(){
+  const wk = weekAvgs(M.list).slice().reverse(), l = mSorted(M.list).reverse();
+  if (!l.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Ancora nessuna misura" }), h("p", { text: "Inizia dal peso: bastano pochi secondi al mattino." }))); }
+  if (wk.length){
+    const box = h("div", { class: "card" }, h("h3", { text: "Peso: media settimanale (lun–dom)" }));
+    wk.slice(0, 12).forEach(x => box.append(h("div", { class: "wk-row" }, h("span", { text: "Dal " + fmtDate(x.wk).slice(0, 5) }), h("b", { text: fmtNum(round1(x.avg)) + " kg" }),
+      h("small", { text: x.n + (x.n === 1 ? " pesata" : " pesate") }), x.delta != null ? h("span", { class: "delta " + (x.delta < 0 ? "up" : x.delta > 0 ? "down" : "same") }, sgn(round1(x.delta)) + " kg") : h("span"))));
+    view.append(box);
+  }
+  l.forEach(m => {
+    const vals = MF.filter(f => Number.isFinite(m[f.k])).map(f => f.label.replace("destro ", "").replace("destra ", "") + " " + fmtNum(m[f.k]) + (f.unit === "cm" ? "" : " " + f.unit));
+    view.append(h("article", { class: "card mis-row" }, h("div", { class: "mis-row-h" }, h("b", { text: fmtDate(m.date) }),
+      h("span", {}, h("button", { type: "button", class: "chip", onclick: () => { ui.mform = mFormFor(m.date); ui.mtab = "add"; render(); window.scrollTo(0, 0); } }, icon("log"), "Modifica"),
+        h("button", { type: "button", class: "chip danger", "aria-label": "Elimina la misura del " + fmtDate(m.date), onclick: () => { if (!confirm("Eliminare la misura del " + fmtDate(m.date) + "?")) return; M.list = M.list.filter(x => x !== m); saveM(); render(); } }, icon("trash")))),
+      h("p", { class: "small", text: vals.join(" · ") + (m.note ? " · " + m.note : "") })));
+  });
+  if (l.length) view.append(h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: () => shareText("Misure", misureText(M, todayIso())) }, icon("share"), "Esporta per Claude")));
+  const iv = (label, key) => h("label", { class: "pfield" }, h("span", { text: label }), h("input", { type: "number", inputmode: "numeric", min: "1", max: "90", value: String(M.set[key]),
+    onchange: e => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 90){ M.set[key] = n; saveM(); } render(); } }));
+  view.append(h("h3", { text: "Impostazioni" }), h("div", { class: "card" }, h("div", { class: "pgrid two" }, iv("Circonferenze ogni (giorni)", "circ"), iv("Foto ogni (giorni)", "photo")),
+    h("p", { class: "small", text: "Il peso puoi segnarlo quando vuoi. Quando una misura è dovuta compare un riquadro qui e in Prossima." })));
+}
+function mChart(pts, unit, big){
+  const W = 320, H = big ? 150 : 110, L = 36, R = 10, T = 12, B = 22, ns = "http://www.w3.org/2000/svg";
+  const el = (t, a, txt) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+  let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v)); if (hi - lo < 1){ lo -= 0.5; hi += 0.5; }
+  const x0 = dayNum(pts[0].date), x1 = dayNum(pts[pts.length - 1].date) || x0 + 1;
+  const x = p => pts.length === 1 ? (L + (W - L - R) / 2) : L + (dayNum(p.date) - x0) / Math.max(1, x1 - x0) * (W - L - R), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H, class: "chart mchart" + (big ? " big" : ""), role: "img", "aria-label": "Da " + fmtNum(pts[0].v) + " a " + fmtNum(pts[pts.length - 1].v) + " " + unit });
+  [lo, hi].forEach(v => { svg.append(el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "grid" })); svg.append(el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, fmtNum(round1(v)))); });
+  svg.append(el("text", { x: L, y: H - 4 }, fmtDate(pts[0].date).slice(0, 5)));
+  if (pts.length > 1){ svg.append(el("text", { x: W - R, y: H - 4, "text-anchor": "end" }, fmtDate(pts[pts.length - 1].date).slice(0, 5))); svg.append(el("polyline", { points: pts.map(p => x(p) + "," + y(p.v)).join(" "), class: "ln" })); }
+  pts.forEach(p => svg.append(el("circle", { cx: x(p), cy: y(p.v), r: big ? 4 : 3, class: "dot" })));
+  return svg;
+}
+function misGraf(){
+  const l = mSorted(M.list);
+  if (!l.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Niente da mostrare" }), h("p", { text: "Salva qualche misura per vedere i grafici." }))); return; }
+  const sumEl = (title, since) => { const s = mSummary(l, since), r = recomp(l, since);
+    return h("div", { class: "card" }, h("h3", { text: title }), h("p", { class: "mis-sum", text: s.length ? s.map(x => x.label + " " + sgn(round1(x.d)) + " " + x.unit).join(" · ") : "Servono almeno due misure nel periodo." }),
+      r ? h("p", { class: "recomp " + r.k }, h("b", { text: r.t }), " · " + r.d) : null); };
+  view.append(sumEl("Ultimo mese", addDays(todayIso(), -30)), sumEl("Dall'inizio", null));
+  const wk = weekAvgs(l);
+  const order = ["vo", "vs", "w", "ch", "ac", "ar", "th", "hi", "ca", "ne", "bf", "lm"];
+  order.forEach(k => {
+    const pts = k === "w" ? wk.map(x => ({ date: x.wk, v: x.avg })) : l.filter(m => Number.isFinite(m[k])).map(m => ({ date: m.date, v: m[k] }));
+    if (!pts.length) return; const f = MFK[k], big = k === "vo" || (k === "vs" && !l.some(m => Number.isFinite(m.vo)));
+    const d = pts.length > 1 ? round2(pts[pts.length - 1].v - pts[0].v) : null;
+    view.append(h("div", { class: "card mis-chart" + (big ? " hl" : "") }, h("div", { class: "mis-row-h" }, h("b", { text: (k === "w" ? "Peso (media settimanale)" : f.label) }),
+      h("span", { class: "small", text: fmtNum(round1(pts[pts.length - 1].v)) + " " + f.unit + (d != null ? " · " + sgn(round1(d)) : "") })), mChart(pts, f.unit, big)));
+  });
+}
+/* ---------- foto: IndexedDB, compresse; mai nel repository, nel backup testuale o nell'esportazione per Claude ---------- */
+const POSES = [["fronte", "Fronte", "Di fronte al telefono, piedi alla larghezza delle spalle, braccia leggermente staccate dai fianchi."],
+  ["lato", "Lato", "Lato destro verso il telefono, braccia lungo i fianchi, sguardo avanti."],
+  ["schiena", "Schiena", "Di spalle, stessa posizione dei piedi, braccia leggermente staccate dai fianchi."]];
+function pdb(){ return new Promise((res, rej) => { const r = indexedDB.open("palestra-foto", 1); r.onupgradeneeded = () => r.result.createObjectStore("foto"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function ptx(mode, fn){ const db = await pdb(); return new Promise((res, rej) => { const t = db.transaction("foto", mode), q = fn(t.objectStore("foto")); t.oncomplete = () => res(q && "result" in q ? q.result : undefined); t.onerror = () => rej(t.error); }); }
+const putPhoto = (date, pose, blob) => ptx("readwrite", st => st.put({ date, pose, blob }, date + "|" + pose));
+const allPhotos = () => ptx("readonly", st => st.getAll());
+const delPhoto = key => ptx("readwrite", st => st.delete(key));
+function syncPhotoDates(ps){ M.photoDates = [...new Set(ps.map(p => p.date))].sort(); saveM(); }
+async function compressImg(file){
+  let src = null; try { src = await createImageBitmap(file); } catch (e) {}
+  if (!src) src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  const s = Math.min(1, 1600 / Math.max(src.width, src.height)), c = document.createElement("canvas");
+  c.width = Math.round(src.width * s); c.height = Math.round(src.height * s); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error("jpeg")), "image/jpeg", 0.8));
+}
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8){ let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+/* ZIP senza compressione (le JPEG sono già compresse) */
+function makeZip(files){
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files){
+    const nm = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, sz, true); lh.setUint32(22, sz, true); lh.setUint16(26, nm.length, true);
+    parts.push(new Uint8Array(lh.buffer), nm, f.data);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, sz, true); ch.setUint32(24, sz, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), nm); off += 30 + nm.length + sz;
+  }
+  const cs = central.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cs, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
+}
+function readZip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder(); let e = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  if (e < 0) throw new Error("zip");
+  const n = dv.getUint16(e + 10, true), out = []; let p = dv.getUint32(e + 16, true);
+  for (let k = 0; k < n; k++){
+    const method = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)), ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+    if (method === 0) out.push({ name, data: u8.slice(ds, ds + csz) });
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+function saveBlob(blob, name){ const a = h("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+async function exportPhotos(){
+  try { const ps = await allPhotos(); if (!ps.length) return toast("Nessuna foto da esportare");
+    const files = await Promise.all(ps.map(async p => ({ name: p.date + "_" + p.pose + ".jpg", data: new Uint8Array(await p.blob.arrayBuffer()) })));
+    saveBlob(makeZip(files), "foto-palestra-" + todayIso() + ".zip"); toast(ps.length + " foto esportate"); } catch (e) { toast("Esportazione non riuscita"); }
+}
+function importPhotosEl(){
+  return h("input", { type: "file", accept: ".zip,application/zip", hidden: true, onchange: async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return; let n = 0;
+    try { for (const z of readZip(await f.arrayBuffer())){ const m = z.name.match(/(\d{4}-\d{2}-\d{2})_(fronte|lato|schiena)\.jpe?g$/i); if (!m) continue; await putPhoto(m[1], m[2].toLowerCase(), new Blob([z.data], { type: "image/jpeg" })); n++; }
+      syncPhotoDates(await allPhotos()); toast(n ? n + " foto importate" : "Nessuna foto riconosciuta nel file"); render(); } catch (err) { toast("File non valido"); } } });
+}
+function misFoto(){
+  view.append(h("div", { class: "card mis-priv" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: "Le foto restano solo su questo telefono" })),
+    h("p", { class: "small", text: "Non vanno nel backup testuale, non vanno su internet e non finiscono mai nell'esportazione per Claude. Per conservarle usa \"Esporta foto\"." })));
+  if (!window.indexedDB){ view.append(h("p", { class: "small", text: "Questo browser non permette di salvare foto." })); return; }
+  ui.pdate = ui.pdate || todayIso();
+  const box = h("div", {}, h("p", { class: "small", text: "Carico le foto…" })); view.append(box);
+  const imp = importPhotosEl();
+  view.append(h("h3", { text: "Copia delle foto" }), h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: exportPhotos }, icon("down"), "Esporta foto"), h("button", { class: "btn ghost", onclick: () => imp.click() }, icon("upl"), "Importa foto")), imp);
+  allPhotos().then(ps => {
+    if (ui.tab !== "misure" || ui.mtab !== "foto") return;
+    syncPhotoDates(ps); box.textContent = "";
+    const url = b => { const u = URL.createObjectURL(b); ui._urls.push(u); return u; };
+    const at = (d, pose) => ps.find(p => p.date === d && p.pose === pose);
+    // nuove foto
+    const card = h("div", { class: "card" }, h("h3", { text: "Nuove foto" }),
+      h("p", { class: "small mis-help", text: "Prima di scattare: stessa luce, stesso posto e stessa distanza (telefono a circa 2 m, all'altezza dell'ombelico), stessi vestiti, stessa posa. Petto e pancia rilassati, non trattenere il respiro. Usa il timer o chiedi a qualcuno." }),
+      h("div", { class: "datebar" }, h("label", { for: "pdt", text: "Data" }), h("input", { id: "pdt", type: "date", value: ui.pdate, max: todayIso(), onchange: e => { if (e.target.value){ ui.pdate = e.target.value; render(); } } })));
+    POSES.forEach(([k, t, how]) => {
+      const cur = at(ui.pdate, k), id = "ph-" + k;
+      const inp = h("input", { id, type: "file", accept: "image/*", capture: "environment", hidden: true, onchange: async e => {
+        const file = e.target.files && e.target.files[0]; if (!file) return; toast("Salvo la foto…");
+        try { await putPhoto(ui.pdate, k, await compressImg(file)); toast("Foto salvata"); render(); } catch (err) { toast("Foto non salvata"); } } });
+      card.append(h("div", { class: "pose" }, cur ? h("img", { src: url(cur.blob), alt: t + " del " + fmtDate(ui.pdate) }) : h("div", { class: "pose-ph" }, icon("camera")),
+        h("div", {}, h("b", { text: t }), h("p", { class: "small", text: how }), h("button", { type: "button", class: "chip", onclick: () => inp.click() }, icon("camera"), cur ? "Rifai" : "Scatta o scegli"), inp)));
+    });
+    box.append(card);
+    // confronto
+    const dates = [...new Set(ps.map(p => p.date))].sort();
+    if (dates.length){
+      ui.ppose = ui.ppose || "fronte";
+      const dp = dates.filter(d => at(d, ui.ppose));
+      if (!dp.includes(ui.pa)) ui.pa = dp[0]; if (!dp.includes(ui.pb)) ui.pb = dp[dp.length - 1];
+      const cmp = h("div", { class: "card" }, h("h3", { text: "Confronto" }),
+        h("div", { class: "grips" }, POSES.map(([k, t]) => h("button", { type: "button", class: "chip" + (ui.ppose === k ? " on" : ""), onclick: () => { ui.ppose = k; render(); } }, t))));
+      if (dp.length < 1) cmp.append(h("p", { class: "small", text: "Nessuna foto per questa posa." }));
+      else {
+        const sel = (v, set) => { const s = h("select", { onchange: e => { set(e.target.value); render(); } }, dp.map(d => h("option", { value: d, text: fmtDate(d) }))); s.value = v; return s; };
+        cmp.append(h("div", { class: "pgrid two" }, h("label", { class: "pfield" }, h("span", { text: "Prima" }), sel(ui.pa, v => { ui.pa = v; })), h("label", { class: "pfield" }, h("span", { text: "Dopo" }), sel(ui.pb, v => { ui.pb = v; }))));
+        const top = h("div", { class: "cmp-top" }, h("img", { src: url(at(ui.pb, ui.ppose).blob), alt: "Dopo, " + fmtDate(ui.pb) }));
+        const rng = h("input", { type: "range", min: "0", max: "100", value: "50", "aria-label": "Prima / dopo", oninput: e => { top.style.clipPath = "inset(0 0 0 " + e.target.value + "%)"; } });
+        top.style.clipPath = "inset(0 0 0 50%)";
+        cmp.append(h("div", { class: "cmp" }, h("img", { src: url(at(ui.pa, ui.ppose).blob), alt: "Prima, " + fmtDate(ui.pa) }), top, h("span", { class: "cmp-l", text: "Prima" }), h("span", { class: "cmp-r", text: "Dopo" })), rng);
+      }
+      box.append(cmp);
+      const list = h("div", { class: "card" }, h("h3", { text: "Date salvate" }));
+      dates.slice().reverse().forEach(d => list.append(h("div", { class: "wk-row" }, h("span", { text: fmtDate(d) }), h("small", { text: ps.filter(p => p.date === d).map(p => p.pose).join(", ") }),
+        h("button", { type: "button", class: "chip danger", "aria-label": "Elimina le foto del " + fmtDate(d), onclick: async () => { if (!confirm("Eliminare le foto del " + fmtDate(d) + "? Non si può annullare.")) return; for (const p of ps.filter(x => x.date === d)) await delPhoto(p.date + "|" + p.pose); render(); } }, icon("trash")))));
+      box.append(list);
+    }
+  }).catch(() => { box.textContent = "Non riesco a leggere le foto su questo browser."; });
+}
+
 function render(){
   view.textContent = ""; renderNav();
   if (ui.tab === "next") viewNext();
@@ -1883,6 +2252,7 @@ function render(){
   else if (ui.tab === "plan") viewPlan();
   else if (ui.tab === "rem") viewRem();
   else if (ui.tab === "edit") viewEdit();
+  else if (ui.tab === "misure") viewMisure();
   else viewData();
 }
 
