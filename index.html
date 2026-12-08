@@ -352,6 +352,7 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .run-links{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 0}
 .set-adj{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0}
 .set-adj small{color:var(--muted);font-size:13px}
+.ref-note{color:var(--muted)}
 .guided{background:var(--tint);color:var(--on-tint);border-radius:var(--radius);padding:16px;margin:0 0 16px}
 .guided b{display:block;font-size:18px;font-weight:500;margin-bottom:4px}
 .guided p{margin:0 0 12px;font-size:15px;opacity:.9}
@@ -422,11 +423,21 @@ const START = {"Hip thrust a carrucola":25};
 /* Pulldown e Leg press Pure: si registra il totale (v22 le aveva messe per lato, qui si torna al totale) */
 const CONV = {"Pulldown Pure (kg per lato)":["Pulldown Pure (totale)",2],"Leg press Pure Linear (kg per lato)":["Leg press Pure Linear (totale)",2],"Leg press Pure Giubiasco (kg per lato)":["Leg press Pure Giubiasco (totale)",2],"Leg press Pure Linear":["Leg press Pure Linear (totale)",1],"Leg press Pure (Giubiasco)":["Leg press Pure Giubiasco (totale)",1]};
 const mulNote = (t, f) => String(t || "").replace(/(S\d+ a )(\d+(?:[.,]\d+)?)/g, (m, a, n) => a + fmtNum(Math.round(Number(n.replace(",", ".")) * f * 100) / 100));
+/* presa scritta a mano nella nota: diventa il campo presa della variante */
+const GRIPHINT = {"Lat machine":[[/barra lunga(,?\s*presa larga)?|presa larga/i,"Barra lunga, presa larga"],[/barra corta(,?\s*presa neutra)?|presa neutra/i,"Barra corta, presa neutra"],[/triangolo/i,"Triangolo"]],
+  "Row Pure (kg per lato)":[[/presa stretta/i,"Presa stretta"],[/presa larga/i,"Presa larga"]],"Low row Pure (kg per lato)":[[/presa stretta/i,"Presa stretta"],[/presa larga/i,"Presa larga"]]};
+function gripFromNote(i){
+  if (!GRIPHINT[i.name] || i.grip || !i.note) return false;
+  const hit = GRIPHINT[i.name].find(([re]) => re.test(i.note)); if (!hit) return false;
+  i.grip = hit[1]; i.note = i.note.replace(hit[0], "").replace(/^[\s,;.·-]+|[\s,;.·-]+$/g, "").replace(/\s*([,;])\s*[,;]\s*/g, "$1 ").trim();
+  return true;
+}
 const STEP = {"Pulldown Pure (totale)":5,"Leg press Pure Linear (totale)":10,"Leg press Pure Giubiasco (totale)":10,"Panca inclinata 45° bilanciere (totale)":2.5,"Incline chest press Pure (kg per lato)":2.5};
 function stepOf(sl, name){ return STEP[name] || sl.step; }
 const OLDGRIP = {"Lat machine presa neutra (barra corta)":"Barra corta, presa neutra","Row Pure, presa stretta (kg per lato)":"Presa stretta","Row Pure Technogym presa stretta (kg per lato)":"Presa stretta","Row Pure, presa larga (kg per lato)":"Presa larga","Row Pure Technogym presa larga (kg per lato)":"Presa larga"};
 function migrateNames(sessions){ let n = 0; (sessions || []).forEach(s => (s.items || []).forEach(i => { if (OLDGRIP[i.name] && !i.grip){ i.grip = OLDGRIP[i.name]; n++; } const to = RENAME[i.name] || (FIX[s.date] || {})[i.name]; if (to){ i.name = to; n++; }
   if (CONV[i.name]){ const [to, f] = CONV[i.name]; i.name = to; if (f !== 1){ i.load = round2(i.load * f); if (i.warm) i.warm.forEach(w => { w.load = round2(w.load * f); }); if (i.note) i.note = mulNote(i.note, f); } n++; }
+  if (gripFromNote(i)) n++;
   if (i.name === "Incline chest press Pure (kg per lato)" && i.load === 40 && s.date <= "2026-12-06"){ i.load = 25; n++; } })); return n; }
 /* dischi: le macchine Pure si caricano a destra e a sinistra */
 const PLATES = [20, 10, 5, 2.5, 1.25];
@@ -507,21 +518,88 @@ function placeSel(onPick){
     Object.entries(PLACES).map(([k, l]) => h("button", { type: "button", class: "chip" + (k === ui.place ? " on" : ""), "aria-pressed": String(k === ui.place), text: l,
       onclick: () => { ui.place = k; try { localStorage.setItem(PLACE_KEY, k); } catch (e) {} (onPick || render)(); } })));
 }
-function target(slot, day, name){
-  /* stessa macchina fatta in un altro giorno (es. Lat machine nel giorno A): uso quella come riferimento */
-  const f = lastItem(day, name) || lastItem(null, name);
-  if (!f) return START[name] ? { kind: "start", load: START[name], reps: slot.min } : { kind: "none" };
-  const it = f.item;
-  const reps = (it.reps || []).filter(n => Number.isFinite(n) && n > 0);
-  if (!reps.length) return { kind: "none" };
-  const mn = Math.min(...reps);
-  const last = { day: f.session.day, date: f.session.date, load: it.load, reps, note: it.note || "", grip: it.grip || "" };
-  if (reps.length < slot.sets && f.session.day === day)
-    return { kind: "complete", load: it.load, reps: Math.min(slot.max, Math.max(slot.min, mn + 1)), last };
-  if (mn >= slot.max)
-    return { kind: "up", load: round2(it.load + stepOf(slot, name)), reps: slot.min, last, step: stepOf(slot, name) };
-  return { kind: "hold", load: it.load, reps: Math.min(slot.max, Math.max(slot.min, mn + 1)), low: mn < slot.min, last, step: stepOf(slot, name) };
+/*CMP_START*/
+/* --- identità: la variante = esercizio (nome: macchina/attrezzo, già distinto per palestra) + barra/presa --- */
+function gripOf(it){ const o = GRIPS[it.name]; return o ? (it.grip || o[0]) : ""; }
+function vkeyOf(name, grip){ const o = GRIPS[name]; return keyOf(name) + (o ? " · " + (grip || o[0]) : ""); }
+const vkey = it => vkeyOf(it.name, it.grip);
+/* pesi delle singole serie: il carico salvato è il più alto, le altre stanno nella nota "S1 a 40" */
+function setLoads(it){
+  const m = {}; String(it.note || "").replace(/S(\d+) a (\d+(?:[.,]\d+)?)/g, (x, k, n) => { m[k] = Number(n.replace(",", ".")); return x; });
+  return (it.reps || []).map((r, k) => m[k + 1] != null ? m[k + 1] : it.load);
 }
+/* peso di lavoro = il peso usato nel maggior numero di serie (a parità il più alto); le altre sono serie extra */
+function workOf(it){
+  const L = setLoads(it), R = (it.reps || []).map(Number), cnt = new Map();
+  L.forEach(l => cnt.set(l, (cnt.get(l) || 0) + 1));
+  let w = null; cnt.forEach((c, l) => { if (w === null || c > cnt.get(w) || (c === cnt.get(w) && l > w)) w = l; });
+  const reps = [], extra = [];
+  R.forEach((r, k) => { if (L[k] === w) reps.push(r); else extra.push({ n: k + 1, load: L[k], reps: r }); });
+  return { load: w === null ? it.load : w, reps, extra, sets: R.length };
+}
+/* e1RM (Epley) della serie migliore, solo indicativo */
+function e1rm(it){ const L = setLoads(it); return Math.round(Math.max(0, ...(it.reps || []).map((r, k) => L[k] * (1 + r / 30))) * 10) / 10; }
+/* sedute "prima" di s: quelle precedenti in ordine di data (per una seduta non ancora salvata: tutte quelle prima o dello stesso giorno ma di un'altra scheda) */
+function histBefore(s){
+  const ss = sortedSessions(); if (!s) return ss;
+  const i = ss.indexOf(s); if (i >= 0) return ss.slice(0, i);
+  return ss.filter(x => x.date < s.date || (x.date === s.date && x.day !== s.day));
+}
+function occurrences(key, list){ const out = []; list.forEach(s => s.items.forEach(it => { if (vkey(it) === key) out.push({ s, it }); })); return out; }
+/* Prima = ultima seduta della stessa variante nello stesso giorno della scheda; se manca, l'ultima in un altro giorno */
+function prevFor(name, grip, day, list){
+  const occ = occurrences(vkeyOf(name, grip), list), same = occ.filter(o => o.s.day === day);
+  if (same.length) return Object.assign({ sameDay: true, before: same.length > 1 ? same[same.length - 2] : null }, same[same.length - 1]);
+  if (occ.length) return Object.assign({ sameDay: false, before: null }, occ[occ.length - 1]);
+  return null;
+}
+/* altra variante dello stesso esercizio (altra presa, o alternativa nella stessa voce della scheda): solo indicativa */
+function otherVariant(name, grip, list){
+  const k = vkeyOf(name, grip), sib = new Set([name]);
+  Object.values(PLAN).forEach(d => d.slots.forEach(sl => { if (sl.names.includes(name)) sl.names.forEach(n => sib.add(n)); }));
+  for (let i = list.length - 1; i >= 0; i--){ const it = list[i].items.find(x => sib.has(x.name) && vkey(x) !== k); if (it) return { s: list[i], it }; }
+  return null;
+}
+/* schema (serie × range) di un esercizio in un giorno della scheda */
+function schemeOf(day, name){ const sl = PLAN[day] && PLAN[day].slots.find(x => x.names.includes(name)); return sl ? sl.sets + "×" + sl.min + "–" + sl.max : ""; }
+/* esito: peso di lavoro, poi ripetizioni serie per serie sulle prime N serie di lavoro */
+function cmpWork(it, prevIt){
+  if (!prevIt) return { k: "new", t: "Prima volta" };
+  const a = workOf(it), b = workOf(prevIt), dl = round2(a.load - b.load), e = { e1: e1rm(it), e1p: e1rm(prevIt) };
+  const avg = r => r.length ? r.reduce((x, y) => x + y, 0) / r.length : 0;
+  if (dl > 0) return Object.assign({ k: "up", t: "+" + fmtNum(dl) + " kg" + (avg(b.reps) - avg(a.reps) < 2 ? ", tenuto" : "") }, e);
+  if (dl < 0) return Object.assign({ k: "down", t: "−" + fmtNum(-dl) + " kg" }, e);
+  const n = Math.min(a.reps.length, b.reps.length); let d = 0;
+  for (let k = 0; k < n; k++) d += a.reps[k] - b.reps[k];
+  return Object.assign(d > 0 ? { k: "up", t: "+" + d + " rip" } : d < 0 ? { k: "down", t: "−" + (-d) + " rip" } : { k: "same", t: "Uguale" }, e, { n });
+}
+/* confronto completo di un esercizio di una seduta */
+function compareIn(it, s, list){
+  list = list || histBefore(s);
+  const p = prevFor(it.name, it.grip, s.day, list);
+  if (p) return { p, c: cmpWork(it, p.it) };
+  const ref = otherVariant(it.name, it.grip, list);
+  return { p: null, ref, c: { k: "new", t: ref ? "Nuova variante" : "Prima volta" } };
+}
+/* obiettivo della prossima seduta (doppia progressione, per variante e per giorno) */
+function target(slot, day, name, grip){
+  if (GRIPS[name] && !grip) grip = defaultGrip(name, day, slot);
+  const list = sortedSessions(), p = prevFor(name, grip, day, list);
+  if (!p) return START[name] ? { kind: "start", load: START[name], reps: slot.min } : { kind: "none", ref: otherVariant(name, grip, list) };
+  const it = p.it, w = workOf(it), step = stepOf(slot, name);
+  if (!w.reps.length) return { kind: "none" };
+  const mn = Math.min(...w.reps), fit = r => Math.min(slot.max, Math.max(slot.min, r));
+  const eff = it.effort || [], tired = eff.some(Boolean) && eff.filter(x => x === 4).length * 2 >= (it.reps || []).length;
+  const base = { last: { day: p.s.day, date: p.s.date, load: w.load, reps: it.reps, work: w.reps, extra: w.extra, note: it.note || "", grip: it.grip || "", scheme: schemeOf(p.s.day, name) }, step, tired, sameDay: p.sameDay };
+  if (p.sameDay && w.sets < slot.sets) return Object.assign(base, { kind: "complete", load: w.load, reps: fit(mn + 1) });
+  if (p.sameDay && mn < slot.min && p.before){
+    const wb = workOf(p.before.it);
+    if (wb.reps.length && Math.min(...wb.reps) < slot.min) return Object.assign(base, { kind: "down", load: Math.max(0, round2(w.load - step)), reps: slot.min, heavy: true });
+  }
+  if (mn >= slot.max) return Object.assign(base, { kind: "up", load: round2(w.load + step), reps: slot.min });
+  return Object.assign(base, { kind: "hold", load: w.load, reps: fit(mn + 1), low: mn < slot.min });
+}
+/*CMP_END*/
 function nextDay(){
   const ss = sortedSessions();
   const last = {}; ss.forEach(s => { last[s.day] = s.date; });
@@ -642,7 +720,7 @@ function groupEl(g, renderItem){
   return el;
 }
 function head(i, nameNode, lab){ lab = lab || String(i + 1); return h("div", { class: "ex-head" }, h("span", { class: "idx" + (lab.length > 2 || /\D/.test(lab) ? " wide" : ""), text: lab }), h("div", { class: "ex-name" }, nameNode)); }
-const PILL = { up: ["up", "Sali di carico"], hold: ["hold", "Stesso carico"], complete: ["warn", "Completa le serie"], none: ["plus", "Scegli il carico"], start: ["plus", "Carico di partenza"] };
+const PILL = { down: ["dn", "Scendi di carico"], up: ["up", "Sali di carico"], hold: ["hold", "Stesso carico"], complete: ["warn", "Completa le serie"], none: ["plus", "Scegli il carico"], start: ["plus", "Carico di partenza"] };
 function pill(kind){ return h("span", { class: "pill " + kind }, icon(PILL[kind][0]), PILL[kind][1]); }
 function bigTarget(t){
   if (t.kind === "none") return h("div", { class: "big none", text: "Prima volta" });
@@ -653,7 +731,10 @@ function hints(sl, t){
   const out = [];
   if (t.kind === "up") out.push(h("div", { class: "hint up" }, icon("up"), "Range chiuso: +" + fmtNum(t.step || sl.step) + " kg, riparti da " + sl.min + " rep."));
   if (t.kind === "complete") out.push(h("div", { class: "hint" }, icon("warn"), "L'ultima volta hai registrato meno di " + sl.sets + " serie."));
+  if (t.kind === "down") out.push(h("div", { class: "hint" }, icon("warn"), "Carico troppo alto: 2 sedute di fila sotto le " + sl.min + " rip. Scendi di " + fmtNum(t.step || sl.step) + " kg e riparti da " + sl.min + "."));
   if (t.low) out.push(h("div", { class: "hint" }, icon("warn"), "Sotto il range " + sl.min + "–" + sl.max + ": se si ripete, scendi di " + fmtNum(t.step || sl.step) + " kg."));
+  if (t.tired) out.push(h("div", { class: "hint" }, icon("warn"), "Seduta molto faticosa: tieni il carico, fermati 1 rip prima del cedimento."));
+  if (t.last && t.sameDay === false) out.push(h("div", { class: "hint" }, icon("warn"), "Riferimento dalla seduta " + t.last.day + ", schema diverso" + (t.last.scheme ? " (" + t.last.scheme + ")" : "") + ": obiettivo adattato a " + sl.min + "–" + sl.max + " rip."));
   return out;
 }
 
@@ -677,12 +758,14 @@ function viewNext(){
   groups(p).forEach(g => view.append(groupEl(g, (sl, i, lab) => {
     const name = slotVariant(day, sl), t = target(sl, day, name);
     const foot = h("div", { class: "ex-foot" });
-    if (t.last) foot.append(h("div", {}, "Ultima ", h("b", { text: shortDate(t.last.date) }), t.last.day !== day ? " (giorno " + t.last.day + ")" : "", " · " + fmtNum(t.last.load) + " kg  ", repsEl(t.last.reps)));
+    if (t.last) foot.append(h("div", {}, "Ultima ", h("b", { text: shortDate(t.last.date) }), t.last.day !== day ? " (giorno " + t.last.day + ")" : "", " · " + fmtNum(t.last.load) + " kg  ", repsEl(t.last.work),
+      t.last.extra.length ? " + extra " + t.last.extra.map(x => "S" + x.n + " " + fmtNum(x.load) + "×" + x.reps).join(", ") : ""));
+    if (t.ref) foot.append(h("div", { class: "ref-note" }, "Altra variante, solo indicativo: ", h("b", { text: nameParts(t.ref.it.name).label + (t.ref.it.grip ? " · " + t.ref.it.grip : "") }), " · " + fmtNum(workOf(t.ref.it).load) + " kg × " + t.ref.it.reps.join("·") + " (" + shortDate(t.ref.s.date) + ")"));
     if (LOADNOTE[name]) foot.append(h("div", { text: LOADNOTE[name] }));
     if (t.load && plateInfo(name, t.load)){ const pi = plateInfo(name, t.load); foot.append(h("div", {}, "Carica per lato ", h("b", { text: fmtNum(pi.side) + " kg" }), pi.discs ? " (" + pi.discs + ")" : "", " · totale " + fmtNum(pi.total) + " kg")); }
     if (setupText(ui.place, name)) foot.append(h("div", {}, "Regolazioni: ", h("b", { text: setupText(ui.place, name) })));
     if (t.last && t.last.grip) foot.append(h("div", { text: "Presa: " + t.last.grip }));
-    if (t.last && t.last.note) foot.append(h("div", { text: t.last.note }));
+    if (t.last && t.last.note && !t.last.extra.length) foot.append(h("div", { text: t.last.note }));
     foot.append(...hints(sl, t));
     foot.append(h("div", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rep" + (namesAt(sl, ui.place).length > 1 ? " · in alternativa: " + namesAt(sl, ui.place).filter(n => n !== name).map(n => nameParts(n).label).join(", ") : "") }));
     return h("article", { class: "card" }, head(i, nameEl(name), lab), h("div", { class: "target" }, bigTarget(t), pill(t.kind)), foot);
@@ -721,18 +804,18 @@ function viewLog(){
       repEls.push(r); sets.append(h("label", { for: "r-" + sl.id + "-" + k }, "S" + (k + 1), r));
     }
     const gripEl = h("div");
-    const setGrips = () => { f.grip = defaultGrip(f.name, day, sl); gripEl.replaceChildren(...[gripChips(f.name, f.grip, g => { f.grip = g; })].filter(Boolean)); };
-    setGrips();
+    const setGrips = () => { f.grip = defaultGrip(f.name, day, sl); gripEl.replaceChildren(...[gripChips(f.name, f.grip, g => { f.grip = g; f.loadTouched = false; refresh(); })].filter(Boolean)); };
     const noteEl = h("input", { id: "n-" + sl.id, type: "text", placeholder: "Nota", "aria-label": "Nota, es. S1 a 17,5" });
     Object.assign(f, { loadEl, repEls, noteEl });
     const refresh = () => {
-      const t = target(sl, day, f.name);
+      const t = target(sl, day, f.name, f.grip);
       goalEl.textContent = "";
       goalEl.append(t.kind === "none" ? "Prima volta: scegli il carico" : h("span", {}, "Obiettivo ", h("b", { text: fmtNum(t.load) + " kg × " + t.reps }), " · " + sl.sets + " serie"));
       goalEl.append(...hints(sl, t).map(x => { x.style.marginTop = "4px"; return x; }));
       if (!f.loadTouched) loadEl.value = t.kind === "none" ? "" : fmtNum(t.load);
       repEls.forEach(r => { r.placeholder = t.kind === "none" ? "" : String(t.reps); });
     };
+    setGrips();
     let nameNode;
     if (namesAt(sl, ui.place).length > 1){
       const sel = h("select", { id: "v-" + sl.id, "aria-label": "Variante" }, namesAt(sl, ui.place).map(x => h("option", { value: x, text: nameParts(x).label })));
@@ -741,7 +824,7 @@ function viewLog(){
       nameNode = sel;
     } else nameNode = nameEl(f.name);
     const fill = h("button", { class: "chip", type: "button", onclick: () => {
-      const t = target(sl, day, f.name); if (t.kind === "none") { toast("Nessun obiettivo: inserisci i valori a mano"); return; }
+      const t = target(sl, day, f.name, f.grip); if (t.kind === "none") { toast("Nessun obiettivo: inserisci i valori a mano"); return; }
       repEls.forEach(r => { r.value = t.reps; }); toast("Ripetizioni compilate");
     }}, icon("check"), "Come obiettivo");
     refresh(); fields.push(f);
@@ -782,23 +865,7 @@ function histSessions(){
   const since = histSince();
   return sortedSessions().filter(s => (!since || s.date >= since) && (ui.hday === "all" || s.day === ui.hday) && (ui.hplace === "all" || (s.place || "B") === ui.hplace));
 }
-/* stesso esercizio, la volta prima (in qualsiasi giorno) */
-function prevItem(name, date){
-  const k = keyOf(name), ss = sortedSessions();
-  for (let i = ss.length - 1; i >= 0; i--){ const s = ss[i]; if (s.date >= date) continue; const it = s.items.find(x => keyOf(x.name) === k); if (it) return { s, it }; }
-  return null;
-}
 const sumR = r => (r || []).reduce((a, b) => a + (+b || 0), 0);
-/* meglio = piu' carico, oppure stesso carico con piu' ripetizioni totali */
-function cmpItem(it, prev){
-  if (!prev) return { k: "new", t: "Prima volta" };
-  const dl = round2(it.load - prev.load), dr = sumR(it.reps) - sumR(prev.reps);
-  if (dl > 0) return { k: "up", t: "+" + fmtNum(dl) + " kg" };
-  if (dl < 0) return { k: "down", t: "−" + fmtNum(-dl) + " kg" };
-  if (dr > 0) return { k: "up", t: "+" + dr + " rip." };
-  if (dr < 0) return { k: "down", t: "−" + (-dr) + " rip." };
-  return { k: "same", t: "Uguale" };
-}
 const DICON = { up: "up", down: "dn", same: "hold", new: "plus" };
 function deltaEl(c){ return h("span", { class: "delta " + c.k }, icon(DICON[c.k]), c.t); }
 function chipRow(label, opts, cur, set){
@@ -829,14 +896,14 @@ function viewHistSed(){
   if (!ss.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Nessuna seduta" }), h("p", { text: "Prova a cambiare i filtri o il periodo." }))); return; }
   // riepilogo del periodo
   let up = 0, down = 0, same = 0;
-  const rowsOf = s => s.items.map(it => ({ it, c: cmpItem(it, prevItem(it.name, s.date) && prevItem(it.name, s.date).it) }));
+  const rowsOf = s => { const list = histBefore(s); return s.items.map(it => Object.assign({ it }, compareIn(it, s, list))); };
   const all = ss.map(s => ({ s, rows: rowsOf(s) }));
   all.forEach(x => x.rows.forEach(r => { if (r.c.k === "up") up++; else if (r.c.k === "down") down++; else if (r.c.k === "same") same++; }));
   view.append(h("div", { class: "stats" },
     h("div", { class: "stat" }, h("small", { text: "Sedute" }), h("b", { text: String(ss.length) })),
     h("div", { class: "stat good" }, h("small", { text: "Migliorati" }), h("b", { text: String(up) })),
     h("div", { class: "stat" }, h("small", { text: "Uguali / giù" }), h("b", { text: same + " / " + down }))));
-  view.append(h("p", { class: "small hist-note", text: "Ogni esercizio è confrontato con la volta prima che l'hai fatto: più carico, o stesso carico con più ripetizioni, conta come miglioramento." }));
+  view.append(h("p", { class: "small hist-note", text: "Confronto con l'ultima volta della stessa variante (stessa macchina e presa), nello stesso giorno della scheda. Conta il peso di lavoro (quello della maggior parte delle serie); a parità di peso, le ripetizioni serie per serie." }));
   all.forEach(({ s, rows }) => {
     const id = s.date + s.day, open = ui.hopen === id;
     const n = { up: 0, down: 0, same: 0, new: 0 }; rows.forEach(r => n[r.c.k]++);
@@ -854,11 +921,15 @@ function viewHistSed(){
     card.append(sum);
     if (open){
       const list = h("div", { class: "rows" });
-      rows.forEach(({ it, c }) => {
-        const p = prevItem(it.name, s.date);
-        list.append(h("button", { type: "button", class: "row sess-row", onclick: () => { ui.hmode = "ex"; ui.hist = keyOf(it.name); ui.hback = "sed"; render(); window.scrollTo(0, 0); } },
-          h("div", { class: "when" }, nameParts(it.name).label, h("small", {}, repsEl(it.reps), it.grip ? " " + it.grip : "", p ? " · prima " + fmtNum(p.it.load) + " kg (" + shortDate(p.s.date) + ")" : "", extraTxt(it))),
-          h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(it.load), h("span", { text: "kg" })), deltaEl(c))));
+      rows.forEach(({ it, c, p, ref }) => {
+        const w = workOf(it);
+        list.append(h("button", { type: "button", class: "row sess-row", onclick: () => { ui.hmode = "ex"; ui.hist = vkey(it); ui.hback = "sed"; render(); window.scrollTo(0, 0); } },
+          h("div", { class: "when" }, nameParts(it.name).label, h("small", {}, repsEl(w.reps), GRIPS[it.name] ? " " + gripOf(it) : "",
+            w.extra.length ? " · extra " + w.extra.map(x => "S" + x.n + " " + fmtNum(x.load) + "×" + x.reps).join(", ") : "",
+            p ? " · prima " + fmtNum(workOf(p.it).load) + " kg × " + workOf(p.it).reps.join("·") + " (" + shortDate(p.s.date) + (p.s.day !== s.day ? ", da seduta " + p.s.day + ", schema diverso" : "") + (schemeOf(p.s.day, p.it.name) ? ", " + schemeOf(p.s.day, p.it.name) : "") + ")" : "",
+            !p && ref ? " · altra variante, solo indicativo: " + fmtNum(workOf(ref.it).load) + " kg" + (ref.it.grip ? " " + ref.it.grip : ref.it.name !== it.name ? " " + nameParts(ref.it.name).label : "") + " (" + shortDate(ref.s.date) + ")" : "",
+            c.e1 && c.e1p && c.e1 !== c.e1p ? " · e1RM " + fmtNum(c.e1p) + " → " + fmtNum(c.e1) : "", extraTxt(it))),
+          h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(w.load), h("span", { text: "kg" })), deltaEl(c))));
       });
       card.append(list, h("div", { class: "sess-foot" }, h("span", { class: "small", text: "Tocca un esercizio per il grafico." }),
         h("div", { class: "set-adj", style: "margin:0" }, h("button", { type: "button", class: "chip", onclick: () => exportSession(s) }, icon("share"), "Esporta"),
@@ -869,14 +940,14 @@ function viewHistSed(){
 }
 function exRows(key){
   const since = histSince(), rows = [];
-  sortedSessions().forEach(s => { if (since && s.date < since) return; s.items.forEach(i => { if (keyOf(i.name) === key) rows.push({ date: s.date, day: s.day, place: s.place || "B", load: i.load, reps: i.reps, note: i.note || "", grip: i.grip || "", warm: i.warm, effort: i.effort }); }); });
+  sortedSessions().forEach(s => { if (since && s.date < since) return; s.items.forEach(i => { if (vkey(i) === key) rows.push({ date: s.date, day: s.day, place: s.place || "B", load: i.load, reps: i.reps, note: i.note || "", grip: i.grip || "", warm: i.warm, effort: i.effort, work: workOf(i).load }); }); });
   return rows;
 }
 function spark(rows){
   const ns = "http://www.w3.org/2000/svg", W = 72, H = 28;
   const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("class", "spark"); svg.setAttribute("aria-hidden", "true");
   if (rows.length < 2) return svg;
-  const v = rows.map(r => r.load), lo = Math.min(...v), hi = Math.max(...v), d = hi - lo || 1;
+  const v = rows.map(r => r.work), lo = Math.min(...v), hi = Math.max(...v), d = hi - lo || 1;
   const pl = document.createElementNS(ns, "polyline");
   pl.setAttribute("points", v.map((x, i) => (2 + i * (W - 4) / (v.length - 1)) + "," + (H - 3 - (x - lo) / d * (H - 6))).join(" "));
   svg.append(pl); return svg;
@@ -884,18 +955,19 @@ function spark(rows){
 function viewHistList(){
   // esercizi del giorno scelto (dalla scheda) oppure tutti
   let keys;
-  if (ui.hday !== "all" && PLAN[ui.hday]) keys = [...new Set(PLAN[ui.hday].slots.flatMap(sl => sl.names.map(keyOf)))];
-  else if (ui.hday !== "all") keys = [...new Set(state.sessions.filter(s => s.day === ui.hday).flatMap(s => s.items.map(i => keyOf(i.name))))];
-  else keys = [...new Set(allNames().map(keyOf))].sort((a, b) => a.localeCompare(b, "it"));
+  const vks = n => GRIPS[n] ? GRIPS[n].map(g => vkeyOf(n, g)) : [vkeyOf(n)];
+  if (ui.hday !== "all" && PLAN[ui.hday]) keys = [...new Set(PLAN[ui.hday].slots.flatMap(sl => sl.names.flatMap(vks)))];
+  else if (ui.hday !== "all") keys = [...new Set(state.sessions.filter(s => s.day === ui.hday).flatMap(s => s.items.map(vkey)))];
+  else keys = [...new Set(allNames().flatMap(vks))].sort((a, b) => a.localeCompare(b, "it"));
   const cards = keys.map(k => ({ k, rows: exRows(k) })).filter(x => x.rows.length);
   if (!cards.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Nessun dato" }), h("p", { text: "Nessun esercizio registrato con questi filtri." }))); return; }
   view.append(h("p", { class: "small hist-note", text: "Variazione nel periodo scelto, dalla prima all'ultima volta. Tocca un esercizio per il dettaglio." }));
   const list = h("div", { class: "card ex-list" });
   cards.forEach(({ k, rows }) => {
     const last = rows[rows.length - 1], first = rows[0];
-    const c = rows.length > 1 ? cmpItem(last, first) : { k: "new", t: rows.length + " volta" };
+    const c = rows.length > 1 ? cmpWork(last, first) : { k: "new", t: rows.length + " volta" };
     list.append(h("button", { type: "button", class: "ex-item", onclick: () => { ui.hist = k; ui.hback = "ex"; render(); window.scrollTo(0, 0); } },
-      h("span", { class: "ex-t" }, h("b", { text: k }), h("small", {}, fmtNum(last.load) + " kg × ", repsEl(last.reps), " · " + shortDate(last.date))),
+      h("span", { class: "ex-t" }, h("b", { text: k }), h("small", {}, fmtNum(last.work) + " kg × ", repsEl(last.reps), " · " + shortDate(last.date))),
       spark(rows), deltaEl(c)));
   });
   view.append(list);
@@ -918,7 +990,7 @@ function viewHistEx(){
     list.append(h("div", { class: "row" },
       h("span", { class: "plate", "data-day": r.day, text: r.day, title: OLDDAY[r.day] || "Giorno " + r.day }),
       h("div", { class: "when" }, fmtDate(r.date) + (r.place === "G" ? " · Giubiasco" : ""), h("small", {}, repsEl(r.reps), r.grip ? " " + r.grip : "", r.note ? " " + r.note : "", extraTxt(r))),
-      h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(r.load), h("span", { text: "kg" })), prev ? deltaEl(cmpItem(r, prev)) : null)));
+      h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(r.load), h("span", { text: "kg" })), prev ? deltaEl(cmpWork(r, prev)) : null)));
   });
   view.append(h("div", { class: "card" }, list));
 }
@@ -1142,7 +1214,7 @@ function viewRun(){
     return ol;
   };
   const card = it => {
-    const { sl } = it, e = run.ex[sl.id], t = target(sl, sl.from || run.day, e.name), isDone = slotDone(sl), isCur = it === cur;
+    const { sl } = it, e = run.ex[sl.id], t = target(sl, sl.from || run.day, e.name, e.grip), isDone = slotDone(sl), isCur = it === cur;
     if (!isCur){
       // esercizio in attesa (o finito) del superset: compatto
       const nextNo = e.sets.length + 1;
@@ -1159,7 +1231,7 @@ function viewRun(){
       nameNode = sel;
     } else nameNode = nameEl(e.name);
     if (GRIPS[e.name] && !e.grip) e.grip = defaultGrip(e.name, run.day, sl);
-    const c = h("article", { class: "card run-card now-card" }, ss ? h("p", { class: "now-tag", text: "Adesso" }) : null, sl.from ? h("p", { class: "from-tag", text: "Saltato nella seduta " + sl.from + ": recuperalo ora (o salta)" }) : null, head(it.i, nameNode, labOf(it)), gripChips(e.name, e.grip, gg => { e.grip = gg; saveRun(); }),
+    const c = h("article", { class: "card run-card now-card" }, ss ? h("p", { class: "now-tag", text: "Adesso" }) : null, sl.from ? h("p", { class: "from-tag", text: "Saltato nella seduta " + sl.from + ": recuperalo ora (o salta)" }) : null, head(it.i, nameNode, labOf(it)), gripChips(e.name, e.grip, gg => { e.grip = gg; saveRun(); if (!e.sets.length) render(); }),
       setupEl(run.place || "B", e.name),
       h("div", { class: "goal" }, t.kind === "none" ? h("b", { text: "Prima volta: scegli tu il carico" }) : [h("span", { text: "Obiettivo" }), h("b", { text: fmtNum(t.load) + " kg × " + t.reps + " rip." }), plateInfo(e.name, t.load) ? h("span", { text: "(" + plateInfo(e.name, t.load).main.toLowerCase() + ")" }) : null], h("span", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rip." })),
       LOADNOTE[e.name] ? h("p", { class: "loadnote", text: LOADNOTE[e.name] }) : null,
@@ -1608,36 +1680,34 @@ function setAdj(sl, e){
 }
 
 /* ---------- esportazione di una seduta (testo da incollare in una chat) ---------- */
-function setLoads(it){
-  const m = {}; String(it.note || "").replace(/S(\d+) a (\d+(?:[.,]\d+)?)/g, (x, k, n) => { m[k] = Number(n.replace(",", ".")); return x; });
-  return (it.reps || []).map((r, k) => m[k + 1] != null ? m[k + 1] : it.load);
-}
 function itemTxt(it){
   const L = setLoads(it), unit = nameParts(it.name).unit;
-  const sets = (it.reps || []).map((r, k) => "S" + (k + 1) + " " + fmtNum(L[k]) + "×" + r + (it.effort && it.effort[k] ? " (" + EFF[it.effort[k] - 1].toLowerCase() + ")" : "")).join(", ");
+  const w = workOf(it);
+  const sets = (it.reps || []).map((r, k) => "S" + (k + 1) + " " + fmtNum(L[k]) + "×" + r + (L[k] !== w.load ? " [extra]" : "") + (it.effort && it.effort[k] ? " (" + EFF[it.effort[k] - 1].toLowerCase() + ")" : "")).join(", ");
   const vol = round2((it.reps || []).reduce((a, r, k) => a + r * L[k], 0));
   const free = String(it.note || "").replace(/S\d+ a \d+(?:[.,]\d+)?(,\s*)?/g, "").trim();
-  let t = sets + " · volume " + fmtNum(vol) + " kg" + (unit ? " (" + unit + ")" : "");
+  let t = sets + " · peso di lavoro " + fmtNum(w.load) + " · volume " + fmtNum(vol) + " kg" + (unit ? " (" + unit + ")" : "");
   if (it.warm && it.warm.length) t += " · riscaldamento " + it.warm.map(w => fmtNum(w.load) + "×" + w.reps).join(", ");
-  if (it.grip) t += " · " + it.grip;
+  if (GRIPS[it.name]) t += " · " + gripOf(it);
   if (free) t += " · nota: " + it.note;
   return t;
 }
 function sessionText(s){
   const P = PLAN[s.day], out = [];
   out.push("SEDUTA " + s.day + (P && P.sub ? " – " + P.sub : "") + " · " + fmtDate(s.date) + " · " + PLACES[s.place || "B"] + (s.dur ? " · durata " + s.dur + " min" : ""));
-  out.push("Pesi in kg come registrati (\"per lato\" = un lato della macchina; manubri = peso di un manubrio). Sforzo per serie: facile / medio / duro / al limite. Confronto = stesso esercizio, la volta precedente.");
-  let up = 0, dn = 0, eq = 0;
+  out.push("Pesi in kg come registrati (\"per lato\" = un lato della macchina; manubri = peso di un manubrio). Sforzo per serie: facile / medio / duro / al limite. [extra] = serie a un peso diverso dal peso di lavoro: non conta per esito e obiettivo.");
+  let up = 0, dn = 0, eq = 0; const list = histBefore(s);
   s.items.forEach((it, i) => {
-    const p = prevItem(it.name, s.date), c = cmpItem(it, p && p.it);
+    const { p, c, ref } = compareIn(it, s, list);
     if (c.k === "up") up++; else if (c.k === "down") dn++; else if (c.k === "same") eq++;
     const sl = P && P.slots.find(x => x.names.includes(it.name));
     out.push("");
     out.push((i + 1) + ". " + it.name + (it.from ? " [recuperato dalla seduta " + it.from + "]" : ""));
     if (sl) out.push("   Scheda: " + sl.sets + " serie, " + sl.min + "–" + sl.max + " rip., passo " + fmtNum(stepOf(sl, it.name)) + " kg" + (it.reps.length !== sl.sets ? " (fatte " + it.reps.length + ")" : ""));
     out.push("   Oggi: " + itemTxt(it));
-    if (p) out.push("   Prima (" + fmtDate(p.s.date) + ", seduta " + p.s.day + "): " + itemTxt(p.it));
-    out.push("   Esito: " + c.t);
+    if (p) out.push("   Prima (" + fmtDate(p.s.date) + ", seduta " + p.s.day + (schemeOf(p.s.day, p.it.name) ? ", schema " + schemeOf(p.s.day, p.it.name) : "") + (p.s.day !== s.day ? ", schema diverso" : "") + "): " + itemTxt(p.it));
+    else if (ref) out.push("   Prima: nessuna per questa variante. Altra variante, solo indicativo (" + fmtDate(ref.s.date) + ", " + ref.it.name + "): " + itemTxt(ref.it));
+    out.push("   Esito: " + c.t + (c.e1 && c.e1p ? " · e1RM indicativo " + fmtNum(c.e1p) + " → " + fmtNum(c.e1) : ""));
     const st = setupText(s.place || "B", it.name); if (st) out.push("   Regolazioni: " + st);
   });
   out.push("");
@@ -1654,13 +1724,19 @@ function coachPrompt(){
   L.push("- \"S1 80×10\" = serie 1, 80 kg, 10 ripetizioni. Il riscaldamento è a parte e non conta tra le serie.");
   L.push("- Sforzo per serie (facoltativo): facile, medio, duro, al limite (= non ne avrei fatta un'altra, oppure eccentrica molto lenta, es. 5 secondi). Se manca, non l'ho segnato.");
   L.push("- \"Recuperato dalla seduta A\" = esercizio saltato e fatto in una seduta successiva.");
-  L.push("- \"Prima\" = l'ultima volta che ho fatto lo stesso esercizio. \"Esito\" = più carico, oppure stesso carico con più ripetizioni totali. Se ho fatto più serie del previsto le ripetizioni totali salgono comunque: guarda le singole serie.");
+  L.push("- Variante = esercizio + macchina/attrezzo + barra/presa. Varianti diverse non si confrontano mai e progrediscono separatamente.");
+  L.push("- \"Prima\" = l'ultima seduta della stessa variante nello stesso giorno della scheda; se non c'è, di un altro giorno (indicato come \"schema diverso\").");
+  L.push("- Peso di lavoro = il peso usato nel maggior numero di serie (a parità il più alto). Le serie a un altro peso sono [extra]: non contano per esito e obiettivo.");
+  L.push("- \"Esito\": peso di lavoro più alto = +kg (\"tenuto\" se le ripetizioni medie calano meno di 2); più basso = −kg; uguale = differenza di ripetizioni serie per serie sulle prime N serie di lavoro (N = le serie in comune). e1RM (Epley) solo indicativo.");
   L.push("- \"Volume\" = somma di peso × ripetizioni delle serie (nell'unità indicata).");
   L.push("", "COME PROGREDISCE L'APP (doppia progressione)");
   L.push("- Ogni esercizio ha un numero di serie e un range di ripetizioni (es. 4 serie, 6–10).");
   L.push("- Se in tutte le serie arrivo al massimo del range, la volta dopo l'app propone + passo kg e riparte dal minimo.");
   L.push("- Altrimenti tiene il peso e propone una ripetizione in più rispetto alla serie peggiore.");
   L.push("- Se l'ultima volta ho fatto meno serie del previsto, propone di completarle con lo stesso peso.");
+  L.push("- Se la serie peggiore è sotto il minimo del range per 2 sedute di fila (stessa variante, stesso giorno), propone peso − passo e il minimo del range (\"carico troppo alto\").");
+  L.push("- Se almeno metà delle serie è \"al limite\", segnala di tenere il carico e fermarsi 1 rip prima del cedimento.");
+  L.push("- Conta solo il peso di lavoro; un riferimento da un altro giorno viene riadattato al range del giorno (mai sotto il minimo).");
   L.push("- Il ciclo è " + DAYS.join(" → ") + ", poi si ricomincia. Gli esercizi saltati vengono riproposti nei giorni dopo, fino alla fine del ciclo.");
   L.push("", "LA MIA SCHEDA ATTUALE (al " + fmtDate(todayIso()) + ")");
   DAYS.forEach(d => {
@@ -1710,7 +1786,8 @@ function viewEdit(){
     const nameSel = h("select", { "aria-label": "Esercizio", onchange: e => { it.name = e.target.value; render(); } }, [...new Set([it.name, ...known])].map(n => h("option", { value: n, text: nameParts(n).label + (nameParts(n).unit ? " (" + nameParts(n).unit + ")" : "") })));
     nameSel.value = it.name;
     const unit = nameParts(it.name).unit;
-    const card = h("article", { class: "card edit-item" + (E.bad[i] ? " bad" : "") }, h("div", { class: "ex-head" }, h("span", { class: "idx", text: String(i + 1) }), h("div", { class: "ex-name" }, nameSel)),
+    const gripRow = GRIPS[it.name] ? gripChips(it.name, gripOf(it), g => { it.grip = g; }) : null;
+    const card = h("article", { class: "card edit-item" + (E.bad[i] ? " bad" : "") }, h("div", { class: "ex-head" }, h("span", { class: "idx", text: String(i + 1) }), h("div", { class: "ex-name" }, nameSel)), gripRow,
       h("div", { class: "pgrid two", style: "margin-top:12px" },
         h("label", { class: "pfield" }, h("span", { text: "Peso" + (unit ? " (" + unit + ")" : "") + ", kg" }),
           h("input", { type: "text", inputmode: "decimal", value: fmtNum(it.load), onchange: e => { const n = num(e.target.value); if (n == null || Number.isNaN(n) || n < 0){ E.bad[i] = 1; toast("Peso non valido"); } else { it.load = n; delete E.bad[i]; } } })),
