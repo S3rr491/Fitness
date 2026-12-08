@@ -383,6 +383,24 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .imp-row small{color:var(--muted)}
 .imp-row.dup{opacity:.55}
 .dock-two{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.bike-day .plate svg.i{width:20px;height:20px}
+.days .day{padding:12px 10px}
+.bike-legs{display:flex;align-items:center;gap:8px;margin:-4px 0 12px;color:var(--muted)}
+.bike-legs svg.i{width:16px;height:16px;flex:none}
+.bike-month{margin:0 0 8px;font-size:16px}
+.bike-month b{font-size:22px;font-weight:500}
+.bike-prog{height:8px;border-radius:4px;background:var(--surface-3);overflow:hidden}
+.bike-prog span{display:block;height:100%;background:var(--tint);border-radius:4px}
+.bike-li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left}
+.bike-li span{font-size:14px;color:var(--ink-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bike-li .zone{margin:0}
+.gpx-card.is-off .mis-field,.gpx-card.is-off .pgrid,.gpx-card.is-off .bike-live{opacity:.5}
+.gpx-h{border-top:0;padding-top:0}
+.set-link{margin:16px 0 4px}
+.auto-rem{margin:20px 0 8px}
+.auto-rem h3{margin:16px 0 8px}
+nav button span.ic{position:relative}
+nav .badge{position:absolute;top:4px;right:16px;width:9px;height:9px;border-radius:50%;background:#B3261E;box-shadow:0 0 0 2px var(--bg)}
 .actions.bike-act{display:grid;grid-template-columns:1fr;margin:0 0 12px}
 .seg.four button{font-size:14px}
 .seg.four button.on::before{content:none}
@@ -818,8 +836,8 @@ function parseDur(s){
   if (n.length === 2 && n[1] < 60) return n[0] < 10 ? n[0] * 3600 + n[1] * 60 : n[0] * 60 + n[1];
   return NaN;
 }
-function fmtHMS(sec){ sec = Math.round(sec); const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60, p2 = x => String(x).padStart(2, "0");
-  return hh ? hh + ":" + p2(mm) + ":" + p2(ss) : mm + ":" + p2(ss); }
+function fmtHMS(sec, full){ sec = Math.round(sec); const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60, p2 = x => String(x).padStart(2, "0");
+  return hh || full ? hh + ":" + p2(mm) + ":" + p2(ss) : mm + ":" + p2(ss); }
 /* velocità troncata a un decimale: 16,04 km in 1:04:19 = 14,96 → 14,9 (come il contachilometri, non arrotondata a 15,0) */
 const floor1 = x => Math.floor(x * 10 + 1e-9) / 10;
 function zoneOf(hr, set){ set = set || BIKE_SET; if (!(hr > 0)) return null;
@@ -941,7 +959,7 @@ function importApply(prep, list){
 }
 function rideTxt(r, set){
   const st = rideStats(r, set);
-  return [weekDate(r.date) + (r.start ? " " + r.start : ""), BIKE_TYPES[r.type] || "Bici", fmtHMS(r.dur), r.km ? fmtNum(r.km) + " km" : null, st.kmh ? fmtNum(st.kmh) + " km/h" : null,
+  return [weekDate(r.date) + (r.start ? " " + r.start : ""), BIKE_TYPES[r.type] || "Bici", fmtHMS(r.dur) + (r.durTot && r.durTot - r.dur >= 60 ? " in movimento (totale " + fmtHMS(r.durTot) + ")" : ""), r.km ? fmtNum(r.km) + " km" : null, st.kmh ? fmtNum(st.kmh) + " km/h" : null,
     r.hr ? "FC media " + r.hr + (r.hrMax ? " (max " + r.hrMax + ")" : "") + " → " + st.zone.t : null, r.elev ? "dislivello " + r.elev + " m" : null, r.feel ? "percepita " + FEEL[r.feel] : null, r.note || null].filter(Boolean).join(" · ");
 }
 /* per l'export a Claude: uscite degli ultimi 14 giorni e conteggio del mese */
@@ -952,6 +970,63 @@ function biciText(B, today){
   if (l.length) l.forEach(r => L.push("- " + rideTxt(r, B.set))); else L.push("- Nessuna uscita negli ultimi 14 giorni.");
   L.push("Bici questo mese: " + monthCount(B.list, today) + " di " + B.set.goal + " (obiettivo: " + B.set.goal + " al mese, almeno 1 a settimana). Zone FC: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa.");
   return L.join("\n");
+}
+/* --- GPX (un allenamento esportato da Samsung Health o da un altro orologio) --- */
+function haversine(a, b){ const R = 6371000, rad = x => x * Math.PI / 180, dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+  const q = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(q))); }
+/* off = minuti di fuso orario (se manca: quello del telefono in quella data) */
+function parseGpx(text, off){
+  const s = String(text || "");
+  if (!/<gpx[\s>]/i.test(s)) return { error: "Non è un file GPX." };
+  const pts = [], re = /<trkpt\b([^>]*?)(?:\/>|>([\s\S]*?)<\/trkpt>)/gi; let m;
+  while ((m = re.exec(s))){
+    const a = m[1], body = m[2] || "";
+    const lat = Number((/\blat\s*=\s*["']([-+\d.eE]+)/.exec(a) || [])[1]), lon = Number((/\blon\s*=\s*["']([-+\d.eE]+)/.exec(a) || [])[1]);
+    const tm = /<time>\s*([^<]+?)\s*<\/time>/i.exec(body), el = /<ele>\s*([-+\d.eE]+)\s*<\/ele>/i.exec(body);
+    const ext = (/<extensions>([\s\S]*?)<\/extensions>/i.exec(body) || [])[1] || "";
+    const hr = /<(?:[\w.-]+:)?hr>\s*([\d.]+)\s*</i.exec(ext);
+    const t = tm ? Date.parse(tm[1]) : NaN;
+    if (Number.isFinite(lat) && Number.isFinite(lon) && Number.isFinite(t)) pts.push({ lat, lon, t, ele: el ? Number(el[1]) : null, hr: hr ? Number(hr[1]) : null });
+  }
+  if (pts.length < 2) return { error: "Nel GPX non ci sono abbastanza punti con l'orario." };
+  pts.sort((a, b) => a.t - b.t);
+  let dist = 0, moving = 0, gain = 0, ref = null;
+  for (let i = 1; i < pts.length; i++){
+    const a = pts[i - 1], b = pts[i], dt = (b.t - a.t) / 1000, d = haversine(a, b);
+    if (d > 100 && dt < 3) continue;                       /* salto del GPS: ignorato */
+    dist += d;
+    if (dt > 0 && dt <= 30 && d / dt * 3.6 >= 2) moving += dt; /* fermo (< 2 km/h) o buco > 30 s: non è movimento */
+  }
+  pts.forEach(p => { if (p.ele == null) return; if (ref == null || p.ele < ref) ref = p.ele; else if (p.ele - ref >= 3){ gain += p.ele - ref; ref = p.ele; } });
+  const hrs = pts.map(p => p.hr).filter(x => x > 0);
+  const o = off != null ? off : -new Date(pts[0].t).getTimezoneOffset(), loc = new Date(pts[0].t + o * 60000).toISOString();
+  const durTot = Math.round((pts[pts.length - 1].t - pts[0].t) / 1000);
+  const r = { date: loc.slice(0, 10), start: loc.slice(11, 16), type: "out", dur: Math.round(moving) || durTot, durTot, src: "gpx" };
+  if (dist > 0) r.km = round2(dist / 1000);
+  if (gain > 0) r.elev = Math.round(gain);
+  if (hrs.length){ r.hr = Math.round(hrs.reduce((x, y) => x + y, 0) / hrs.length); r.hrMax = Math.round(Math.max(...hrs)); }
+  return { r };
+}
+/* --- promemoria automatici mandati al servizio notifiche (tipo "due": all'orario scelto, dal giorno "from" fino a "until") --- */
+function misDueDates(Mx, today){
+  const s = Mx.set || {}, lc = lastCircDate(Mx.list), lp = (Mx.photoDates || []).slice().sort().pop() || null;
+  return { circ: lc ? addDays(lc, s.circ || 14) : today, photo: lp ? addDays(lp, s.photo || 28) : today };
+}
+/* metà mese (giorno 15) in cui le uscite potrebbero essere sotto metà obiettivo: questo mese se non è ancora passato il 15, altrimenti il prossimo */
+function bikeMid(Bx, today){
+  const half = Bx.set.goal / 2, mid = today.slice(0, 7) + "-15";
+  if (today <= mid) return monthCount(Bx.list, today) < half ? mid : null;
+  const [y, mo] = today.split("-").map(Number), n = new Date(Date.UTC(y, mo, 15)).toISOString().slice(0, 10);
+  return half > 0 ? n : null;
+}
+function autoRems(Mx, Bx, today){
+  const out = [], ms = Mx.set || {}, bs = Bx.set || {};
+  if (ms.remOn !== false){ const d = misDueDates(Mx, today), at = ms.remAt || "08:00";
+    out.push({ id: "mis-c", type: "due", at, from: d.circ, text: "Misure: circonferenze e peso (a digiuno)" });
+    out.push({ id: "mis-f", type: "due", at, from: d.photo, text: "Misure: foto" }); }
+  if (bs.remOn !== false){ const m = bikeMid(Bx, today);
+    if (m) out.push({ id: "bici-m", type: "due", at: bs.remAt || "19:00", from: m, until: m, text: "Bici: a metà mese sei sotto metà obiettivo (" + bs.goal + " al mese)" }); }
+  return out;
 }
 /*BICI_END*/
 /* il ciclo continua dalla seduta fatta per ultima (A → B → C → A) */
@@ -1052,16 +1127,18 @@ function lastDates(){ const last = {}; sortedSessions().forEach(s => { last[s.da
 function renderNav(){
   const nav = document.getElementById("nav"); nav.textContent = "";
   [["next","Prossima"],["log","Seduta"],["hist","Storico"],["misure","Misure"],["data","Dati"]].forEach(([k,l]) => {
-    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && (ui.tab === "plan" || ui.tab === "rem")) || (k === "hist" && (ui.tab === "edit" || ui.tab === "bici" || ui.tab === "biciimp")) ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
-      h("span", { class: "ic" }, icon(k)), h("span", { text: l })));
+    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && (ui.tab === "plan" || ui.tab === "rem")) || (k === "hist" && (ui.tab === "edit" || (ui.bback !== "next" && ["bici", "biciimp", "gpximp"].includes(ui.tab)))) || (k === "next" && ui.bback === "next" && ["bici", "gpximp"].includes(ui.tab)) ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
+      h("span", { class: "ic" }, icon(k), k === "misure" && dueCheck(M, todayIso()).any ? h("span", { class: "badge", role: "img", "aria-label": "misura dovuta" }) : null), h("span", { text: l })));
   });
 }
-function daySel(current, onPick){
+function daySel(current, onPick, bike){
   const last = lastDates(), sug = nextDay();
-  return h("div", { class: "days", role: "group", "aria-label": "Giorno", style: "grid-template-columns:repeat(" + DAYS.length + ",1fr)" }, DAYS.map(d => h("button", { class: "day", "data-day": d, "aria-pressed": String(d === current), onclick: () => onPick(d) },
+  const bk = bike ? h("button", { class: "day bike-day", "aria-pressed": String(!!ui.bikeSel), onclick: () => { ui.bikeSel = true; render(); window.scrollTo(0, 0); } },
+    h("span", { class: "plate", "aria-hidden": "true" }, icon("bike")), h("span", { style: "min-width:0;max-width:100%" }, h("strong", { text: "Bici" }), h("small", { text: monthCount(B.list, todayIso()) + " di " + B.set.goal }))) : null;
+  return h("div", { class: "days", role: "group", "aria-label": "Giorno", style: "grid-template-columns:repeat(" + (DAYS.length + (bike ? 1 : 0)) + ",1fr)" }, DAYS.map(d => h("button", { class: "day", "data-day": d, "aria-pressed": String(d === current), onclick: () => onPick(d) },
     h("span", { class: "plate", text: d }),
     d === sug && state.sessions.length ? h("span", { class: "next", title: "Prossima", "aria-label": "prossima" }) : null,
-    h("span", { style: "min-width:0;max-width:100%" }, h("strong", { text: shortOf(d) }), h("small", { text: last[d] ? "ultima " + shortDate(last[d]) : "mai fatta" })))));
+    h("span", { style: "min-width:0;max-width:100%" }, h("strong", { text: shortOf(d) }), h("small", { text: last[d] ? "ultima " + shortDate(last[d]) : "mai fatta" })))), bk);
 }
 /* raggruppa gli slot consecutivi dello stesso superset */
 function groups(p){
@@ -1096,8 +1173,9 @@ function hints(sl, t){
 }
 
 function viewNext(){
+  if (ui.bikeSel) return viewBikeDay();
   const day = ui.day || nextDay(); const p = PLAN[day]; setDay(day);
-  view.append(daySel(day, d => { ui.day = d; render(); }), placeSel());
+  view.append(daySel(day, d => { ui.day = d; ui.bikeSel = false; render(); }, true), placeSel());
   if (!state.sessions.length) view.append(h("div", { class: "empty" }, h("b", { text: "Nessuna seduta registrata" }), h("p", { text: "Hai un backup? Importalo dalla scheda Dati. Altrimenti inizia la prima seduta: i carichi li scegli tu." })));
   const last = lastDates()[day];
   view.append(h("section", { class: "hero" },
@@ -1115,13 +1193,7 @@ function viewNext(){
           : h("p", { class: "small", text: "Nessun'altra seduta rispetta il recupero oggi: meglio un giorno di riposo." })));
     } else if (rc.last && day === nextDay()) view.append(h("p", { class: "small rest-ok", text: rc.from > today ? "" : "Recupero rispettato: puoi farla oggi." }));
   }
-  if (!ui.run){ const md = dueBox(); if (md) view.append(md); }
-  if (!ui.run){
-    const today = todayIso(), br = bikeRecovery(B, day, today);
-    if (br) view.append(h("div", { class: "card rest-warn" }, h("div", { class: "makeup-h" }, icon("bike"), h("b", { text: br.t })),
-      h("p", { text: "La " + day + " carica le gambe. Puoi farla lo stesso: è solo un'informazione. Se senti le gambe pesanti, tieni i carichi e non forzare l'ultima serie." })));
-    view.append(bikeBar(today));
-  }
+  if (!ui.run && B.set.legWarn !== false){ const br = bikeRecovery(B, day, todayIso()); if (br) view.append(h("p", { class: "small bike-legs" }, icon("bike"), br.t + ".")); }
   const pend = ui.run && ui.run.day === day ? (ui.run.extra || []).map(sl => ({ day: sl.from, sl })) : pendingFor(day);
   if (pend.length){
     const from = [...new Set(pend.map(x => x.day))], lastDay = DAYS[DAYS.length - 1];
@@ -1928,6 +2000,19 @@ async function pushCall(path, body){
   const r = await fetch(PUSH_URL + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "server"); return d;
 }
+const allRems = () => ui.rem.reminders.concat(autoRems(M, B, todayIso()));
+/* quando cambiano misure o uscite aggiorna in silenzio le date dei promemoria automatici sul servizio */
+let syncT = null;
+function syncSoon(){ clearTimeout(syncT); syncT = setTimeout(syncAuto, 1500); }
+async function syncAuto(){
+  try {
+    if (!ui.rem) ui.rem = loadRem(); const R = ui.rem;
+    if (!R.active || ui.remDirty || !pushSupported() || Notification.permission !== "granted") return;
+    const key = JSON.stringify(autoRems(M, B, todayIso())); if (key === R.autoSent) return;
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (!sub) return;
+    await pushCall("/save", { id: R.id, sub: sub.toJSON(), reminders: allRems() }); R.autoSent = key; saveRemLocal();
+  } catch (e) {}
+}
 async function activateRem(){
   if (!pushSupported()){ toast("Notifiche non disponibili su questo browser"); return; }
   const perm = await Notification.requestPermission();
@@ -1935,8 +2020,8 @@ async function activateRem(){
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC) }));
-    const d = await pushCall("/save", { id: ui.rem.id, sub: sub.toJSON(), reminders: ui.rem.reminders });
-    ui.rem.active = true; saveRemLocal(); render();
+    const d = await pushCall("/save", { id: ui.rem.id, sub: sub.toJSON(), reminders: allRems() });
+    ui.rem.active = true; ui.rem.autoSent = JSON.stringify(autoRems(M, B, todayIso())); saveRemLocal(); render();
     toast("Promemoria attivi: " + ui.rem.reminders.filter(r => !r.off).length);
   } catch (e){ toast("Non riesco a raggiungere il server dei promemoria"); }
 }
@@ -1944,6 +2029,31 @@ async function stopRem(){
   try { await pushCall("/delete", { id: ui.rem.id }); } catch (e) {}
   try { const reg = await navigator.serviceWorker.ready; const s = await reg.pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (e) {}
   ui.rem.active = false; saveRemLocal(); render(); toast("Promemoria disattivati su questo telefono");
+}
+function autoRemEl(){
+  const today = todayIso(), dirty = () => { ui.remDirty = true; saveRemLocal(); };
+  const chk = (on, label, fn) => h("label", { class: "pcheck" }, h("input", { type: "checkbox", checked: on, onchange: e => { fn(e.target.checked); dirty(); render(); } }), h("span", { text: label }));
+  const numIn = (label, obj, key, lo, hi, save, extra) => h("label", { class: "pfield" }, h("span", { text: label }), h("input", { type: "number", inputmode: "numeric", min: String(lo), max: String(hi), value: String(obj[key]),
+    onchange: e => { const n = Math.round(Number(e.target.value)); if (n >= lo && n <= hi && (!extra || extra(n))){ obj[key] = n; save(); dirty(); } render(); } }));
+  const tIn = (label, obj, key, def, save) => h("label", { class: "pfield" }, h("span", { text: label }), h("input", { type: "time", value: obj[key] || def, onchange: e => { if (e.target.value){ obj[key] = e.target.value; save(); dirty(); render(); } } }));
+  const d = misDueDates(M, today), mid = bikeMid(B, today), dd = x => x <= today ? "oggi" : weekDate(x);
+  const box = h("div", { class: "auto-rem" }, h("h3", { text: "Misure" }),
+    h("article", { class: "card pslot" + (M.set.remOn === false ? " is-off" : "") }, h("div", { class: "pslot-body", style: "padding:16px" },
+      chk(M.set.remOn !== false, "Promemoria misure", v => { M.set.remOn = v; saveM(); }),
+      h("div", { class: "pgrid" }, numIn("Circonferenze ogni (giorni)", M.set, "circ", 1, 90, saveM), numIn("Foto ogni (giorni)", M.set, "photo", 1, 90, saveM), tIn("Alle ore", M.set, "remAt", "08:00", saveM)),
+      h("p", { class: "small", text: "Dovute: circonferenze " + dd(d.circ) + ", foto " + dd(d.photo) + ". La notifica arriva all'orario scelto ogni giorno in cui una misura è dovuta, finché non la salvi. In app c'è solo un pallino sull'icona Misure." }))),
+    h("h3", { text: "Bici" }),
+    h("article", { class: "card pslot" + (B.set.remOn === false ? " is-off" : "") }, h("div", { class: "pslot-body", style: "padding:16px" },
+      chk(B.set.remOn !== false, "Avviso a metà mese se sei sotto metà obiettivo", v => { B.set.remOn = v; saveB(); }),
+      h("div", { class: "pgrid" }, numIn("Uscite al mese", B.set, "goal", 1, 31, saveB), tIn("Alle ore", B.set, "remAt", "19:00", saveB)),
+      h("p", { class: "small", text: mid ? "Prossimo controllo il " + fmtDate(mid).slice(0, 5) + ": se le uscite del mese sono meno di " + fmtNum(B.set.goal / 2) + " ti arriva un avviso." : "Questo mese sei già a metà obiettivo: nessun avviso il 15." }),
+      h("div", { class: "pgrid two" }, numIn("FC facile sotto (bpm)", B.set, "z1", 80, 200, saveB, n => n < B.set.z2), numIn("FC intensa sopra (bpm)", B.set, "z2", 90, 220, saveB, n => n > B.set.z1)),
+      h("p", { class: "small", text: "Zone: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa." }))),
+    h("h3", { text: "Avviso gambe dopo la bici" }),
+    h("article", { class: "card pslot" + (B.set.legWarn === false ? " is-off" : "") }, h("div", { class: "pslot-body", style: "padding:16px" },
+      chk(B.set.legWarn !== false, "Mostra \"Ieri bici lunga: le gambe potrebbero essere stanche\"", v => { B.set.legWarn = v; saveB(); }),
+      h("p", { class: "small", text: "Una riga in Prossima per le sedute con leg press o leg extension (" + DAYS.filter(x => legDay(x)).join(", ") + "), se ieri la bici è durata più di 90 minuti o era intensa. Solo in app, nessuna notifica." }))));
+  return box;
 }
 function timeIn(value, onSet, label){ return h("input", { type: "time", value, "aria-label": label, onchange: e => { if (e.target.value){ onSet(e.target.value); ui.remDirty = true; saveRemLocal(); render(); } } }); }
 function viewRem(){
@@ -1982,6 +2092,7 @@ function viewRem(){
   view.append(h("div", { class: "actions" },
     h("button", { class: "btn ghost", onclick: () => add("every") }, icon("plus"), "Ogni tot"),
     h("button", { class: "btn ghost", onclick: () => add("at") }, icon("plus"), "A un orario")));
+  view.append(autoRemEl());
   if (R.active) view.append(h("div", { class: "run-links", style: "margin-top:16px" },
     h("button", { type: "button", class: "chip", onclick: async () => { try { await pushCall("/test", { id: R.id }); toast("Notifica di prova inviata"); } catch (e){ toast("Prova non riuscita: tocca Salva e riprova"); } } }, "Manda una prova"),
     h("button", { type: "button", class: "chip danger", onclick: () => { if (confirm("Disattivare tutti i promemoria su questo telefono?")) stopRem(); } }, "Disattiva tutto")));
@@ -2151,6 +2262,7 @@ function coachPrompt(){
   L.push("- Uscite in bici all'aperto o cyclette, fuori dal ciclo " + DAYS.join("/") + ": non spostano le sedute. Obiettivo: " + B.set.goal + " al mese, almeno 1 a settimana.");
   L.push("- Zone FC media: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa. Velocità e passo sono calcolati da km e durata.");
   L.push("- Se il giorno prima di una seduta con leg press / leg extension c'è stata bici lunga (oltre 90 minuti) o intensa e gli esercizi gambe sono calati, dimmi se la bici sta pesando sul recupero e cosa cambiare (giorno, durata, intensità).");
+  L.push("- Le uscite possono arrivare dal GPX dell'allenamento: la durata è quella in movimento (senza le pause), tra parentesi la totale. Km e durata possono differire un po' da Samsung Health.");
   L.push("- Le calorie dell'orologio sono indicative e di solito sovrastimate: non usarle per i conti della dieta.");
   L.push("Rispondi in italiano, semplice e conciso. Se per giudicare ti servono sedute precedenti, chiedimele.");
   return L.join("\n");
@@ -2222,7 +2334,7 @@ function viewEdit(){
 const MIS_KEY = "registro-palestra-misure";
 function loadM(){ const d = { list: [], set: { circ: 14, photo: 28 }, help: true, photoDates: [] }; try { const m = JSON.parse(localStorage.getItem(MIS_KEY) || "null"); if (m && Array.isArray(m.list)) return Object.assign(d, m, { set: Object.assign(d.set, m.set || {}) }); } catch (e) {} return d; }
 let M = loadM();
-function saveM(){ try { localStorage.setItem(MIS_KEY, JSON.stringify(M)); } catch (e) {} }
+function saveM(){ setTimeout(syncSoon); try { localStorage.setItem(MIS_KEY, JSON.stringify(M)); } catch (e) {} }
 const LEGS = /Leg press|Leg extension|Leg curl|Hip thrust|Calf/i;
 /* memoria persistente: senza, il browser può cancellare dati e foto se il telefono resta senza spazio */
 let PERSIST = null; /* true / false / null = non supportato o ancora sconosciuto */
@@ -2236,21 +2348,11 @@ function persistEl(){
   fill(); persistReady.then(fill); return el;
 }
 const lastExpTxt = () => M.photoExport ? fmtDate(M.photoExport.slice(0, 10)).slice(0, 5) : "mai";
-function dueBox(){
-  const d = dueCheck(M, todayIso()); if (!d.any) return null;
-  const what = [d.circ ? "circonferenze (e peso)" : null, d.photo ? "foto" : null].filter(Boolean).join(" e ");
-  const lastDue = d.circ ? d.lastCirc : d.lastPhoto, y = addDays(todayIso(), -1);
-  const legs = state.sessions.some(s => s.date === y && s.items.some(i => LEGS.test(i.name)));
-  return h("div", { class: "card mis-due" }, h("div", { class: "makeup-h" }, icon("misure"), h("b", { text: "Misure dovute" + (lastDue ? " (ultime il " + fmtDate(lastDue).slice(0, 5) + ")" : ": inizia quando vuoi") })),
-    h("p", { text: "Da fare: " + what + ". Meglio al mattino, a digiuno, dopo il bagno." + (legs ? " Ieri hai allenato le gambe: se puoi, rimanda a domani (coscia e polpaccio possono essere gonfi)." : " Evita il giorno dopo una seduta gambe.") }),
-    ui.tab !== "misure" ? h("button", { type: "button", class: "btn ghost", onclick: () => { ui.tab = "misure"; ui.mtab = d.circ ? "add" : "foto"; render(); window.scrollTo(0, 0); } }, icon("misure"), "Vai alle misure") : null);
-}
 function viewMisure(){
   (ui._urls || []).forEach(u => URL.revokeObjectURL(u)); ui._urls = [];
   setDay(nextDay()); ui.mtab = ui.mtab || "add";
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Misure" }), h("h2", { text: "Ricomposizione" }),
     h("p", { text: "Peso, circonferenze e foto: per vedere se perdi grasso mantenendo (o aumentando) i muscoli." })));
-  const due = dueBox(); if (due) view.append(due);
   view.append(h("div", { class: "seg four", role: "tablist" }, [["add", "Inserisci"], ["hist", "Storico"], ["graf", "Grafici"], ["foto", "Foto"]].map(([v, t]) =>
     h("button", { type: "button", role: "tab", "aria-selected": String(ui.mtab === v), class: ui.mtab === v ? "on" : "", onclick: () => { ui.mtab = v; render(); } }, t))));
   ({ add: misAdd, hist: misHist, graf: misGraf, foto: misFoto })[ui.mtab]();
@@ -2310,10 +2412,8 @@ function misHist(){
       h("p", { class: "small", text: vals.join(" · ") + (m.note ? " · " + m.note : "") })));
   });
   if (l.length) view.append(h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: () => shareText("Misure", misureText(M, todayIso())) }, icon("share"), "Esporta per Claude")));
-  const iv = (label, key) => h("label", { class: "pfield" }, h("span", { text: label }), h("input", { type: "number", inputmode: "numeric", min: "1", max: "90", value: String(M.set[key]),
-    onchange: e => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 90){ M.set[key] = n; saveM(); } render(); } }));
-  view.append(h("h3", { text: "Impostazioni" }), h("div", { class: "card" }, h("div", { class: "pgrid two" }, iv("Circonferenze ogni (giorni)", "circ"), iv("Foto ogni (giorni)", "photo")),
-    h("p", { class: "small", text: "Il peso puoi segnarlo quando vuoi. Quando una misura è dovuta compare un riquadro qui e in Prossima." })));
+  view.append(h("div", { class: "run-links set-link" }, h("button", { type: "button", class: "chip", onclick: () => { ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("sliders"), "Intervalli e promemoria")),
+    h("p", { class: "small", text: "Circonferenze ogni " + M.set.circ + " giorni, foto ogni " + M.set.photo + ". Quando una misura è dovuta compare un pallino sull'icona Misure." }));
 }
 function mChart(pts, unit, big){
   const W = 320, H = big ? 150 : 110, L = 36, R = 10, T = 12, B = 22, ns = "http://www.w3.org/2000/svg";
@@ -2467,18 +2567,92 @@ function loadB(){
   return { list: Array.isArray(d.list) ? d.list.filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.dur > 0) : [], set: Object.assign({}, BIKE_SET, d.set || {}), codes: Array.isArray(d.codes) ? d.codes : [] };
 }
 let B = loadB();
-function saveB(){ try { localStorage.setItem(BICI_KEY, JSON.stringify(B)); } catch (e) { toast("Spazio pieno: uscita non salvata"); } }
+function saveB(){ try { localStorage.setItem(BICI_KEY, JSON.stringify(B)); } catch (e) { toast("Spazio pieno: uscita non salvata"); } setTimeout(syncSoon); }
+function bikeBack(){ ui.bform = null; ui.bmore = false; ui.gpx = null; if (ui.bback === "next"){ ui.tab = "next"; ui.bikeSel = true; } else { ui.tab = "hist"; ui.hmode = "bici"; } ui.bback = null; }
+function viewBikeDay(){
+  const today = todayIso(); setDay(nextDay());
+  view.append(daySel(null, d => { ui.day = d; ui.bikeSel = false; render(); }, true));
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Cardio facoltativo" }), h("h2", { text: "Bici" }),
+    h("p", { text: "Fuori dal ciclo " + DAYS.join(" → ") + ": un'uscita non sposta la prossima seduta." })));
+  if (ui.bimpMsg) view.append(h("div", { class: "card bike-msg" }, h("p", { text: ui.bimpMsg }), h("button", { type: "button", class: "chip", onclick: () => { ui.bimpMsg = null; render(); } }, "Ok")));
+  if (ui.bimpErr) view.append(h("div", { class: "card rest-warn" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: "Importazione non riuscita" })), h("p", { text: ui.bimpErr.msg }),
+    h("button", { type: "button", class: "chip", onclick: () => { ui.bimpErr = null; render(); } }, "Chiudi")));
+  const wk = weekCount(B.list, today), mc = monthCount(B.list, today);
+  view.append(h("div", { class: "card" }, h("p", { class: "bike-month" }, h("b", { text: mc + " di " + B.set.goal }), " uscite questo mese"),
+    h("div", { class: "bike-prog", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(B.set.goal), "aria-valuenow": String(mc) }, h("span", { style: "width:" + Math.min(100, Math.round(mc / Math.max(1, B.set.goal) * 100)) + "%" })),
+    h("p", { class: "small", text: (wk ? "Questa settimana: " + wk + (wk === 1 ? " uscita" : " uscite") : "Questa settimana ancora nessuna (obiettivo: almeno 1)") + "." })));
+  view.append(h("div", { class: "actions bike-act" }, h("button", { class: "btn", onclick: () => { ui.bback = "next"; openBici(); } }, icon("plus"), "Nuova uscita"), gpxImportEl("next")));
+  const l = ridesSorted(B.list).reverse().slice(0, 5);
+  if (l.length){
+    const box = h("div", { class: "card" }, h("h3", { text: "Ultime uscite" }));
+    l.forEach(r => { const st = rideStats(r, B.set);
+      box.append(h("button", { type: "button", class: "bike-li", onclick: () => { ui.bback = "next"; openBici(r); } }, h("b", { text: weekDate(r.date) }),
+        h("span", { text: [fmtHMS(r.dur), r.km ? fmtNum(r.km) + " km" : null, st.kmh ? fmtNum(st.kmh) + " km/h" : null].filter(Boolean).join(" · ") }), st.zone ? h("span", { class: "zone " + st.zone.k, text: st.zone.t }) : h("span"))); });
+    view.append(box);
+  } else view.append(h("div", { class: "empty" }, h("b", { text: "Nessuna uscita ancora" }), h("p", { text: "Aggiungila a mano o importa il GPX dell'allenamento." })));
+  view.append(h("div", { class: "run-links" }, h("button", { type: "button", class: "chip", onclick: () => { ui.bikeSel = false; ui.tab = "hist"; ui.hmode = "bici"; render(); window.scrollTo(0, 0); } }, icon("hist"), "Storico → Cardio"),
+    h("button", { type: "button", class: "chip", onclick: () => { ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("bell"), "Obiettivo e promemoria")));
+}
+/* GPX: uno o più file, letti qui e basta; anteprima modificabile prima di salvare */
+function gpxImportEl(from){
+  const file = h("input", { type: "file", accept: ".gpx,application/gpx+xml,application/xml,text/xml", multiple: true, hidden: true, onchange: async e => {
+    const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return;
+    ui.bimpErr = null; ui.bimpMsg = null; const items = [];
+    for (const f of fs){
+      let res; try { res = parseGpx(await f.text()); } catch (err) { res = { error: "File non leggibile." }; }
+      if (res.error){ items.push({ name: f.name, err: res.error }); continue; }
+      const r = res.r, dup = isDup(r, B.list);
+      items.push({ name: f.name, dup, sel: !dup, Fm: { date: r.date, start: r.start, type: "out", dur: fmtHMS(r.dur, true), durTot: r.durTot, km: r.km ? fmtNum(r.km) : "", hr: r.hr ? String(r.hr) : "", hrMax: r.hrMax ? String(r.hrMax) : "",
+        elev: r.elev ? String(r.elev) : "", kcal: "", feel: 0, note: "", src: "gpx" } });
+    }
+    ui.gpx = items; ui.bback = from; ui.tab = "gpximp"; render(); window.scrollTo(0, 0);
+  } });
+  return h("button", { class: "btn ghost", onclick: () => file.click() }, icon("upl"), "Importa GPX", file);
+}
+function viewGpxImp(){
+  const G = ui.gpx; if (!G){ bikeBack(); return render(); }
+  setDay(nextDay());
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Importa GPX" }), h("h2", { text: G.length === 1 ? "1 file" : G.length + " file" }),
+    h("p", { text: "Controlla e correggi i valori prima di salvare (km e durata possono differire un po' da Samsung Health). Il file è letto solo qui: non viene salvato né inviato." })));
+  G.forEach(it => {
+    if (it.err){ view.append(h("div", { class: "card rest-warn" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: it.name })), h("p", { text: it.err }))); return; }
+    const Fm = it.Fm, out = h("div", { class: "bike-live", "aria-live": "polite" });
+    const upd = () => { const { r, errs } = rideFromForm(Fm); out.textContent = "";
+      if (r.dur){ const st = rideStats(r, B.set); out.append(h("p", { class: "bike-stats" }, h("b", { text: fmtHMS(r.dur) }), st.kmh ? " · " + fmtNum(st.kmh) + " km/h" : "", st.pace ? " · " + st.pace : "", st.zone ? h("span", { class: "zone " + st.zone.k, text: st.zone.t }) : null)); }
+      errs.concat(r.dur ? rideWarn(r) : []).forEach(t => out.append(h("p", { class: "mis-msg warn", text: t }))); };
+    const inp = (k, label, unit, mode) => h("div", { class: "mis-field" }, h("label", {}, h("span", { text: label }), h("small", { text: unit })),
+      h("input", { type: "text", inputmode: mode, autocomplete: "off", value: Fm[k] || "", "aria-label": label + " · " + it.name, oninput: e => { Fm[k] = e.target.value; upd(); } }));
+    view.append(h("article", { class: "card mis-card gpx-card" + (it.sel ? "" : " is-off") },
+      h("label", { class: "imp-row gpx-h" }, h("input", { type: "checkbox", checked: it.sel, onchange: e => { it.sel = e.target.checked; render(); } }), h("span", {}, h("b", { text: weekDate(Fm.date) + " " + Fm.start }), h("small", { text: " · " + it.name + (it.dup ? " · già presente" : "") }))),
+      h("div", { class: "pgrid two" }, h("label", { class: "pfield" }, h("span", { text: "Data" }), h("input", { type: "date", value: Fm.date, onchange: e => { Fm.date = e.target.value; upd(); } })),
+        h("label", { class: "pfield" }, h("span", { text: "Ora di inizio" }), h("input", { type: "time", value: Fm.start, onchange: e => { Fm.start = e.target.value; } }))),
+      inp("dur", "Durata in movimento", "h:mm:ss · totale con le pause " + fmtHMS(Fm.durTot), "text"), inp("km", "Distanza", "km", "decimal"), inp("elev", "Dislivello", "m", "numeric"),
+      inp("hr", "FC media", Fm.hr ? "bpm" : "bpm · non presente nel file", "numeric"), inp("hrMax", "FC max", "bpm", "numeric"), out));
+    upd();
+  });
+  const n = G.filter(x => !x.err && x.sel).length;
+  view.append(h("div", { class: "dock" }, h("div", { class: "dock-two" }, h("button", { class: "btn ghost", onclick: () => { bikeBack(); render(); } }, "Annulla"),
+    h("button", { class: "btn day-btn", onclick: () => {
+      let added = 0, dup = 0; const list = B.list.slice();
+      for (const it of G){ if (it.err || !it.sel) continue; const { r, errs } = rideFromForm(it.Fm);
+        if (errs.length) return toast(it.name + ": " + errs[0]);
+        if (isDup(r, list)){ dup++; continue; }
+        r.id = "g" + Date.now().toString(36) + added; list.push(r); added++; }
+      B.list = list; saveB(); bikeBack(); ui.bimpMsg = "Importate " + added + ", già presenti " + dup + ", scartate " + (G.length - added - dup) + ".";
+      render(); window.scrollTo(0, 0); toast(ui.bimpMsg); } }, icon("check"), n ? "Salva " + n + (n === 1 ? " uscita" : " uscite") : "Salva"))));
+}
 function openBici(r){
-  ui.bform = r ? { id: r.id, date: r.date, start: r.start || "", type: r.type || "out", dur: fmtHMS(r.dur), km: r.km ? fmtNum(r.km) : "", hr: r.hr ? String(r.hr) : "", hrMax: r.hrMax ? String(r.hrMax) : "",
-    elev: r.elev ? String(r.elev) : "", kcal: r.kcal ? String(r.kcal) : "", feel: r.feel || 0, note: r.note || "", src: r.src, code: r.code }
+  ui.bform = r ? { id: r.id, date: r.date, start: r.start || "", type: r.type || "out", dur: fmtHMS(r.dur, true), km: r.km ? fmtNum(r.km) : "", hr: r.hr ? String(r.hr) : "", hrMax: r.hrMax ? String(r.hrMax) : "",
+    elev: r.elev ? String(r.elev) : "", kcal: r.kcal ? String(r.kcal) : "", feel: r.feel || 0, note: r.note || "", src: r.src, code: r.code, durTot: r.durTot }
     : { date: todayIso(), start: "", type: "out", dur: "", km: "", hr: "", hrMax: "", elev: "", kcal: "", feel: 0, note: "" };
+  if (!ui.bback) ui.bback = ui.tab === "next" ? "next" : "hist";
   ui.tab = "bici"; render(); window.scrollTo(0, 0);
 }
 function bikeBar(today){
   const wk = weekCount(B.list, today);
   return h("div", { class: "card bike-bar" }, h("div", { class: "bike-bar-t" }, icon("bike"), h("div", {}, h("b", { text: biciLine(B, today) }),
       h("small", { text: wk ? "Questa settimana: " + wk + (wk === 1 ? " uscita" : " uscite") : "Questa settimana ancora nessuna (obiettivo: almeno 1)" }))),
-    h("button", { type: "button", class: "chip", onclick: () => openBici() }, icon("plus"), "Bici"));
+    h("button", { type: "button", class: "chip", onclick: () => { ui.bback = "hist"; openBici(); } }, icon("plus"), "Bici"));
 }
 /* form uscita: tutto in ui.bform; si salvano solo data e durata obbligatorie */
 function rideFromForm(Fm){
@@ -2494,11 +2668,11 @@ function rideFromForm(Fm){
   });
   if (Fm.feel) r.feel = Fm.feel;
   if (Fm.note && Fm.note.trim()) r.note = Fm.note.trim().slice(0, 200);
-  if (Fm.src) r.src = Fm.src; if (Fm.code) r.code = Fm.code;
+  if (Fm.src) r.src = Fm.src; if (Fm.code) r.code = Fm.code; if (Fm.durTot > 0) r.durTot = Fm.durTot;
   return { r, errs };
 }
 function viewBici(){
-  const Fm = ui.bform; if (!Fm){ ui.tab = "hist"; ui.hmode = "bici"; return render(); }
+  const Fm = ui.bform; if (!Fm){ bikeBack(); return render(); }
   setDay(nextDay());
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Cardio facoltativo" }), h("h2", { text: Fm.id ? "Modifica uscita" : "Nuova uscita in bici" }),
     h("p", { text: "Non fa parte del ciclo " + DAYS.join("/") + ": serve a tenere d'occhio il cardio e il recupero delle gambe." })));
@@ -2518,7 +2692,8 @@ function viewBici(){
       h("label", { class: "pfield" }, h("span", { text: "Ora di inizio (facoltativa)" }), h("input", { type: "time", value: Fm.start, onchange: e => { Fm.start = e.target.value; } }))),
     h("div", { class: "seg bike-type", role: "radiogroup", "aria-label": "Tipo" }, Object.entries(BIKE_TYPES).map(([v, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(Fm.type === v), class: Fm.type === v ? "on" : "",
       onclick: () => { Fm.type = v; render(); } }, t))),
-    inp("dur", "Durata *", "h:mm:ss", "text", "1:04:19"), inp("km", "Distanza", "km", "decimal", "16,04"), inp("hr", "FC media", "bpm", "numeric", "135"), inp("hrMax", "FC max", "bpm", "numeric", "162"),
+    Fm.durTot > 0 ? h("p", { class: "small", text: "Dal GPX: totale con le pause " + fmtHMS(Fm.durTot) + "." }) : null,
+    inp("dur", Fm.durTot > 0 ? "Durata in movimento *" : "Durata *", "h:mm:ss", "text", "1:04:19"), inp("km", "Distanza", "km", "decimal", "16,04"), inp("hr", "FC media", "bpm", "numeric", "135"), inp("hrMax", "FC max", "bpm", "numeric", "162"),
     out));
   const more = h("details", { class: "card mis-card" }, h("summary", { text: "Altro (facoltativo): dislivello, calorie, fatica, note" }),
     inp("elev", "Dislivello", "m", "numeric", ""), inp("kcal", "Calorie", "kcal (orologio, indicative)", "numeric", ""),
@@ -2530,7 +2705,7 @@ function viewBici(){
   more.addEventListener("toggle", () => { ui.bmore = more.open; });
   view.append(more);
   view.append(h("p", { class: "small hist-note", text: "Obbligatori solo data e durata. Puoi usare la virgola nei decimali." }));
-  view.append(h("div", { class: "dock" }, h("div", { class: "dock-two" }, h("button", { class: "btn ghost", onclick: () => { ui.bform = null; ui.bmore = false; ui.tab = "hist"; ui.hmode = "bici"; render(); } }, "Annulla"),
+  view.append(h("div", { class: "dock" }, h("div", { class: "dock-two" }, h("button", { class: "btn ghost", onclick: () => { bikeBack(); render(); } }, "Annulla"),
     h("button", { class: "btn day-btn", onclick: saveRide }, icon("check"), "Salva uscita"))));
   upd();
 }
@@ -2540,7 +2715,7 @@ function saveRide(){
   if (!Fm.id && isDup(r, B.list) && !confirm("C'è già un'uscita molto simile il " + fmtDate(r.date) + ". Salvarla lo stesso?")) return;
   r.id = Fm.id || "m" + Date.now().toString(36);
   B.list = B.list.filter(x => x.id !== r.id).concat(r); saveB();
-  ui.bform = null; ui.bmore = false; ui.tab = "hist"; ui.hmode = "bici"; render(); window.scrollTo(0, 0);
+  bikeBack(); render(); window.scrollTo(0, 0);
   toast("Uscita salvata · " + monthCount(B.list, todayIso()) + " di " + B.set.goal + " questo mese");
 }
 /* grafico a barre semplice */
@@ -2565,7 +2740,7 @@ function viewCardio(){
   if (ui.bimpErr){ view.append(h("div", { class: "card rest-warn" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: "Importazione non riuscita" })),
     h("p", { text: ui.bimpErr.msg }), ui.bimpErr.cols && ui.bimpErr.cols.length ? h("p", { class: "small", text: "Colonne trovate: " + ui.bimpErr.cols.slice(0, 40).join(", ") }) : null,
     h("button", { type: "button", class: "chip", onclick: () => { ui.bimpErr = null; render(); } }, "Chiudi"))); }
-  view.append(h("div", { class: "actions bike-act" }, h("button", { class: "btn", onclick: () => openBici() }, icon("plus"), "Aggiungi uscita"), shImportEl()));
+  view.append(h("div", { class: "actions bike-act" }, h("button", { class: "btn", onclick: () => { ui.bback = "hist"; openBici(); } }, icon("plus"), "Aggiungi uscita"), gpxImportEl("hist"), shImportEl()));
   const l = ridesSorted(B.list).reverse();
   if (!l.length){ view.append(h("div", { class: "empty" }, h("b", { text: "Nessuna uscita in bici" }), h("p", { text: "Aggiungila a mano o importala da Samsung Health. È facoltativa: non sposta il ciclo delle sedute." }))); }
   else {
@@ -2581,17 +2756,14 @@ function viewCardio(){
     l.forEach(r => {
       const st = rideStats(r, B.set);
       view.append(h("article", { class: "card mis-row bike-row" }, h("div", { class: "mis-row-h" }, h("b", { text: weekDate(r.date) + (r.start ? " · " + r.start : "") }),
-        h("span", {}, h("button", { type: "button", class: "chip", onclick: () => openBici(r) }, icon("log"), "Modifica"),
+        h("span", {}, h("button", { type: "button", class: "chip", onclick: () => { ui.bback = "hist"; openBici(r); } }, icon("log"), "Modifica"),
           h("button", { type: "button", class: "chip danger", "aria-label": "Elimina l'uscita del " + fmtDate(r.date), onclick: () => { if (!confirm("Eliminare l'uscita del " + fmtDate(r.date) + "?")) return; B.list = B.list.filter(x => x !== r); saveB(); render(); } }, icon("trash")))),
         h("p", { class: "bike-stats" }, h("b", { text: fmtHMS(r.dur) }), r.km ? " · " + fmtNum(r.km) + " km" : "", st.kmh ? " · " + fmtNum(st.kmh) + " km/h" : "", st.zone ? h("span", { class: "zone " + st.zone.k, text: st.zone.t }) : null),
         h("p", { class: "small", text: [BIKE_TYPES[r.type] || "Bici", r.hr ? "FC " + r.hr + (r.hrMax ? "/" + r.hrMax : "") : null, st.pace, r.elev ? r.elev + " m D+" : null, r.kcal ? r.kcal + " kcal" : null, r.feel ? FEEL[r.feel] : null, r.src === "shealth" ? "da Samsung Health" : null, r.note || null].filter(Boolean).join(" · ") })));
     });
   }
-  const sv = (label, key, lo, hi) => h("label", { class: "pfield" }, h("span", { text: label }), h("input", { type: "number", inputmode: "numeric", min: String(lo), max: String(hi), value: String(B.set[key]),
-    onchange: e => { const n = Math.round(Number(e.target.value)); if (n >= lo && n <= hi){ const s = Object.assign({}, B.set, { [key]: n }); if (s.z1 < s.z2){ B.set = s; saveB(); } else toast("La soglia media deve essere sotto quella intensa"); } render(); } }));
-  view.append(h("h3", { text: "Impostazioni cardio" }), h("div", { class: "card" }, h("div", { class: "pgrid" }, sv("Uscite al mese", "goal", 1, 31), sv("Facile sotto (bpm)", "z1", 80, 200), sv("Intensa sopra (bpm)", "z2", 90, 220)),
-    h("p", { class: "small", text: "Zone FC: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa. Se il giorno prima di una seduta gambe la bici dura più di 90 minuti o è intensa, Prossima ti avvisa." }),
-    h("p", { class: "small", text: "Le calorie dell'orologio sono indicative (di solito sovrastimate)." })));
+  view.append(h("div", { class: "run-links set-link" }, h("button", { type: "button", class: "chip", onclick: () => { ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("sliders"), "Obiettivo, zone FC e promemoria")),
+    h("p", { class: "small", text: "Zone FC: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa. Le calorie dell'orologio sono indicative (di solito sovrastimate)." }));
 }
 /* --- lettura ZIP (anche compresso) solo per trovare il CSV delle attività --- */
 async function zipEntries(buf){
@@ -2670,6 +2842,7 @@ function render(){
   else if (ui.tab === "misure") viewMisure();
   else if (ui.tab === "bici") viewBici();
   else if (ui.tab === "biciimp") viewBiciImp();
+  else if (ui.tab === "gpximp") viewGpxImp();
   else viewData();
 }
 
@@ -2724,6 +2897,7 @@ render();
 setStatus("Dati su questo telefono");
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
+setTimeout(syncAuto, 3000);
 </script>
 </body>
 </html>
