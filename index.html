@@ -350,6 +350,8 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .st-btn:active{filter:brightness(.92)}
 .card .hint.up{margin-top:12px}
 .run-links{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 0}
+.set-adj{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0}
+.set-adj small{color:var(--muted);font-size:13px}
 .guided{background:var(--tint);color:var(--on-tint);border-radius:var(--radius);padding:16px;margin:0 0 16px}
 .guided b{display:block;font-size:18px;font-weight:500;margin-bottom:4px}
 .guided p{margin:0 0 12px;font-size:15px;opacity:.9}
@@ -551,6 +553,7 @@ function sheetText(day){
 const ui = { tab: "next", day: null, logDay: null, date: todayIso(), hist: null, place: (() => { try { return PLACES[localStorage.getItem(PLACE_KEY)] ? localStorage.getItem(PLACE_KEY) : "B"; } catch (e) { return "B"; } })() };
 const ICONS = {
   next: '<path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/>',
   log: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
   hist: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
   data: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
@@ -858,7 +861,8 @@ function viewHistSed(){
           h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(it.load), h("span", { text: "kg" })), deltaEl(c))));
       });
       card.append(list, h("div", { class: "sess-foot" }, h("span", { class: "small", text: "Tocca un esercizio per il grafico." }),
-        h("button", { type: "button", class: "chip", onclick: () => openEdit(s) }, icon("log"), "Modifica seduta")));
+        h("div", { class: "set-adj", style: "margin:0" }, h("button", { type: "button", class: "chip", onclick: () => exportSession(s) }, icon("share"), "Esporta"),
+          h("button", { type: "button", class: "chip", onclick: () => openEdit(s) }, icon("log"), "Modifica"))));
     }
     view.append(card);
   });
@@ -1143,7 +1147,8 @@ function viewRun(){
       return h("article", { class: "card wait-card" + (isDone ? " is-done" : "") }, head(it.i, nameEl(e.name), labOf(it)),
         h("p", { class: "wait-line" }, isDone ? [icon("check"), "Fatto: " + sl.sets + " serie"]
           : [h("b", { text: "Dopo, senza pausa: " }), "serie " + nextNo + " di " + sl.sets + (t.kind === "none" ? "" : " · obiettivo " + fmtNum(t.load) + " kg × " + t.reps)]),
-        isDone ? null : h("button", { type: "button", class: "chip", onclick: () => { run.cur = sl.id; saveRun(); render(); } }, "Fai prima questo"));
+        isDone ? h("div", { class: "set-adj" }, h("button", { type: "button", class: "chip", onclick: () => moreSets(sl, 1) }, icon("plus"), "Serie in più"))
+          : h("button", { type: "button", class: "chip", onclick: () => { run.cur = sl.id; saveRun(); render(); } }, "Fai prima questo"));
     }
     let nameNode;
     if (namesAt(sl, run.place || "B").length > 1 && !e.sets.length){
@@ -1156,7 +1161,7 @@ function viewRun(){
       setupEl(run.place || "B", e.name),
       h("div", { class: "goal" }, t.kind === "none" ? h("b", { text: "Prima volta: scegli tu il carico" }) : [h("span", { text: "Obiettivo" }), h("b", { text: fmtNum(t.load) + " kg × " + t.reps + " rip." }), plateInfo(e.name, t.load) ? h("span", { text: "(" + plateInfo(e.name, t.load).main.toLowerCase() + ")" }) : null], h("span", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rip." })),
       LOADNOTE[e.name] ? h("p", { class: "loadnote", text: LOADNOTE[e.name] }) : null,
-      setList(sl, e, t));
+      setList(sl, e, t), setAdj(sl, e));
     const prev = e.sets[e.sets.length - 1], unit = nameParts(e.name).unit;
     const load = stepper("Peso" + (unit ? " " + unit : ""), prev ? fmtNum(prev.load) : t.kind === "none" ? "" : fmtNum(t.load), stepOf(sl, e.name), true, "kg");
     const reps = stepper("Ripetizioni", prev && t.kind === "none" ? prev.reps : t.kind === "none" ? "" : t.reps, 1, false, "rip.");
@@ -1296,10 +1301,11 @@ function viewSummary(){
     h("input", { id: "rdt", type: "date", value: run.date, onchange: e => { run.date = e.target.value || todayIso(); saveRun(); } })));
   view.append(h("div", { class: "actions" },
     h("button", { class: "btn ghost", onclick: () => { run.g = run.back != null ? run.back : Math.max(0, groups(p).length - 1); saveRun(); render(); window.scrollTo(0,0); } }, "← Torna indietro"),
+    items.length ? h("button", { class: "btn ghost", onclick: () => exportSession({ date: run.date, day: run.day, place: run.place || "B", items, dur: Math.round((Date.now() - run.started) / 60000) }) }, icon("share"), "Esporta") : null,
     h("button", { class: "btn ghost", onclick: () => { if (!runHasSets() || confirm("Scartare questa seduta? Le serie inserite andranno perse.")){ ui.run = null; saveRun(); ui.tab = "next"; render(); } } }, "Scarta")));
   if (items.length) view.append(h("div", { class: "dock" }, h("div", {},
     h("button", { class: "btn day-btn", onclick: () => {
-      const rec = { date: run.date, day: run.day, place: run.place || "B", items };
+      const rec = { date: run.date, day: run.day, place: run.place || "B", items, dur: Math.round((Date.now() - run.started) / 60000) };
       const idx = state.sessions.findIndex(s => s.day === rec.day && s.date === rec.date);
       if (idx >= 0) state.sessions[idx] = rec; else state.sessions.push(rec);
       persist(); ui.run = null; saveRun(); ui.day = nextDay(); ui.tab = "next"; render(); window.scrollTo(0,0);
@@ -1580,7 +1586,67 @@ function pendingFor(day){
   });
   return out;
 }
-function runPlan(){ const r = ui.run, p = PLAN[r.day]; return r.extra && r.extra.length ? Object.assign({}, p, { slots: p.slots.concat(r.extra) }) : p; }
+function runPlan(){
+  const r = ui.run, p = PLAN[r.day]; let slots = r.extra && r.extra.length ? p.slots.concat(r.extra) : p.slots;
+  if (r.more && Object.keys(r.more).length) slots = slots.map(sl => r.more[sl.id] ? Object.assign({}, sl, { sets: Math.max(1, sl.sets + r.more[sl.id]), planned: sl.sets }) : sl);
+  return slots === p.slots ? p : Object.assign({}, p, { slots });
+}
+/* cambia il numero di serie di un esercizio, solo per la seduta in corso */
+function moreSets(sl, d){
+  const r = ui.run; r.more = r.more || {}; r.more[sl.id] = (r.more[sl.id] || 0) + d; if (!r.more[sl.id]) delete r.more[sl.id];
+  if (d > 0) r.cur = sl.id;
+  saveRun(); render(); toast(d > 0 ? "Aggiunta una serie" : "Tolta una serie");
+}
+function setAdj(sl, e){
+  const planned = sl.planned || sl.sets, canLess = sl.sets - 1 > e.sets.length;
+  return h("div", { class: "set-adj" },
+    h("button", { type: "button", class: "chip", onclick: () => moreSets(sl, 1) }, icon("plus"), "Serie in più"),
+    canLess ? h("button", { type: "button", class: "chip", onclick: () => moreSets(sl, -1) }, "Una in meno") : null,
+    sl.sets !== planned ? h("small", { text: "Oggi " + sl.sets + " serie (in scheda " + planned + ")" }) : null);
+}
+
+/* ---------- esportazione di una seduta (testo da incollare in una chat) ---------- */
+function setLoads(it){
+  const m = {}; String(it.note || "").replace(/S(\d+) a (\d+(?:[.,]\d+)?)/g, (x, k, n) => { m[k] = Number(n.replace(",", ".")); return x; });
+  return (it.reps || []).map((r, k) => m[k + 1] != null ? m[k + 1] : it.load);
+}
+function itemTxt(it){
+  const L = setLoads(it), unit = nameParts(it.name).unit;
+  const sets = (it.reps || []).map((r, k) => "S" + (k + 1) + " " + fmtNum(L[k]) + "×" + r + (it.effort && it.effort[k] ? " (" + EFF[it.effort[k] - 1].toLowerCase() + ")" : "")).join(", ");
+  const vol = round2((it.reps || []).reduce((a, r, k) => a + r * L[k], 0));
+  const free = String(it.note || "").replace(/S\d+ a \d+(?:[.,]\d+)?(,\s*)?/g, "").trim();
+  let t = sets + " · volume " + fmtNum(vol) + " kg" + (unit ? " (" + unit + ")" : "");
+  if (it.warm && it.warm.length) t += " · riscaldamento " + it.warm.map(w => fmtNum(w.load) + "×" + w.reps).join(", ");
+  if (it.grip) t += " · " + it.grip;
+  if (free) t += " · nota: " + it.note;
+  return t;
+}
+function sessionText(s){
+  const P = PLAN[s.day], out = [];
+  out.push("SEDUTA " + s.day + (P ? " – " + P.title + (P.sub ? " (" + P.sub + ")" : "") : "") + " · " + fmtDate(s.date) + " · " + PLACES[s.place || "B"] + (s.dur ? " · durata " + s.dur + " min" : ""));
+  out.push("Pesi in kg come registrati (\"per lato\" = un lato della macchina; manubri = peso di un manubrio). Sforzo per serie: facile / medio / duro / al limite. Confronto = stesso esercizio, la volta precedente.");
+  let up = 0, dn = 0, eq = 0;
+  s.items.forEach((it, i) => {
+    const p = prevItem(it.name, s.date), c = cmpItem(it, p && p.it);
+    if (c.k === "up") up++; else if (c.k === "down") dn++; else if (c.k === "same") eq++;
+    const sl = P && P.slots.find(x => x.names.includes(it.name));
+    out.push("");
+    out.push((i + 1) + ". " + it.name + (it.from ? " [recuperato dalla seduta " + it.from + "]" : ""));
+    if (sl) out.push("   Scheda: " + sl.sets + " serie, " + sl.min + "–" + sl.max + " rip." + (it.reps.length !== sl.sets ? " (fatte " + it.reps.length + ")" : ""));
+    out.push("   Oggi: " + itemTxt(it));
+    if (p) out.push("   Prima (" + fmtDate(p.s.date) + ", seduta " + p.s.day + "): " + itemTxt(p.it));
+    out.push("   Esito: " + c.t);
+    const st = setupText(s.place || "B", it.name); if (st) out.push("   Regolazioni: " + st);
+  });
+  out.push("");
+  out.push("Riepilogo: " + up + " migliorati, " + eq + " uguali, " + dn + " peggiorati, " + (s.items.length - up - eq - dn) + " nuovi.");
+  return out.join("\n");
+}
+async function exportSession(s){
+  const text = sessionText(s);
+  if (navigator.share){ try { await navigator.share({ title: "Seduta " + s.day + " " + fmtDate(s.date), text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  copyText(text);
+}
 
 /* ---------- modifica di una seduta salvata ---------- */
 function openEdit(s){ const i = state.sessions.indexOf(s); if (i < 0) return; ui.edit = { i, d: clone(s), bad: {} }; ui.tab = "edit"; render(); window.scrollTo(0, 0); }
@@ -1606,7 +1672,7 @@ function viewEdit(){
       h("div", { class: "pgrid two", style: "margin-top:12px" },
         h("label", { class: "pfield" }, h("span", { text: "Peso" + (unit ? " (" + unit + ")" : "") + ", kg" }),
           h("input", { type: "text", inputmode: "decimal", value: fmtNum(it.load), onchange: e => { const n = num(e.target.value); if (n == null || Number.isNaN(n) || n < 0){ E.bad[i] = 1; toast("Peso non valido"); } else { it.load = n; delete E.bad[i]; } } })),
-        h("label", { class: "pfield" }, h("span", { text: "Ripetizioni per serie" }),
+        h("label", { class: "pfield" }, h("span", { text: "Ripetizioni per serie (un numero = una serie)" }),
           h("input", { type: "text", inputmode: "numeric", value: (it.reps || []).join(", "), placeholder: "es. 10, 10, 8", onchange: e => {
             const r = e.target.value.split(/[\s,;]+/).filter(Boolean).map(Number);
             if (!r.length || r.some(x => !Number.isInteger(x) || x <= 0)){ E.bad[i] = 1; toast("Ripetizioni: scrivi i numeri separati da virgola"); return; }
