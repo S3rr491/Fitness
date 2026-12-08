@@ -958,6 +958,8 @@ function viewData(){
       h("button", { class: "btn", onclick: openPlanEditor }, icon("log"), "Modifica scheda")),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Promemoria" }), h("p", { text: (() => { const r = loadRem(); return r.active ? r.reminders.filter(x => !x.off).length + " attivi su questo telefono" : "Acqua, spuntini e altro, anche ad app chiusa"; })() })),
       h("button", { class: "btn", onclick: () => { ui.rem = loadRem(); ui.remDirty = false; ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("bell"), "Gestisci promemoria")),
+    h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Istruzioni per Claude" }), h("p", { text: "Da incollare una volta nella chat (o nelle istruzioni di un progetto). Contiene regole e scheda attuale: ricopiale quando cambi la scheda." })),
+      h("button", { class: "btn", onclick: () => shareText("Istruzioni coach palestra", coachPrompt()) }, icon("share"), "Condividi istruzioni")),
     h("h3", { text: "Backup" }), h("p", { class: "small", text: sessionsCount() }),
     h("p", { class: "small", text: "I dati restano solo su questo telefono. Salva un backup ogni tanto: se cancelli i dati del browser, lo storico si perde." }),
     h("div", { class: "actions" },
@@ -1623,7 +1625,7 @@ function itemTxt(it){
 }
 function sessionText(s){
   const P = PLAN[s.day], out = [];
-  out.push("SEDUTA " + s.day + (P ? " – " + P.title + (P.sub ? " (" + P.sub + ")" : "") : "") + " · " + fmtDate(s.date) + " · " + PLACES[s.place || "B"] + (s.dur ? " · durata " + s.dur + " min" : ""));
+  out.push("SEDUTA " + s.day + (P && P.sub ? " – " + P.sub : "") + " · " + fmtDate(s.date) + " · " + PLACES[s.place || "B"] + (s.dur ? " · durata " + s.dur + " min" : ""));
   out.push("Pesi in kg come registrati (\"per lato\" = un lato della macchina; manubri = peso di un manubrio). Sforzo per serie: facile / medio / duro / al limite. Confronto = stesso esercizio, la volta precedente.");
   let up = 0, dn = 0, eq = 0;
   s.items.forEach((it, i) => {
@@ -1632,7 +1634,7 @@ function sessionText(s){
     const sl = P && P.slots.find(x => x.names.includes(it.name));
     out.push("");
     out.push((i + 1) + ". " + it.name + (it.from ? " [recuperato dalla seduta " + it.from + "]" : ""));
-    if (sl) out.push("   Scheda: " + sl.sets + " serie, " + sl.min + "–" + sl.max + " rip." + (it.reps.length !== sl.sets ? " (fatte " + it.reps.length + ")" : ""));
+    if (sl) out.push("   Scheda: " + sl.sets + " serie, " + sl.min + "–" + sl.max + " rip., passo " + fmtNum(stepOf(sl, it.name)) + " kg" + (it.reps.length !== sl.sets ? " (fatte " + it.reps.length + ")" : ""));
     out.push("   Oggi: " + itemTxt(it));
     if (p) out.push("   Prima (" + fmtDate(p.s.date) + ", seduta " + p.s.day + "): " + itemTxt(p.it));
     out.push("   Esito: " + c.t);
@@ -1641,6 +1643,46 @@ function sessionText(s){
   out.push("");
   out.push("Riepilogo: " + up + " migliorati, " + eq + " uguali, " + dn + " peggiorati, " + (s.items.length - up - eq - dn) + " nuovi.");
   return out.join("\n");
+}
+/* istruzioni per la chat di Claude: regole dell'app + scheda attuale */
+function coachPrompt(){
+  const L = [];
+  L.push("Sei il mio coach di palestra. Segno gli allenamenti in una mia app e da lì ti incollo le sedute esportate. Leggile con queste regole.");
+  L.push("", "COME SONO REGISTRATI I DATI");
+  L.push("- Pesi in kg. \"(totale)\" = peso complessivo (macchine Pure: i due lati sommati; bilanciere: barra + dischi). \"(kg per lato)\" = un solo lato della macchina.");
+  L.push("- Manubri: peso di un singolo manubrio (l'estensione sopra la testa è un manubrio solo tenuto a due mani). Macchine a pacco pesi: il valore del pacco.");
+  L.push("- \"S1 80×10\" = serie 1, 80 kg, 10 ripetizioni. Il riscaldamento è a parte e non conta tra le serie.");
+  L.push("- Sforzo per serie (facoltativo): facile, medio, duro, al limite (= non ne avrei fatta un'altra, oppure eccentrica molto lenta, es. 5 secondi). Se manca, non l'ho segnato.");
+  L.push("- \"Recuperato dalla seduta A\" = esercizio saltato e fatto in una seduta successiva.");
+  L.push("- \"Prima\" = l'ultima volta che ho fatto lo stesso esercizio. \"Esito\" = più carico, oppure stesso carico con più ripetizioni totali. Se ho fatto più serie del previsto le ripetizioni totali salgono comunque: guarda le singole serie.");
+  L.push("- \"Volume\" = somma di peso × ripetizioni delle serie (nell'unità indicata).");
+  L.push("", "COME PROGREDISCE L'APP (doppia progressione)");
+  L.push("- Ogni esercizio ha un numero di serie e un range di ripetizioni (es. 4 serie, 6–10).");
+  L.push("- Se in tutte le serie arrivo al massimo del range, la volta dopo l'app propone + passo kg e riparte dal minimo.");
+  L.push("- Altrimenti tiene il peso e propone una ripetizione in più rispetto alla serie peggiore.");
+  L.push("- Se l'ultima volta ho fatto meno serie del previsto, propone di completarle con lo stesso peso.");
+  L.push("- Il ciclo è " + DAYS.join(" → ") + ", poi si ricomincia. Gli esercizi saltati vengono riproposti nei giorni dopo, fino alla fine del ciclo.");
+  L.push("", "LA MIA SCHEDA ATTUALE (al " + fmtDate(todayIso()) + ")");
+  DAYS.forEach(d => {
+    const p = PLAN[d]; L.push("Giorno " + d + (p.sub ? " – " + p.sub : ""));
+    p.slots.forEach((sl, i) => {
+      const where = n => AVAIL[n] && AVAIL[n].length === 1 ? " [solo " + PLACES[AVAIL[n][0]] + "]" : "";
+      const names = sl.names.map(n => n + where(n));
+      L.push("- " + names[0] + (names.length > 1 ? " (alternative: " + names.slice(1).join("; ") + ")" : "") + " · " + sl.sets + " serie · " + sl.min + "–" + sl.max + " rip. · passo " + fmtNum(stepOf(sl, sl.names[0])) + " kg" + (sl.link && i < p.slots.length - 1 ? " · in superset col successivo" : ""));
+    });
+  });
+  L.push("Palestre: " + Object.values(PLACES).join(", ") + ".");
+  L.push("", "COSA TI CHIEDO QUANDO TI INCOLLO UNA O PIÙ SEDUTE");
+  L.push("1. Dove sono migliorato e dove no, esercizio per esercizio, in breve.");
+  L.push("2. Segnali di stallo (stesso peso e ripetizioni per 2-3 volte) o di troppa fatica (tante serie \"al limite\", ripetizioni che crollano nelle ultime serie).");
+  L.push("3. Cosa fare la prossima volta, con peso e ripetizioni concreti, coerente con le regole dell'app. Se proponi di cambiare serie, range o passo, dimmelo chiaramente così lo cambio nella scheda.");
+  L.push("4. Se qualcosa nei dati non torna (unità, peso doppio o dimezzato, errori di battitura), segnalamelo.");
+  L.push("Rispondi in italiano, semplice e conciso. Se per giudicare ti servono sedute precedenti, chiedimele.");
+  return L.join("\n");
+}
+async function shareText(title, text){
+  if (navigator.share){ try { await navigator.share({ title, text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  copyText(text);
 }
 async function exportSession(s){
   const text = sessionText(s);
