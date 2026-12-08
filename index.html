@@ -353,6 +353,9 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .set-adj{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0}
 .set-adj small{color:var(--muted);font-size:13px}
 .ref-note{color:var(--muted)}
+.rest-warn{margin:0 0 12px}
+.rest-warn p{margin:6px 0 10px;font-size:14px;color:var(--ink-2)}
+.rest-ok{margin:-4px 0 12px;color:var(--muted)}
 .guided{background:var(--tint);color:var(--on-tint);border-radius:var(--radius);padding:16px;margin:0 0 16px}
 .guided b{display:block;font-size:18px;font-weight:500;margin-bottom:4px}
 .guided p{margin:0 0 12px;font-size:15px;opacity:.9}
@@ -621,15 +624,29 @@ function target(slot, day, name, grip){
   if (mn >= slot.max) return Object.assign(base, { kind: "up", load: round2(w.load + step), reps: slot.min });
   return Object.assign(base, { kind: "hold", load: w.load, reps: fit(mn + 1), low: mn < slot.min });
 }
-/*CMP_END*/
-function nextDay(){
-  const ss = sortedSessions();
-  const last = {}; ss.forEach(s => { last[s.day] = s.date; });
-  const latestDay = ss.length ? ss[ss.length - 1].day : DAYS[DAYS.length - 1];
-  const idx = DAYS.indexOf(latestDay), n = DAYS.length;
-  const order = DAYS.map((_, k) => DAYS[(idx + 1 + k + n) % n]);
-  return order.sort((a,b) => (last[a]||"") < (last[b]||"") ? -1 : (last[a]||"") > (last[b]||"") ? 1 : 0)[0];
+/* --- recupero tra le sedute: giorni minimi tra l'ultima seduta e questo giorno (default: 2 prima del primo giorno, 1 prima degli altri) --- */
+function gapOf(d, plan){ plan = plan || PLAN; const g = plan[d] && plan[d].gap; return Number.isFinite(g) ? g : (d === Object.keys(plan)[0] ? 2 : 1); }
+const dayNum = iso => Math.round(Date.parse(iso + "T00:00:00Z") / 86400000);
+function addDays(iso, n){ return new Date((dayNum(iso) + n) * 86400000).toISOString().slice(0, 10); }
+/* solo informativo: dice se oggi è presto per "day" e propone la seduta del ciclo che rispetta il recupero */
+function restCheck(day, today){
+  const ss = sortedSessions(), last = ss[ss.length - 1];
+  if (!last || !PLAN[day]) return { ok: true };
+  const diff = dayNum(today) - dayNum(last.date), need = gapOf(day), from = addDays(last.date, need);
+  if (diff >= need) return { ok: true, from, last, diff, need };
+  const i = DAYS.indexOf(day);
+  const alt = DAYS.map((_, k) => DAYS[(i + 1 + k) % DAYS.length]).find(d => d !== day && d !== last.day && diff >= gapOf(d)) || null;
+  return { ok: false, from, last, diff, need, alt };
 }
+/*CMP_END*/
+/* il ciclo continua dalla seduta fatta per ultima (A → B → C → A) */
+function nextDay(){
+  const ss = sortedSessions(); if (!ss.length) return DAYS[0];
+  const idx = DAYS.indexOf(ss[ss.length - 1].day);
+  return DAYS[(idx + 1) % DAYS.length];
+}
+const WD = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+function weekDate(iso){ return WD[new Date(iso + "T12:00:00Z").getUTCDay()] + " " + fmtDate(iso).slice(0, 5); }
 function fmtDate(iso){ const [y,m,d] = iso.split("-"); return d + "." + m + "." + y.slice(2); }
 function fmtNum(n){ return String(n).replace(".", ","); }
 function allNames(){
@@ -770,6 +787,16 @@ function viewNext(){
     h("h2", { text: p.title }),
     h("button", { type: "button", class: "chip hero-edit", onclick: () => { ui.editDay = day; openPlanEditor(); } }, icon("log"), "Modifica scheda"),
     h("p", {}, h("b", { text: p.sub }), h("br"), p.slots.length + (p.slots.length === 1 ? " esercizio" : " esercizi") + (last ? " · ultima volta " + shortDate(last) + ", " + ago(last) : ""))));
+  if (!ui.run){
+    const today = todayIso(), rc = restCheck(day, today);
+    if (rc.last && !rc.ok){
+      const ago = rc.diff === 0 ? "oggi" : rc.diff === 1 ? "ieri" : rc.diff + " giorni fa";
+      view.append(h("div", { class: "card rest-warn" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: "Presto per la " + day + ": consigliata da " + weekDate(rc.from) })),
+        h("p", { text: "L'ultima seduta (" + rc.last.day + ") è stata " + ago + ". Prima della " + day + " servono almeno " + rc.need + (rc.need === 1 ? " giorno" : " giorni") + ". Puoi farla lo stesso: è solo un consiglio." }),
+        rc.alt ? h("button", { type: "button", class: "btn", onclick: () => { ui.day = rc.alt; render(); window.scrollTo(0, 0); } }, icon("next"), "Fai la " + rc.alt + " oggi (" + shortOf(rc.alt) + ")")
+          : h("p", { class: "small", text: "Nessun'altra seduta rispetta il recupero oggi: meglio un giorno di riposo." })));
+    } else if (rc.last && day === nextDay()) view.append(h("p", { class: "small rest-ok", text: rc.from > today ? "" : "Recupero rispettato: puoi farla oggi." }));
+  }
   const pend = ui.run && ui.run.day === day ? (ui.run.extra || []).map(sl => ({ day: sl.from, sl })) : pendingFor(day);
   if (pend.length){
     const from = [...new Set(pend.map(x => x.day))], lastDay = DAYS[DAYS.length - 1];
@@ -1477,7 +1504,11 @@ function viewPlan(){
   // nome del giorno
   const txt = (label, key, ph) => h("label", { class: "pfield wide" }, h("span", { text: label }),
     h("input", { type: "text", value: day[key] || "", placeholder: ph, maxlength: "40", onchange: e => { day[key] = e.target.value; render(); } }));
-  view.append(h("div", { class: "card plan-day" }, txt("Nome breve (sul pulsante del giorno)", "short", "es. Petto"), txt("Titolo", "title", "es. Giorno A"), txt("Descrizione", "sub", "es. Petto e gambe")));
+  const prevK = keys[(keys.indexOf(dk) - 1 + keys.length) % keys.length];
+  const gapIn = h("input", { type: "number", inputmode: "numeric", min: "0", max: "7", step: "1", value: String(gapOf(dk, d)), onchange: e => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n) && n >= 0 && n <= 7) day.gap = n; render(); } });
+  view.append(h("div", { class: "card plan-day" }, txt("Nome breve (sul pulsante del giorno)", "short", "es. Petto"), txt("Titolo", "title", "es. Giorno A"), txt("Descrizione", "sub", "es. Petto e gambe"),
+    h("label", { class: "pfield wide" }, h("span", { text: "Recupero: giorni minimi dopo la " + prevK + " (" + prevK + " → " + dk + ")" }), gapIn,
+      h("small", { class: "small", text: "Conta i giorni di calendario dall'ultima seduta. Es. 2: dopo una seduta di sabato, la " + dk + " è consigliata da lunedì. Se è troppo presto l'app avvisa, ma non blocca." }))));
   // esercizi
   view.append(h("h3", { text: "Esercizi del giorno " + dk }));
   if (!day.slots.length) view.append(h("div", { class: "empty" }, h("b", { text: "Nessun esercizio" }), h("p", { text: "Aggiungi il primo esercizio qui sotto." })));
@@ -1760,6 +1791,7 @@ function coachPrompt(){
   L.push("- Se almeno metà delle serie è \"al limite\", segnala di tenere il carico e fermarsi 1 rip prima del cedimento.");
   L.push("- Piramide (nessun peso ripetuto in almeno 2 serie): peso di lavoro = il più alto, esito \"piramide: confronto su 1 serie\"; obiettivo = stesso peso su tutte le serie, ripetizioni = minimo del range, mai + passo. Se poi completo le serie a quel peso l'esito è \"Completate le serie: N a X kg (prima 1)\".");
   L.push("- Conta solo il peso di lavoro; un riferimento da un altro giorno viene riadattato al range del giorno (mai sotto il minimo).");
+  L.push("- Recupero minimo (giorni di calendario dall'ultima seduta): " + DAYS.map((d, i) => DAYS[(i - 1 + DAYS.length) % DAYS.length] + " → " + d + ": " + gapOf(d)).join(", ") + ". Se è presto l'app avvisa (non blocca) e propone la seduta del ciclo che rispetta il recupero; poi il ciclo continua da quella fatta.");
   L.push("- Il ciclo è " + DAYS.join(" → ") + ", poi si ricomincia. Gli esercizi saltati vengono riproposti nei giorni dopo, fino alla fine del ciclo.");
   L.push("", "LA MIA SCHEDA ATTUALE (al " + fmtDate(todayIso()) + ")");
   DAYS.forEach(d => {
