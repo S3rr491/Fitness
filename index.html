@@ -568,6 +568,10 @@ function cmpWork(it, prevIt){
   if (!prevIt) return { k: "new", t: "Prima volta" };
   const a = workOf(it), b = workOf(prevIt), dl = round2(a.load - b.load), e = { e1: e1rm(it), e1p: e1rm(prevIt) };
   const avg = r => r.length ? r.reduce((x, y) => x + y, 0) / r.length : 0;
+  if (b.pyramid){
+    const n = setLoads(it).filter(l => l === b.load).length;
+    if (n > 1) return Object.assign({ k: "up", t: "Completate le serie: " + n + " a " + fmtNum(b.load) + " kg (prima 1)" }, e);
+  }
   if (a.pyramid || b.pyramid){ const c = cmpWorkPlain(a, b, dl, avg); c.t += " (piramide: confronto su 1 serie)"; return Object.assign(c, e); }
   return Object.assign(cmpWorkPlain(a, b, dl, avg), e);
 }
@@ -596,7 +600,7 @@ function target(slot, day, name, grip){
   const mn = Math.min(...w.reps), fit = r => Math.min(slot.max, Math.max(slot.min, r));
   const eff = it.effort || [], tired = eff.some(Boolean) && eff.filter(x => x === 4).length * 2 >= (it.reps || []).length;
   const base = { last: { day: p.s.day, date: p.s.date, load: w.load, reps: it.reps, work: w.reps, extra: w.extra, note: it.note || "", grip: it.grip || "", scheme: schemeOf(p.s.day, name) }, step, tired, sameDay: p.sameDay };
-  if (w.pyramid) return Object.assign(base, { kind: "complete", pyramid: true, load: w.load, reps: fit(mn + 1) });
+  if (w.pyramid) return Object.assign(base, { kind: "complete", pyramid: true, load: w.load, reps: slot.min });
   if (p.sameDay && w.sets < slot.sets) return Object.assign(base, { kind: "complete", load: w.load, reps: fit(mn + 1) });
   if (p.sameDay && mn < slot.min && p.before){
     const wb = workOf(p.before.it);
@@ -1742,7 +1746,7 @@ function coachPrompt(){
   L.push("- Se l'ultima volta ho fatto meno serie del previsto, propone di completarle con lo stesso peso.");
   L.push("- Se la serie peggiore è sotto il minimo del range per 2 sedute di fila (stessa variante, stesso giorno), propone peso − passo e il minimo del range (\"carico troppo alto\").");
   L.push("- Se almeno metà delle serie è \"al limite\", segnala di tenere il carico e fermarsi 1 rip prima del cedimento.");
-  L.push("- Piramide (nessun peso ripetuto in almeno 2 serie): peso di lavoro = il più alto, esito \"piramide: confronto su 1 serie\"; obiettivo = stesso peso su tutte le serie, mai + passo.");
+  L.push("- Piramide (nessun peso ripetuto in almeno 2 serie): peso di lavoro = il più alto, esito \"piramide: confronto su 1 serie\"; obiettivo = stesso peso su tutte le serie, ripetizioni = minimo del range, mai + passo. Se poi completo le serie a quel peso l'esito è \"Completate le serie: N a X kg (prima 1)\".");
   L.push("- Conta solo il peso di lavoro; un riferimento da un altro giorno viene riadattato al range del giorno (mai sotto il minimo).");
   L.push("- Il ciclo è " + DAYS.join(" → ") + ", poi si ricomincia. Gli esercizi saltati vengono riproposti nei giorni dopo, fino alla fine del ciclo.");
   L.push("", "LA MIA SCHEDA ATTUALE (al " + fmtDate(todayIso()) + ")");
