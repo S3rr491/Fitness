@@ -386,6 +386,9 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .mchart .dot{fill:var(--ink-2)}
 .mchart.big .dot{fill:var(--day)}
 .mis-priv p{margin:6px 0 0}
+.persist{padding:8px 10px;border-radius:12px;background:var(--surface-3)}
+.persist.ok{background:var(--up-bg);color:var(--up)}
+.persist.no{background:var(--warn-bg);color:var(--warn)}
 .pose{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
 .pose img,.pose-ph{width:84px;height:112px;object-fit:cover;border-radius:12px;background:var(--surface-3);display:grid;place-items:center;color:var(--muted)}
 .pose p{margin:2px 0 8px}
@@ -1215,7 +1218,7 @@ function viewData(){
       h("button", { class: "btn", onclick: () => { ui.rem = loadRem(); ui.remDirty = false; ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("bell"), "Gestisci promemoria")),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Istruzioni per Claude" }), h("p", { text: "Da incollare una volta nella chat (o nelle istruzioni di un progetto). Contiene regole e scheda attuale: ricopiale quando cambi la scheda." })),
       h("button", { class: "btn", onclick: () => shareText("Istruzioni coach palestra", coachPrompt()) }, icon("share"), "Condividi istruzioni")),
-    h("h3", { text: "Backup" }), h("p", { class: "small", text: sessionsCount() }),
+    h("h3", { text: "Backup" }), persistEl(), h("p", { class: "small", text: sessionsCount() }),
     h("p", { class: "small", text: "I dati restano solo su questo telefono. Salva un backup ogni tanto: se cancelli i dati del browser, lo storico si perde." }),
     h("div", { class: "actions" },
       h("button", { class: "btn", onclick: () => {
@@ -1224,7 +1227,7 @@ function viewData(){
       }}, icon("down"), "Salva file"),
       h("button", { class: "btn ghost", onclick: () => copyText(json) }, icon("copy"), "Copia")),
     h("h3", { text: "Foto delle misure" }),
-    h("p", { class: "small", text: "Le foto non sono nel backup qui sopra: restano solo sul telefono. Per conservarle o spostarle usa un file a parte." }),
+    h("p", { class: "small", text: "Le foto non sono nel backup qui sopra: restano solo sul telefono. Per conservarle o spostarle usa un file a parte. Ultimo backup foto: " + lastExpTxt() + "." }),
     (() => { const imp = importPhotosEl(); return h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: exportPhotos }, icon("down"), "Esporta foto"), h("button", { class: "btn ghost", onclick: () => imp.click() }, icon("upl"), "Importa foto"), imp); })(),
     h("h3", { text: "Ripristina" }),
     h("p", { class: "small", text: "Sostituisce le sedute attuali con quelle del backup." }),
@@ -2025,6 +2028,18 @@ function loadM(){ const d = { list: [], set: { circ: 14, photo: 28 }, help: true
 let M = loadM();
 function saveM(){ try { localStorage.setItem(MIS_KEY, JSON.stringify(M)); } catch (e) {} }
 const LEGS = /Leg press|Leg extension|Leg curl|Hip thrust|Calf/i;
+/* memoria persistente: senza, il browser può cancellare dati e foto se il telefono resta senza spazio */
+let PERSIST = null; /* true / false / null = non supportato o ancora sconosciuto */
+const persistReady = (async () => { try { if (!navigator.storage || !navigator.storage.persisted) return null;
+  PERSIST = await navigator.storage.persisted(); if (!PERSIST && navigator.storage.persist) PERSIST = await navigator.storage.persist(); return PERSIST; } catch (e) { return null; } })();
+function persistEl(){
+  const el = h("p", { class: "small persist" });
+  const fill = () => { el.textContent = PERSIST === true ? "Memoria del telefono: persistente. Il browser non cancella dati e foto da solo."
+    : PERSIST === false ? "Memoria del telefono: non persistente. Se lo spazio scarseggia il browser potrebbe cancellare dati e foto: tieni un backup e un export delle foto. Installare l'app sulla schermata Home di solito aiuta."
+    : "Memoria del telefono: stato non disponibile su questo browser."; el.className = "small persist" + (PERSIST === true ? " ok" : PERSIST === false ? " no" : ""); };
+  fill(); persistReady.then(fill); return el;
+}
+const lastExpTxt = () => M.photoExport ? fmtDate(M.photoExport.slice(0, 10)).slice(0, 5) : "mai";
 function dueBox(){
   const d = dueCheck(M, todayIso()); if (!d.any) return null;
   const what = [d.circ ? "circonferenze (e peso)" : null, d.photo ? "foto" : null].filter(Boolean).join(" e ");
@@ -2184,7 +2199,7 @@ function saveBlob(blob, name){ const a = h("a", { href: URL.createObjectURL(blob
 async function exportPhotos(){
   try { const ps = await allPhotos(); if (!ps.length) return toast("Nessuna foto da esportare");
     const files = await Promise.all(ps.map(async p => ({ name: p.date + "_" + p.pose + ".jpg", data: new Uint8Array(await p.blob.arrayBuffer()) })));
-    saveBlob(makeZip(files), "foto-palestra-" + todayIso() + ".zip"); toast(ps.length + " foto esportate"); } catch (e) { toast("Esportazione non riuscita"); }
+    saveBlob(makeZip(files), "foto-palestra-" + todayIso() + ".zip"); M.photoExport = new Date().toISOString(); saveM(); toast(ps.length + " foto esportate"); render(); } catch (e) { toast("Esportazione non riuscita"); }
 }
 function importPhotosEl(){
   return h("input", { type: "file", accept: ".zip,application/zip", hidden: true, onchange: async e => {
@@ -2197,6 +2212,11 @@ function misFoto(){
     h("p", { class: "small", text: "Non vanno nel backup testuale, non vanno su internet e non finiscono mai nell'esportazione per Claude. Per conservarle usa \"Esporta foto\"." })));
   if (!window.indexedDB){ view.append(h("p", { class: "small", text: "Questo browser non permette di salvare foto." })); return; }
   ui.pdate = ui.pdate || todayIso();
+  const unsaved = M.photoSaved && (!M.photoExport || M.photoSaved > M.photoExport);
+  if (unsaved && ui.expAsk !== false) view.append(h("div", { class: "card mis-due" }, h("div", { class: "makeup-h" }, icon("down"), h("b", { text: "Vuoi esportare le foto ora?" })),
+    h("p", { text: "Hai foto nuove non ancora salvate fuori dal telefono. Ultimo backup foto: " + lastExpTxt() + "." }),
+    h("div", { class: "actions" }, h("button", { class: "btn", onclick: exportPhotos }, icon("down"), "Esporta foto"), h("button", { class: "btn ghost", onclick: () => { ui.expAsk = false; render(); } }, "Più tardi"))));
+  view.append(h("p", { class: "small hist-note" }, "Ultimo backup foto: ", h("b", { text: lastExpTxt() })));
   const box = h("div", {}, h("p", { class: "small", text: "Carico le foto…" })); view.append(box);
   const imp = importPhotosEl();
   view.append(h("h3", { text: "Copia delle foto" }), h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: exportPhotos }, icon("down"), "Esporta foto"), h("button", { class: "btn ghost", onclick: () => imp.click() }, icon("upl"), "Importa foto")), imp);
@@ -2213,7 +2233,7 @@ function misFoto(){
       const cur = at(ui.pdate, k), id = "ph-" + k;
       const inp = h("input", { id, type: "file", accept: "image/*", capture: "environment", hidden: true, onchange: async e => {
         const file = e.target.files && e.target.files[0]; if (!file) return; toast("Salvo la foto…");
-        try { await putPhoto(ui.pdate, k, await compressImg(file)); toast("Foto salvata"); render(); } catch (err) { toast("Foto non salvata"); } } });
+        try { await putPhoto(ui.pdate, k, await compressImg(file)); M.photoSaved = new Date().toISOString(); saveM(); ui.expAsk = true; toast("Foto salvata"); render(); } catch (err) { toast("Foto non salvata"); } } });
       card.append(h("div", { class: "pose" }, cur ? h("img", { src: url(cur.blob), alt: t + " del " + fmtDate(ui.pdate) }) : h("div", { class: "pose-ph" }, icon("camera")),
         h("div", {}, h("b", { text: t }), h("p", { class: "small", text: how }), h("button", { type: "button", class: "chip", onclick: () => inp.click() }, icon("camera"), cur ? "Rifai" : "Scatta o scegli"), inp)));
     });
