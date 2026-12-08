@@ -624,8 +624,9 @@ function target(slot, day, name, grip){
   if (mn >= slot.max) return Object.assign(base, { kind: "up", load: round2(w.load + step), reps: slot.min });
   return Object.assign(base, { kind: "hold", load: w.load, reps: fit(mn + 1), low: mn < slot.min });
 }
-/* --- recupero tra le sedute: giorni minimi tra l'ultima seduta e questo giorno (default: 2 prima del primo giorno, 1 prima degli altri) --- */
-function gapOf(d, plan){ plan = plan || PLAN; const g = plan[d] && plan[d].gap; return Number.isFinite(g) ? g : (d === Object.keys(plan)[0] ? 2 : 1); }
+/* --- recupero: giorni minimi tra l'ultima seduta e questo giorno, contati sul calendario (2 = un giorno libero in mezzo).
+   Default: 3 prima del primo giorno (C sabato → A da martedì), 2 prima degli altri --- */
+function gapOf(d, plan){ plan = plan || PLAN; const g = plan[d] && plan[d].gap; return Number.isFinite(g) ? g : (d === Object.keys(plan)[0] ? 3 : 2); }
 const dayNum = iso => Math.round(Date.parse(iso + "T00:00:00Z") / 86400000);
 function addDays(iso, n){ return new Date((dayNum(iso) + n) * 86400000).toISOString().slice(0, 10); }
 /* solo informativo: dice se oggi è presto per "day" e propone la seduta del ciclo che rispetta il recupero */
@@ -1507,8 +1508,8 @@ function viewPlan(){
   const prevK = keys[(keys.indexOf(dk) - 1 + keys.length) % keys.length];
   const gapIn = h("input", { type: "number", inputmode: "numeric", min: "0", max: "7", step: "1", value: String(gapOf(dk, d)), onchange: e => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n) && n >= 0 && n <= 7) day.gap = n; render(); } });
   view.append(h("div", { class: "card plan-day" }, txt("Nome breve (sul pulsante del giorno)", "short", "es. Petto"), txt("Titolo", "title", "es. Giorno A"), txt("Descrizione", "sub", "es. Petto e gambe"),
-    h("label", { class: "pfield wide" }, h("span", { text: "Recupero: giorni minimi dopo la " + prevK + " (" + prevK + " → " + dk + ")" }), gapIn,
-      h("small", { class: "small", text: "Conta i giorni di calendario dall'ultima seduta. Es. 2: dopo una seduta di sabato, la " + dk + " è consigliata da lunedì. Se è troppo presto l'app avvisa, ma non blocca." }))));
+    h("label", { class: "pfield wide" }, h("span", { text: "Giorni minimi tra una seduta e l'altra (es. 2 = un giorno libero in mezzo) · " + prevK + " → " + dk }), gapIn,
+      h("small", { class: "small", text: "Con " + gapOf(dk, d) + ": dopo una seduta di sabato, la " + dk + " è consigliata da " + ["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"][(6 + gapOf(dk, d)) % 7] + ". Se è troppo presto l'app avvisa, ma non blocca." }))));
   // esercizi
   view.append(h("h3", { text: "Esercizi del giorno " + dk }));
   if (!day.slots.length) view.append(h("div", { class: "empty" }, h("b", { text: "Nessun esercizio" }), h("p", { text: "Aggiungi il primo esercizio qui sotto." })));
@@ -1791,7 +1792,7 @@ function coachPrompt(){
   L.push("- Se almeno metà delle serie è \"al limite\", segnala di tenere il carico e fermarsi 1 rip prima del cedimento.");
   L.push("- Piramide (nessun peso ripetuto in almeno 2 serie): peso di lavoro = il più alto, esito \"piramide: confronto su 1 serie\"; obiettivo = stesso peso su tutte le serie, ripetizioni = minimo del range, mai + passo. Se poi completo le serie a quel peso l'esito è \"Completate le serie: N a X kg (prima 1)\".");
   L.push("- Conta solo il peso di lavoro; un riferimento da un altro giorno viene riadattato al range del giorno (mai sotto il minimo).");
-  L.push("- Recupero minimo (giorni di calendario dall'ultima seduta): " + DAYS.map((d, i) => DAYS[(i - 1 + DAYS.length) % DAYS.length] + " → " + d + ": " + gapOf(d)).join(", ") + ". Se è presto l'app avvisa (non blocca) e propone la seduta del ciclo che rispetta il recupero; poi il ciclo continua da quella fatta.");
+  L.push("- Giorni minimi tra una seduta e l'altra (2 = un giorno libero in mezzo): " + DAYS.map((d, i) => DAYS[(i - 1 + DAYS.length) % DAYS.length] + " → " + d + ": " + gapOf(d)).join(", ") + ". Se è presto l'app avvisa (non blocca) e propone la seduta del ciclo che rispetta il recupero; poi il ciclo continua da quella fatta.");
   L.push("- Il ciclo è " + DAYS.join(" → ") + ", poi si ricomincia. Gli esercizi saltati vengono riproposti nei giorni dopo, fino alla fine del ciclo.");
   L.push("", "LA MIA SCHEDA ATTUALE (al " + fmtDate(todayIso()) + ")");
   DAYS.forEach(d => {
