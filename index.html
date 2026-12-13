@@ -383,6 +383,43 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .imp-row small{color:var(--muted)}
 .imp-row.dup{opacity:.55}
 .dock-two{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.per-set{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.per-set span{padding:4px 10px;border-radius:10px;background:var(--surface-2);font-size:14px;color:var(--ink-2)}
+.per-set b{font-weight:500;color:var(--ink)}
+.per-set .per-max{background:var(--tint);color:var(--on-tint)}
+.per-set .per-max b{color:var(--on-tint)}
+.per-set.none{display:block;font-size:14px;color:var(--ink-2)}
+.max-note{margin:8px 0 0;font-size:13px;line-height:1.4;color:var(--muted)}
+.run-status{margin:0 0 14px;border-radius:14px;background:var(--surface);padding:0 12px}
+.run-status summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px;color:var(--ink-2)}
+.run-status ol{list-style:none;margin:0;padding:0 0 8px}
+.rs{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:8px;width:100%;min-height:44px;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left;padding:0}
+.rs-lab{font-weight:500;color:var(--muted)}
+.rs-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.rs-st{font-size:12px;padding:3px 8px;border-radius:10px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.rs.done .rs-st{background:var(--up-bg);color:var(--up)}
+.rs.now .rs-st{background:var(--tint);color:var(--on-tint)}
+.rs.post .rs-st{background:var(--warn-bg);color:var(--warn)}
+.rs.skip .rs-name{color:var(--muted);text-decoration:line-through}
+.run-tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.tool-box{display:flex;flex-direction:column;gap:8px;margin:12px 0 0;padding:12px;border-radius:12px;background:var(--surface-2)}
+.tool-box p{margin:0}
+.tool-acts{display:flex;flex-wrap:wrap;gap:8px}
+.alt-list{display:flex;flex-direction:column;gap:6px}
+.alt-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:48px;padding:8px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);font:inherit;color:var(--ink);text-align:left}
+.alt-btn small{color:var(--muted);font-size:12px}
+.alt-of{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.alt-form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.alt-card{display:flex;flex-direction:column;gap:6px}
+.alt-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.alt-head small{color:var(--muted)}
+.alt-row{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.alt-row.is-off .alt-name{opacity:.55}
+.alt-name small{display:block;color:var(--muted);font-size:12px}
+.post-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.post-row span{flex:1;min-width:0}
+.set-list li.over{opacity:.75}
+.unit-fix{margin-top:8px}
 .bike-day .plate svg.i{width:20px;height:20px}
 .days .day{padding:12px 10px}
 .bike-legs{display:flex;align-items:center;gap:8px;margin:-4px 0 12px;color:var(--muted)}
@@ -527,12 +564,15 @@ function gripFromNote(i){
   return true;
 }
 const STEP = {"Alzate laterali manubri":1,"Pulldown Pure (totale)":5,"Leg press Pure Linear (totale)":10,"Leg press Pure Giubiasco (totale)":10,"Panca inclinata 45° bilanciere (totale)":2.5,"Incline chest press Pure (kg per lato)":2.5};
-function stepOf(sl, name){ return STEP[name] || sl.step; }
+const ALTDEF = {"Shoulder press manubri seduto (manubrio singolo)":{"tool":"manubri","step":2},"Leg press a pacco pesi / carrucola (pacco pesi)":{"tool":"macchina a pacco pesi","step":5},"Panca piana manubri (manubrio singolo)":{"tool":"manubri","step":2},"Rematore manubrio (manubrio singolo)":{"tool":"manubrio","step":2},"Reverse fly macchina (pacco pesi)":{"tool":"macchina a pacco pesi","step":5},"Reverse fly manubri su panca inclinata (manubrio singolo)":{"tool":"manubri","step":1},"Curl manubri (manubrio singolo)":{"tool":"manubri","step":2},"French press EZ (totale)":{"tool":"bilanciere EZ","step":2.5}};
+function altMeta(n){ const u = (typeof ALTS !== "undefined" && ALTS && ALTS.meta && ALTS.meta[n]) || {}; return Object.assign({}, ALTDEF[n] || {}, u); }
+function stepOf(sl, name){ return altMeta(name).step || STEP[name] || sl.step; }
 const OLDGRIP = {"Lat machine presa neutra (barra corta)":"Barra corta, presa neutra","Row Pure, presa stretta (kg per lato)":"Presa stretta","Row Pure Technogym presa stretta (kg per lato)":"Presa stretta","Row Pure, presa larga (kg per lato)":"Presa larga","Row Pure Technogym presa larga (kg per lato)":"Presa larga"};
 function migrateNames(sessions){ let n = 0; (sessions || []).forEach(s => (s.items || []).forEach(i => { if (OLDGRIP[i.name] && !i.grip){ i.grip = OLDGRIP[i.name]; n++; } const to = RENAME[i.name] || (FIX[s.date] || {})[i.name]; if (to){ i.name = to; n++; }
   if (CONV[i.name]){ const [to, f] = CONV[i.name]; i.name = to; if (f !== 1){ i.load = round2(i.load * f); if (i.warm) i.warm.forEach(w => { w.load = round2(w.load * f); }); if (i.note) i.note = mulNote(i.note, f); } n++; }
   if (gripFromNote(i)) n++;
-  if (i.name === "Incline chest press Pure (kg per lato)" && i.load === 40 && s.date <= "2026-12-06"){ i.load = 25; n++; } })); return n; }
+  if (i.name === "Incline chest press Pure (kg per lato)" && i.load === 40 && s.date <= "2026-12-06"){ i.load = 25; n++; }
+  if (fixInclineTotals(s, i)) n++; })); return n; }
 /* dischi: le macchine Pure si caricano a destra e a sinistra */
 const PLATES = [20, 10, 5, 2.5, 1.25];
 function plateMode(name){ return /Pure/.test(name) ? (/per lato/.test(name) ? "side" : "total") : null; }
@@ -575,10 +615,22 @@ function planFix29(p){
   return p;
 }
 const PLANFIX_KEY = "registro-palestra-planfix";
+/* alternative precaricate: aggiunte a ogni voce della scheda che contiene l'esercizio indicato (una volta sola) */
+const ALTPRE = [["Shoulder press Pure (kg per lato)", ["Shoulder press manubri seduto (manubrio singolo)"]], ["Leg press Pure Linear (totale)", ["Leg press a pacco pesi / carrucola (pacco pesi)"]],
+  ["Chest press Pure (kg per lato)", ["Panca piana manubri (manubrio singolo)"]], ["Row Pure (kg per lato)", ["Rematore manubrio (manubrio singolo)"]],
+  ["Face pull / reverse fly", ["Reverse fly macchina (pacco pesi)", "Reverse fly manubri su panca inclinata (manubrio singolo)"]], ["Curl bilanciere dritto (totale)", ["Curl manubri (manubrio singolo)"]],
+  ["Estensioni tricipiti sopra la testa", ["French press EZ (totale)"]], ["Pushdown tricipiti al rack", ["French press EZ (totale)"]]];
+function altPreload(p){ Object.values(p).forEach(d => d.slots.forEach(sl => ALTPRE.forEach(([k, add]) => { if (sl.names.includes(k)) add.forEach(n => { if (!sl.names.includes(n)) sl.names.push(n); }); }))); return p; }
+const ALTFIX_KEY = "registro-palestra-altfix";
 function loadPlan(){ try { const p = JSON.parse(localStorage.getItem(PLAN_KEY) || "null"); if (validPlan(p)){ fixPlanNames(p);
   if (localStorage.getItem(PLANFIX_KEY) !== "29"){ planFix29(p); localStorage.setItem(PLAN_KEY, JSON.stringify(p)); localStorage.setItem(PLANFIX_KEY, "29"); }
-  return p; } localStorage.setItem(PLANFIX_KEY, "29"); } catch (e) {} return clone(DEFAULT_PLAN); }
+  if (localStorage.getItem(ALTFIX_KEY) !== "1"){ altPreload(p); localStorage.setItem(PLAN_KEY, JSON.stringify(p)); localStorage.setItem(ALTFIX_KEY, "1"); }
+  return p; } localStorage.setItem(PLANFIX_KEY, "29"); localStorage.setItem(ALTFIX_KEY, "1"); } catch (e) {} return altPreload(clone(DEFAULT_PLAN)); }
 let PLAN = loadPlan();
+/* alternative: attrezzo, palestre, passo, nascosta (meta) e variante predefinita per voce e palestra (def) */
+const ALTS_KEY = "registro-palestra-alt";
+var ALTS = (() => { try { const a = JSON.parse(localStorage.getItem(ALTS_KEY) || "null"); if (a && typeof a === "object") return { meta: a.meta || {}, def: a.def || {} }; } catch (e) {} return { meta: {}, def: {} }; })();
+function saveAlts(){ try { localStorage.setItem(ALTS_KEY, JSON.stringify(ALTS)); } catch (e) {} }
 let DAYS = Object.keys(PLAN);
 function savePlan(p){ PLAN = p; DAYS = Object.keys(PLAN); try { if (JSON.stringify(p) === JSON.stringify(DEFAULT_PLAN)) localStorage.removeItem(PLAN_KEY); else localStorage.setItem(PLAN_KEY, JSON.stringify(p)); } catch (e) {} }
 function shortOf(d){ return (PLAN[d] && PLAN[d].short) || ("Giorno " + d); }
@@ -606,12 +658,14 @@ const AVAIL = {"Leg press Pure Linear (totale)":["B"],"Leg press Pure Giubiasco 
 const PREFER = { G: ["Alzate laterali manubri"] };
 /* promemoria su come registrare il carico */
 const LOADNOTE = {"Curl bilanciere EZ (totale)":"Scrivi il totale: barra + dischi di entrambi i lati.","Panca inclinata 45° bilanciere (totale)":"Scrivi il totale: bilanciere + dischi di entrambi i lati."};
-function namesAt(slot, place){ const ns = slot.names.filter(n => !AVAIL[n] || AVAIL[n].includes(place)); return ns.length ? ns : slot.names; }
+function placesOf(n){ return altMeta(n).places || AVAIL[n] || Object.keys(PLACES); }
+function namesAt(slot, place){ const ns = slot.names.filter(n => !altMeta(n).hidden && placesOf(n).includes(place)); return ns.length ? ns : slot.names; }
 function slotVariant(day, slot, place){
   const names = namesAt(slot, place || ui.place);
   if (names.length === 1) return names[0];
   const ss = sortedSessions();
-  const pl = place || ui.place;
+  const pl = place || ui.place, df = ALTS.def[slot.id] && ALTS.def[slot.id][pl];
+  if (df && names.includes(df)) return df;
   for (let i = ss.length - 1; i >= 0; i--){
     const s = ss[i]; if (s.day !== day || (s.place || "B") !== pl) continue;
     for (const it of s.items) if (names.includes(it.name)) return it.name;
@@ -634,18 +688,19 @@ function setLoads(it){
   const m = {}; String(it.note || "").replace(/S(\d+) a (\d+(?:[.,]\d+)?)/g, (x, k, n) => { m[k] = Number(n.replace(",", ".")); return x; });
   return (it.reps || []).map((r, k) => m[k + 1] != null ? m[k + 1] : it.load);
 }
-/* peso di lavoro = il peso usato nel maggior numero di serie (a parità il più alto); le altre sono serie extra */
+/* peso di lavoro = il peso usato nel maggior numero di serie (a parità il più alto); le altre sono serie extra.
+   it.planned = serie previste dalla scheda quel giorno: le serie di lavoro oltre quel numero sono [oltre scheda] e non contano */
 function workOf(it){
-  const L = setLoads(it), R = (it.reps || []).map(Number), cnt = new Map();
+  const L = setLoads(it), R = (it.reps || []).map(Number), cnt = new Map(), P = it.planned > 0 ? it.planned : Infinity;
   L.forEach(l => cnt.set(l, (cnt.get(l) || 0) + 1));
   let w = null; cnt.forEach((c, l) => { if (w === null || c > cnt.get(w) || (c === cnt.get(w) && l > w)) w = l; });
-  const reps = [], extra = [];
-  R.forEach((r, k) => { if (L[k] === w) reps.push(r); else extra.push({ n: k + 1, load: L[k], reps: r }); });
+  const reps = [], extra = [], over = [], idx = [];
+  R.forEach((r, k) => { if (L[k] !== w) extra.push({ n: k + 1, load: L[k], reps: r }); else if (reps.length >= P) over.push({ n: k + 1, load: L[k], reps: r }); else { reps.push(r); idx.push(k); } });
   const pyramid = R.length > 1 && [...cnt.values()].every(c => c === 1);
-  return { load: w === null ? it.load : w, reps, extra, sets: R.length, pyramid };
+  return { load: w === null ? it.load : w, reps, extra, over, idx, sets: R.length - over.length, pyramid };
 }
-/* e1RM (Epley) della serie migliore, solo indicativo */
-function e1rm(it){ const L = setLoads(it); return Math.round(Math.max(0, ...(it.reps || []).map((r, k) => L[k] * (1 + r / 30))) * 10) / 10; }
+/* e1RM (Epley) della serie migliore al peso di lavoro (senza [extra] e [oltre scheda]), solo indicativo */
+function e1rm(it){ const w = workOf(it); return Math.round(Math.max(0, ...w.reps.map(r => w.load * (1 + r / 30))) * 10) / 10; }
 /* sedute "prima" di s: quelle precedenti in ordine di data (per una seduta non ancora salvata: tutte quelle prima o dello stesso giorno ma di un'altra scheda) */
 function histBefore(s){
   const ss = sortedSessions(); if (!s) return ss;
@@ -700,20 +755,39 @@ function compareIn(it, s, list){
 function target(slot, day, name, grip){
   if (GRIPS[name] && !grip) grip = defaultGrip(name, day, slot);
   const list = sortedSessions(), p = prevFor(name, grip, day, list);
-  if (!p) return START[name] ? { kind: "start", load: START[name], reps: slot.min } : { kind: "none", ref: otherVariant(name, grip, list) };
+  const all = () => Array(slot.sets).fill(slot.min);
+  if (!p) return START[name] ? { kind: "start", load: START[name], reps: slot.min, perSet: all(), max: slot.max } : { kind: "none", ref: otherVariant(name, grip, list), max: slot.max };
   const it = p.it, w = workOf(it), step = stepOf(slot, name);
   if (!w.reps.length) return { kind: "none" };
   const mn = Math.min(...w.reps), fit = r => Math.min(slot.max, Math.max(slot.min, r));
   const eff = it.effort || [], tired = eff.some(Boolean) && eff.filter(x => x === 4).length * 2 >= (it.reps || []).length;
   const base = { last: { day: p.s.day, date: p.s.date, load: w.load, reps: it.reps, work: w.reps, extra: w.extra, note: it.note || "", grip: it.grip || "", scheme: schemeOf(p.s.day, name) }, step, tired, sameDay: p.sameDay };
-  if (w.pyramid) return Object.assign(base, { kind: "complete", pyramid: true, load: w.load, reps: slot.min });
-  if (p.sameDay && w.sets < slot.sets) return Object.assign(base, { kind: "complete", load: w.load, reps: fit(mn + 1) });
+  /* minimo per serie = ripetizioni fatte in quella serie l'ultima volta + 1 (serie mancanti: la peggiore + 1), tra minimo e massimo del range */
+  const per = () => Array.from({ length: slot.sets }, (_, k) => fit((w.reps[k] != null ? w.reps[k] : mn) + 1));
+  const T = (kind, load, perSet, x) => Object.assign(base, { kind, load, perSet, reps: Math.min(...perSet), max: slot.max }, x || {});
+  if (w.pyramid) return T("complete", w.load, all(), { pyramid: true });
+  if (p.sameDay && w.sets < slot.sets) return T("complete", w.load, per());
   if (p.sameDay && mn < slot.min && p.before){
     const wb = workOf(p.before.it);
-    if (wb.reps.length && Math.min(...wb.reps) < slot.min) return Object.assign(base, { kind: "down", load: Math.max(0, round2(w.load - step)), reps: slot.min, heavy: true });
+    if (wb.reps.length && Math.min(...wb.reps) < slot.min) return T("down", Math.max(0, round2(w.load - step)), all(), { heavy: true });
   }
-  if (mn >= slot.max) return Object.assign(base, { kind: "up", load: round2(w.load + step), reps: slot.min });
-  return Object.assign(base, { kind: "hold", load: w.load, reps: fit(mn + 1), low: mn < slot.min });
+  if (mn >= slot.max) return T("up", round2(w.load + step), all());
+  /* sforzo basso: tutte le serie almeno a metà range e tutte "facile" o "medio" → si sale già */
+  const half = slot.min + (slot.max - slot.min) / 2, ef = w.idx.map(k => eff[k] || 0);
+  if (w.reps.every(r => r >= half) && ef.length && ef.every(x => x === 1 || x === 2)) return T("up", round2(w.load + step), all(), { easy: true });
+  return T("hold", w.load, per(), { low: mn < slot.min });
+}
+/* testo dell'obiettivo: "25 kg · S1 almeno 7 · … · massimo 10" */
+function targetTxt(t, slot){ if (!t || !t.perSet) return ""; return fmtNum(t.load) + " kg · " + t.perSet.map((r, k) => "S" + (k + 1) + " almeno " + r).join(" · ") + " · massimo " + slot.max; }
+const MAXNOTE = "Fai tutte le ripetizioni che riesci fino al massimo, fermandoti quando te ne restano 1–2. Il minimo è solo da battere, non un limite.";
+/* campo ripetizioni nella seduta guidata: precompilato col massimo del range */
+function prefillReps(t, slot, prev){ return t.kind === "none" && prev ? prev.reps : slot.max; }
+/* conversione unità di un esercizio già salvato (totale ↔ per lato) */
+function scaleItem(it, f){ it.load = round2(it.load * f); if (it.note) it.note = mulNote(it.note, f); if (it.warm) it.warm.forEach(w => { w.load = round2(w.load * f); }); return it; }
+/* correzione puntuale: seduta C del 05.12.2026, Incline chest press registrata in totale (40, 40, 50) invece che per lato */
+function fixInclineTotals(s, i){
+  if (s.date !== "2026-12-05" || i.name !== "Incline chest press Pure (kg per lato)" || setLoads(i).join(",") !== "40,40,50") return false;
+  scaleItem(i, 0.5); return true;
 }
 /* --- recupero: giorni minimi tra l'ultima seduta e questo giorno, contati sul calendario (2 = un giorno libero in mezzo).
    Default: 3 prima del primo giorno (C sabato → A da martedì), 2 prima degli altri --- */
@@ -1049,7 +1123,7 @@ function sheetText(day){
   const p = PLAN[day]; const lines = [p.title + " - " + p.sub];
   p.slots.forEach(sl => {
     const name = slotVariant(day, sl); const t = target(sl, day, name);
-    let g = t.kind === "none" ? "prima volta, scegli il carico" : fmtNum(t.load) + " kg x " + t.reps + " (" + sl.sets + " serie)";
+    let g = t.kind === "none" ? "prima volta, scegli il carico (punta a " + sl.max + " rip.)" : targetTxt(t, sl);
     lines.push("- " + name + ": " + g);
   });
   return lines.join("\n");
@@ -1099,8 +1173,8 @@ function shortDate(iso){ const [y,m,d] = iso.split("-"); return d + "." + m; }
 /* "B1 Shoulder press gialla (kg per lato)" -> { label: "Shoulder press gialla", unit: "per lato" } */
 function nameParts(n){
   let label = n.replace(/^[A-Z]\d\s+/, ""), unit = "";
-  const m = label.match(/\s*\((kg per lato|totale)\)\s*$/);
-  if (m){ unit = m[1] === "totale" ? "totale" : "per lato"; label = label.slice(0, m.index); }
+  const m = label.match(/\s*\((kg per lato|totale|manubrio singolo|pacco pesi)\)\s*$/);
+  if (m){ unit = m[1] === "kg per lato" ? "per lato" : m[1]; label = label.slice(0, m.index); }
   return { label, unit };
 }
 function nameEl(n){ const p = nameParts(n); return [p.label, p.unit ? h("span", { class: "unit", text: p.unit }) : null]; }
@@ -1127,7 +1201,7 @@ function lastDates(){ const last = {}; sortedSessions().forEach(s => { last[s.da
 function renderNav(){
   const nav = document.getElementById("nav"); nav.textContent = "";
   [["next","Prossima"],["log","Seduta"],["hist","Storico"],["misure","Misure"],["data","Dati"]].forEach(([k,l]) => {
-    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && (ui.tab === "plan" || ui.tab === "rem")) || (k === "hist" && (ui.tab === "edit" || (ui.bback !== "next" && ["bici", "biciimp", "gpximp"].includes(ui.tab)))) || (k === "next" && ui.bback === "next" && ["bici", "gpximp"].includes(ui.tab)) ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
+    nav.append(h("button", { "aria-current": ui.tab === k || (k === "data" && (ui.tab === "plan" || ui.tab === "rem" || ui.tab === "alt")) || (k === "hist" && (ui.tab === "edit" || (ui.bback !== "next" && ["bici", "biciimp", "gpximp"].includes(ui.tab)))) || (k === "next" && ui.bback === "next" && ["bici", "gpximp"].includes(ui.tab)) ? "page" : null, onclick: () => { ui.tab = k; render(); window.scrollTo(0,0); } },
       h("span", { class: "ic" }, icon(k), k === "misure" && dueCheck(M, todayIso()).any ? h("span", { class: "badge", role: "img", "aria-label": "misura dovuta" }) : null), h("span", { text: l })));
   });
 }
@@ -1144,7 +1218,7 @@ function daySel(current, onPick, bike){
 function groups(p){
   const out = [];
   p.slots.forEach((sl, i) => { const g = out[out.length-1]; if (sl.grp && g && g.grp === sl.grp) g.items.push({ sl, i }); else out.push({ grp: sl.grp, items: [{ sl, i }] }); });
-  out.forEach((g, n) => g.items.forEach((it, k) => { it.lab = (n + 1) + (g.items.length > 1 ? "ABCDEF"[k] : ""); }));
+  out.forEach((g, n) => g.items.forEach((it, k) => { it.lab = it.sl.lab || ((n + 1) + (g.items.length > 1 ? "ABCDEF"[k] : "")); }));
   return out;
 }
 function groupEl(g, renderItem){
@@ -1158,12 +1232,12 @@ const PILL = { down: ["dn", "Scendi di carico"], up: ["up", "Sali di carico"], h
 function pill(kind){ return h("span", { class: "pill " + kind }, icon(PILL[kind][0]), PILL[kind][1]); }
 function bigTarget(t){
   if (t.kind === "none") return h("div", { class: "big none", text: "Prima volta" });
-  return h("div", { class: "big", "aria-label": fmtNum(t.load) + " kg per " + t.reps + " ripetizioni" }, fmtNum(t.load), h("small", { text: "kg" }), h("span", { class: "x", text: "×" }), String(t.reps));
+  return h("div", { class: "big", "aria-label": fmtNum(t.load) + " kg" }, fmtNum(t.load), h("small", { text: "kg" }));
 }
 function repsEl(reps){ return h("span", { class: "reps" }, reps.map(r => h("i", { text: r }))); }
 function hints(sl, t){
   const out = [];
-  if (t.kind === "up") out.push(h("div", { class: "hint up" }, icon("up"), "Range chiuso: +" + fmtNum(t.step || sl.step) + " kg, riparti da " + sl.min + " rep."));
+  if (t.kind === "up") out.push(h("div", { class: "hint up" }, icon("up"), (t.easy ? "Sforzo basso: puoi salire. +" : "Range chiuso: +") + fmtNum(t.step || sl.step) + " kg, riparti da " + sl.min + " rep."));
   if (t.kind === "complete") out.push(h("div", { class: "hint" }, icon("warn"), t.pyramid ? "L'ultima volta era una piramide (un peso diverso per serie): fai tutte le " + sl.sets + " serie a " + fmtNum(t.load) + " kg prima di salire." : "L'ultima volta hai registrato meno di " + sl.sets + " serie."));
   if (t.kind === "down") out.push(h("div", { class: "hint" }, icon("warn"), "Carico troppo alto: 2 sedute di fila sotto le " + sl.min + " rip. Scendi di " + fmtNum(t.step || sl.step) + " kg e riparti da " + sl.min + "."));
   if (t.low) out.push(h("div", { class: "hint" }, icon("warn"), "Sotto il range " + sl.min + "–" + sl.max + ": se si ripete, scendi di " + fmtNum(t.step || sl.step) + " kg."));
@@ -1214,7 +1288,9 @@ function viewNext(){
     if (t.last && t.last.note && !t.last.extra.length) foot.append(h("div", { text: t.last.note }));
     foot.append(...hints(sl, t));
     foot.append(h("div", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rep" + (namesAt(sl, ui.place).length > 1 ? " · in alternativa: " + namesAt(sl, ui.place).filter(n => n !== name).map(n => nameParts(n).label).join(", ") : "") }));
-    return h("article", { class: "card" }, head(i, nameEl(name), lab), h("div", { class: "target" }, bigTarget(t), pill(t.kind)), foot);
+    const perEl = t.perSet ? h("div", { class: "per-set", "aria-label": targetTxt(t, sl) }, t.perSet.map((r, k) => h("span", {}, "S" + (k + 1) + " ", h("b", { text: "almeno " + r }))),
+      h("span", { class: "per-max" }, "massimo ", h("b", { text: String(sl.max) }))) : h("p", { class: "per-set none", text: "Punta al massimo del range: " + sl.max + " rip." });
+    return h("article", { class: "card" }, head(i, nameEl(name), lab), h("div", { class: "target" }, bigTarget(t), pill(t.kind)), perEl, h("p", { class: "max-note", text: MAXNOTE }), foot);
   })));
   view.append(h("div", { class: "dock" }, h("div", {},
     h("button", { class: "btn ghost sq", "aria-label": "Copia scheda", title: "Copia scheda", onclick: () => copyText(sheetText(day)) }, icon("copy")),
@@ -1477,6 +1553,8 @@ function viewData(){
       h("button", { class: "btn", onclick: openPlanEditor }, icon("log"), "Modifica scheda")),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Promemoria" }), h("p", { text: (() => { const r = loadRem(); return r.active ? r.reminders.filter(x => !x.off).length + " attivi su questo telefono" : "Acqua, spuntini e altro, anche ad app chiusa"; })() })),
       h("button", { class: "btn", onclick: () => { ui.rem = loadRem(); ui.remDirty = false; ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("bell"), "Gestisci promemoria")),
+    h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Alternative" }), h("p", { text: "Macchine e attrezzi con cui sostituire un esercizio quando è occupato o manca in palestra." })),
+      h("button", { class: "btn", onclick: () => { ui.tab = "alt"; render(); window.scrollTo(0, 0); } }, icon("sliders"), "Gestisci alternative")),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Istruzioni per Claude" }), h("p", { text: "Da incollare una volta nella chat (o nelle istruzioni di un progetto). Contiene regole e scheda attuale: ricopiale quando cambi la scheda." })),
       h("button", { class: "btn", onclick: () => shareText("Istruzioni coach palestra", coachPrompt()) }, icon("share"), "Condividi istruzioni")),
     h("h3", { text: "Backup" }), persistEl(), h("p", { class: "small", text: sessionsCount() }),
@@ -1624,7 +1702,7 @@ function viewRun(){
     h("div", { class: "run-side" },
       h("span", { class: "run-clock", title: "Durata della seduta" }, icon("clock"), h("span", { id: "run-clock", text: fmtDur(Date.now() - run.started) })),
       h("button", { class: "chip", onclick: () => { run.back = run.g; run.g = gs.length; run.rest = null; saveRun(); render(); window.scrollTo(0,0); } }, "Termina"))));
-  view.append(h("div", { class: "progress", "aria-hidden": "true" }, gs.map((x, k) => h("i", { class: k < run.g ? "on" : k === run.g ? "now" : "" }))));
+  view.append(runStatus(gs));
 
   if (ss && cur){
     // percorso del giro: 3A -> 3B -> recupero
@@ -1658,10 +1736,12 @@ function viewRun(){
     const ol = h("ol", { class: "set-list", "aria-label": "Serie" });
     (e.warm || []).forEach((s, k) => ol.append(h("li", { class: "done warm" }, h("span", { class: "n", text: "R" }), h("span", { text: "Riscaldamento" + (e.warm.length > 1 ? " " + (k + 1) : "") }),
       h("span", { class: "v", text: fmtNum(s.load) + " kg × " + s.reps }))));
+    const planned = sl.planned || sl.sets;
     for (let k = 0; k < sl.sets; k++){
-      const s = e.sets[k], st = s ? "done" : k === e.sets.length ? "now" : "todo";
-      ol.append(h("li", { class: st }, h("span", { class: "n" }, s ? icon("check") : String(k + 1)), h("span", { text: "Serie " + (k + 1) }),
-        h("span", { class: "v", text: s ? fmtNum(s.load) + " kg × " + s.reps + (s.eff ? " · " + EFF[s.eff - 1].toLowerCase() : "") : st === "now" ? "adesso" : t.kind === "none" ? "" : t.reps + " rip." })));
+      const s = e.sets[k], st = s ? "done" : k === e.sets.length ? "now" : "todo", over = k >= planned;
+      const goal = over ? "oltre scheda" : t.perSet && t.perSet[k] != null ? "almeno " + t.perSet[k] : "";
+      ol.append(h("li", { class: st + (over ? " over" : "") }, h("span", { class: "n" }, s ? icon("check") : String(k + 1)), h("span", { text: "Serie " + (k + 1) }),
+        h("span", { class: "v", text: s ? fmtNum(s.load) + " kg × " + s.reps + (s.eff ? " · " + EFF[s.eff - 1].toLowerCase() : "") + (over ? " · oltre scheda" : "") : st === "now" ? "adesso" + (goal ? " · " + goal : "") : goal })));
     }
     return ol;
   };
@@ -1676,21 +1756,18 @@ function viewRun(){
         isDone ? h("div", { class: "set-adj" }, h("button", { type: "button", class: "chip", onclick: () => moreSets(sl, 1) }, icon("plus"), "Serie in più"))
           : h("button", { type: "button", class: "chip", onclick: () => { run.cur = sl.id; saveRun(); render(); } }, "Fai prima questo"));
     }
-    let nameNode;
-    if (namesAt(sl, run.place || "B").length > 1 && !e.sets.length){
-      const sel = h("select", { "aria-label": "Variante" }, namesAt(sl, run.place || "B").map(x => h("option", { value: x, text: nameParts(x).label })));
-      sel.value = e.name; sel.addEventListener("change", () => { e.name = sel.value; e.grip = defaultGrip(e.name, run.day, sl) || undefined; saveRun(); render(); });
-      nameNode = sel;
-    } else nameNode = nameEl(e.name);
+    const nameNode = [...nameEl(e.name), e.orig && e.orig !== e.name ? h("small", { class: "alt-of", text: "alternativa a " + nameParts(e.orig).label }) : null];
     if (GRIPS[e.name] && !e.grip) e.grip = defaultGrip(e.name, run.day, sl);
     const c = h("article", { class: "card run-card now-card" }, ss ? h("p", { class: "now-tag", text: "Adesso" }) : null, sl.from ? h("p", { class: "from-tag", text: "Saltato nella seduta " + sl.from + ": recuperalo ora (o salta)" }) : null, head(it.i, nameNode, labOf(it)), gripChips(e.name, e.grip, gg => { e.grip = gg; saveRun(); if (!e.sets.length) render(); }),
       setupEl(run.place || "B", e.name),
-      h("div", { class: "goal" }, t.kind === "none" ? h("b", { text: "Prima volta: scegli tu il carico" }) : [h("span", { text: "Obiettivo" }), h("b", { text: fmtNum(t.load) + " kg × " + t.reps + " rip." }), plateInfo(e.name, t.load) ? h("span", { text: "(" + plateInfo(e.name, t.load).main.toLowerCase() + ")" }) : null], h("span", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rip." })),
+      h("div", { class: "goal" }, t.kind === "none" ? h("b", { text: "Prima volta: scegli il carico, punta al massimo del range (" + sl.max + " rip.)" }) : [h("span", { text: "Obiettivo" }), h("b", { text: targetTxt(t, sl) }), plateInfo(e.name, t.load) ? h("span", { text: "(" + plateInfo(e.name, t.load).main.toLowerCase() + ")" }) : null], h("span", { text: (sl.planned || sl.sets) + " serie · " + sl.min + "–" + sl.max + " rip." })),
+      h("p", { class: "max-note", text: MAXNOTE }),
+      t.kind === "none" && t.ref ? h("p", { class: "loadnote", text: "Solo indicativo, altra variante: " + nameParts(t.ref.it.name).label + " · " + fmtNum(workOf(t.ref.it).load) + " kg × " + workOf(t.ref.it).reps.join("·") + " (" + shortDate(t.ref.s.date) + "). I pesi non si convertono: è una variante a parte." }) : null,
       LOADNOTE[e.name] ? h("p", { class: "loadnote", text: LOADNOTE[e.name] }) : null,
-      setList(sl, e, t), setAdj(sl, e));
+      setList(sl, e, t), overHint(sl, e, g), setAdj(sl, e), runTools(it, g));
     const prev = e.sets[e.sets.length - 1], unit = nameParts(e.name).unit;
     const load = stepper("Peso" + (unit ? " " + unit : ""), prev ? fmtNum(prev.load) : t.kind === "none" ? "" : fmtNum(t.load), stepOf(sl, e.name), true, "kg");
-    const reps = stepper("Ripetizioni", prev && t.kind === "none" ? prev.reps : t.kind === "none" ? "" : t.reps, 1, false, "rip.");
+    const reps = stepper("Ripetizioni", prefillReps(t, sl, prev), 1, false, "rip.");
     ui._entryLab = "Serie " + (e.sets.length + 1) + " di " + sl.sets + ": cosa hai fatto?";
     const warmBox = h("input", { type: "checkbox", id: "warm", onchange: ev => { ui.warm = ev.target.checked; updRec(); } }); warmBox.checked = !!ui.warm;
     const effBtns = EFF.map((tx, k) => h("button", { type: "button", class: "chip" + (ui.eff === k + 1 ? " on" : ""), "aria-pressed": String(ui.eff === k + 1), onclick: () => {
@@ -1709,7 +1786,7 @@ function viewRun(){
   view.append(h("div", { class: "run-links" },
     run.g > 0 ? h("button", { class: "chip", onclick: () => { run.g--; run.rest = null; run.cur = null; saveRun(); render(); window.scrollTo(0,0); } }, "← Esercizio prima") : null,
     runHasSetsIn(g) ? h("button", { class: "chip", onclick: undoSet }, "Annulla ultima serie") : null,
-    h("button", { class: "chip", onclick: () => nextGroup(false) }, "Salta →")));
+    h("button", { class: "chip", onclick: () => { run.skip = [...new Set((run.skip || []).concat(g.items.filter(x => !slotDone(x.sl)).map(x => x.sl.id)))]; run.post = (run.post || []).filter(id => !g.items.some(x => x.sl.id === id)); nextGroup(false); } }, "Salta →")));
   if (cur){
     const e = run.ex[cur.sl.id];
     const after = afterThis(g, cur);
@@ -1717,6 +1794,109 @@ function viewRun(){
       h("button", { class: "btn day-btn", onclick: doneSet }, icon("check"), h("span", { id: "rec-lab", text: (ui._recLab = "Registra serie " + (e.sets.length + 1) + (after ? " · poi " + labOf(after) : ss ? " · poi recupero" : ""), ui.warm ? "Registra riscaldamento" : ui._recLab) })))));
     updRec();
   }
+}
+/* elenco compatto degli esercizi con lo stato; tocco = lo apro */
+function runStatus(gs){
+  const r = ui.run, post = r.post || [], skip = r.skip || [], rows = [], cnt = {};
+  const ST = { done: "fatto", now: "in corso", skip: "saltato", post: "rimandato", todo: "da fare" };
+  gs.forEach((g, gi) => g.items.forEach(it => {
+    const sl = it.sl, e = r.ex[sl.id], n = e.sets.length;
+    const st = slotDone(sl) ? "done" : gi === r.g ? "now" : skip.includes(sl.id) ? "skip" : post.includes(sl.id) ? "post" : gi < r.g ? "skip" : "todo";
+    cnt[st] = (cnt[st] || 0) + 1;
+    rows.push(h("li", {}, h("button", { type: "button", class: "rs " + st, "aria-current": gi === r.g ? "step" : null, onclick: () => { r.g = gi; r.cur = sl.id; r.rest = null; ui.busy = null; ui.altSel = null; saveRun(); render(); window.scrollTo(0, 0); } },
+      h("span", { class: "rs-lab", text: labOf(it) }), h("span", { class: "rs-name", text: nameParts(e.name).label }), h("span", { class: "rs-st", text: ST[st] + (n && !slotDone(sl) ? " · " + n + "/" + sl.sets : "") }))));
+  }));
+  const sum = ["done", "now", "post", "skip", "todo"].filter(k => cnt[k]).map(k => cnt[k] + " " + (k === "now" ? "in corso" : k === "done" ? (cnt[k] === 1 ? "fatto" : "fatti") : k === "post" ? (cnt[k] === 1 ? "rimandato" : "rimandati") : k === "skip" ? (cnt[k] === 1 ? "saltato" : "saltati") : "da fare")).join(" · ");
+  const d = h("details", { class: "run-status" }, h("summary", {}, h("b", { text: "Esercizi" }), " " + (sum || "")), h("ol", {}, rows));
+  if (ui.rsOpen) d.open = true; d.addEventListener("toggle", () => { ui.rsOpen = d.open; });
+  return d;
+}
+/* serie previste fatte ma con "Serie in più" ancora da fare */
+function overHint(sl, e, g){
+  const planned = sl.planned || sl.sets;
+  if (e.sets.length < planned || sl.sets <= planned || slotDone(sl)) return null;
+  return h("div", { class: "hint" }, icon("check"), h("span", {}, h("b", { text: "Serie previste completate: passa al prossimo. " }), "Le serie in più restano salvate come [oltre scheda] e non contano per esito e obiettivo. ",
+    h("button", { type: "button", class: "chip strong", onclick: () => { const r = ui.run; r.more = r.more || {}; r.more[sl.id] = e.sets.length - planned; if (!r.more[sl.id]) delete r.more[sl.id]; r.cur = null; saveRun();
+      const gg = groups(runPlan())[r.g]; if (gg && gg.items.every(x => slotDone(x.sl))) nextGroup(true, restFor(gg)); else render(); } }, "Passa al prossimo")));
+}
+/* alternative della voce nella palestra di oggi, le più usate prima */
+function altsFor(sl, place, current){
+  const ss = sortedSessions();
+  return namesAt(sl, place).filter(n => n !== current).map(n => { let c = 0, last = null; ss.forEach(s => { if (s.items.some(i => i.name === n)){ c++; last = s.date; } });
+    return { name: n, label: nameParts(n).label + (nameParts(n).unit ? " (" + nameParts(n).unit + ")" : ""), n: c, last: last ? "ultima " + shortDate(last) : "mai fatta" }; })
+    .sort((a, b) => b.n - a.n);
+}
+function switchAlt(sl, e, name){
+  if (e.sets.length){ toast("Hai già registrato serie su questa macchina: finisci qui o annulla le serie"); return; }
+  if (!e.orig) e.orig = e.name; e.name = name; if (e.orig === e.name) delete e.orig;
+  e.grip = GRIPS[name] ? defaultGrip(name, sl.from || ui.run.day, sl) : undefined;
+  ui.busy = null; ui.altSel = null; saveRun(); render(); toast("Ora: " + nameParts(name).label);
+}
+/* rimanda in fondo; solo = esercizi che diventano singoli (superset spezzato) */
+function postpone(ids, solo){
+  const r = ui.run, gs = groups(runPlan()), wasLast = r.g === gs.length - 1 && (!solo || solo.length === ids.length);
+  r.post = (r.post || []).filter(x => !ids.includes(x)).concat(ids);
+  if (solo) r.solo = [...new Set((r.solo || []).concat(solo))];
+  r.skip = (r.skip || []).filter(x => !ids.includes(x));
+  r.cur = null; r.rest = null; ui.busy = null; ui.altSel = null; saveRun(); render(); window.scrollTo(0, 0);
+  toast(wasLast ? "È già l'ultimo: fallo quando si libera" : "Rimandato: lo trovi in fondo");
+}
+const UNITS = [["lato", "kg per lato", " (kg per lato)"], ["tot", "totale", " (totale)"], ["man", "manubrio singolo", " (manubrio singolo)"], ["pacco", "pacco pesi", " (pacco pesi)"], ["", "nessuna", ""]];
+/* nuova alternativa: va in tutte le voci della scheda che hanno lo stesso movimento */
+function addAlt(sl, D){
+  const base = (D.name || "").trim().replace(/\s*\((kg per lato|totale|manubrio singolo|pacco pesi)\)\s*$/i, "");
+  if (base.length < 3){ toast("Scrivi il nome dell'alternativa"); return null; }
+  const name = base + (UNITS.find(u => u[0] === D.unit) || UNITS[4])[2];
+  if (allNames().includes(name) && !sl.names.includes(name)){ /* esiste già altrove: la aggiungo lo stesso */ }
+  const same = s => s.names.some(n => sl.names.includes(n));
+  Object.values(PLAN).forEach(d => d.slots.forEach(s => { if (same(s) && !s.names.includes(name)) s.names.push(name); }));
+  if (ui.run && ui.run.extra) ui.run.extra.forEach(s => { if (same(s) && !s.names.includes(name)) s.names.push(name); });
+  if (!sl.names.includes(name)) sl.names.push(name);
+  savePlan(PLAN);
+  const m = {}; if (D.tool) m.tool = D.tool.trim(); const st = num(D.step || ""); if (st > 0) m.step = st; if (D.places && D.places.length) m.places = D.places.slice();
+  ALTS.meta[name] = Object.assign({}, ALTS.meta[name], m); saveAlts();
+  return name;
+}
+function altForm(sl, onDone){
+  const D = ui.newAlt || (ui.newAlt = { name: "", unit: "man", tool: "", step: "", places: Object.keys(PLACES) });
+  return h("div", { class: "alt-form" },
+    h("label", { class: "pfield wide" }, h("span", { text: "Nome" }), h("input", { type: "text", maxlength: "60", value: D.name, placeholder: "es. Shoulder press manubri in piedi", oninput: e => { D.name = e.target.value; } })),
+    h("p", { class: "pfield-l", text: "Unità del peso" }),
+    h("div", { class: "grips" }, UNITS.map(([k, t]) => h("button", { type: "button", class: "chip" + (D.unit === k ? " on" : ""), onclick: () => { D.unit = k; render(); } }, t))),
+    h("div", { class: "pgrid two" }, h("label", { class: "pfield" }, h("span", { text: "Attrezzo" }), h("input", { type: "text", maxlength: "40", value: D.tool, placeholder: "es. manubri", oninput: e => { D.tool = e.target.value; } })),
+      h("label", { class: "pfield" }, h("span", { text: "Passo (kg)" }), h("input", { type: "text", inputmode: "decimal", value: D.step, placeholder: fmtNum(sl.step), oninput: e => { D.step = e.target.value; } }))),
+    h("p", { class: "pfield-l", text: "Palestre" }),
+    h("div", { class: "grips" }, Object.entries(PLACES).map(([k, t]) => h("button", { type: "button", class: "chip" + (D.places.includes(k) ? " on" : ""), onclick: () => { D.places = D.places.includes(k) ? D.places.filter(x => x !== k) : D.places.concat(k); if (!D.places.length) D.places = [k]; render(); } }, t))),
+    h("div", { class: "run-links" }, h("button", { type: "button", class: "chip strong", onclick: () => { const n = addAlt(sl, D); if (n){ ui.newAlt = null; onDone(n); } } }, icon("check"), "Aggiungi"),
+      h("button", { type: "button", class: "chip", onclick: () => { ui.newAlt = null; ui.altNew = null; render(); } }, "Annulla")));
+}
+/* pulsanti "Occupato, rimanda" e "Cambia macchina" sotto l'esercizio in corso */
+function runTools(it, g){
+  const run = ui.run, sl = it.sl, e = run.ex[sl.id], left = g.items.filter(x => !slotDone(x.sl)), place = run.place || "B";
+  const altBtn = a => h("button", { type: "button", class: "alt-btn", onclick: () => switchAlt(sl, e, a.name) }, h("b", { text: a.label }), h("small", { text: a.last + (altMeta(a.name).tool ? " · " + altMeta(a.name).tool : "") }));
+  if (ui.busy === sl.id){
+    const others = left.filter(x => x !== it), alts = e.sets.length ? [] : altsFor(sl, place, e.name).slice(0, 3);
+    return h("div", { class: "tool-box" }, h("b", { text: "Macchinario occupato" }),
+      h("div", { class: "tool-acts" }, others.length
+        ? [h("button", { type: "button", class: "chip strong", onclick: () => postpone(left.map(x => x.sl.id)) }, "Rimanda tutto il superset"),
+           h("button", { type: "button", class: "chip", onclick: () => postpone([sl.id], left.map(x => x.sl.id)) }, "Fai solo l'altro ora (" + others.map(labOf).join(", ") + ")")]
+        : h("button", { type: "button", class: "chip strong", onclick: () => postpone([sl.id], g.items.length > 1 ? [sl.id] : null) }, "Rimanda in fondo" + (e.sets.length ? " (le serie che restano)" : ""))),
+      alts.length ? [h("p", { class: "small", text: "Oppure fallo subito su un'altra macchina:" }), h("div", { class: "alt-list" }, alts.map(altBtn))] : null,
+      h("button", { type: "button", class: "chip", onclick: () => { ui.busy = null; render(); } }, "Annulla"));
+  }
+  if (ui.altSel === sl.id){
+    const alts = altsFor(sl, place, e.name);
+    return h("div", { class: "tool-box" }, h("b", { text: "Cambia macchina · " + PLACES[place] }),
+      h("p", { class: "small", text: "Ogni alternativa è una variante a parte: i pesi non si convertono. La prima volta scegli il carico e punta al massimo del range." }),
+      e.sets.length ? h("p", { class: "small", text: "Hai già registrato serie qui: per cambiare annulla prima le serie." }) : null,
+      alts.length ? h("div", { class: "alt-list" }, alts.map(altBtn)) : h("p", { class: "small", text: "Nessuna alternativa in questa palestra." }),
+      e.orig && e.orig !== e.name && !e.sets.length ? h("button", { type: "button", class: "chip", onclick: () => switchAlt(sl, e, e.orig) }, "Torna a " + nameParts(e.orig).label) : null,
+      ui.altNew === sl.id ? altForm(sl, n => { ui.altNew = null; switchAlt(sl, e, n); }) : h("div", { class: "run-links" }, h("button", { type: "button", class: "chip", onclick: () => { ui.altNew = sl.id; render(); } }, icon("plus"), "Nuova alternativa"),
+        h("button", { type: "button", class: "chip", onclick: () => { ui.altSel = null; render(); } }, "Chiudi")));
+  }
+  return h("div", { class: "run-tools" },
+    h("button", { type: "button", class: "chip", onclick: () => { ui.busy = sl.id; ui.altSel = null; render(); } }, icon("clock"), "Occupato, rimanda"),
+    h("button", { type: "button", class: "chip", onclick: () => { ui.altSel = sl.id; ui.busy = null; render(); } }, icon("sliders"), "Cambia macchina"));
 }
 /* chi viene dopo questo set senza recupero (solo nei superset, nello stesso giro) */
 function afterThis(g, cur){
@@ -1748,16 +1928,19 @@ function doneSet(){
     saveRun(); render(); window.scrollTo(0, 0); toast("Riscaldamento registrato"); return;
   }
   const s = { load, reps: Math.round(reps) }; if (ui.eff) s.eff = ui.eff;
+  if (f.e.seq == null){ ui.run.seqN = (ui.run.seqN || 0) + 1; f.e.seq = ui.run.seqN; }
   f.e.sets.push(s); ui.eff = 0;
+  const planDone = f.e.sets.length === (f.sl.planned || f.sl.sets);
   ui.run.hist = (ui.run.hist || []).concat(f.sl.id); ui.run.cur = null;
   if ("Notification" in window && Notification.permission === "default" && !ui.run.askedNote){ ui.run.askedNote = true; Notification.requestPermission().catch(() => {}); }
   const rest = restFor(g);
-  if (g.items.every(({ sl }) => slotDone(sl))){ nextGroup(true, rest); return; }
+  if (g.items.every(({ sl }) => slotDone(sl))){ nextGroup(true, rest); if (planDone) toast("Serie previste completate: passa al prossimo"); return; }
   if (after){
     // superset: niente recupero, si passa subito all'altro esercizio
     ui.run.rest = null; saveRun(); render(); window.scrollTo(0, 0);
-    toast("Ora " + exLine(after) + ", senza pausa"); return;
+    toast((planDone ? "Serie previste completate. " : "") + "Ora " + exLine(after) + ", senza pausa"); return;
   }
+  if (planDone) toast("Serie previste completate: passa al prossimo");
   const nx = curItem(g);
   ui.run.rest = { end: Date.now() + rest * 1000, total: rest, next: nx ? "Poi: " + exLine(nx) + ", serie " + (ui.run.ex[nx.sl.id].sets.length + 1) : "" };
   saveRun(); render(); window.scrollTo(0,0);
@@ -1809,8 +1992,13 @@ function runItems(){
     if (e.warm && e.warm.length) it.warm = e.warm.map(w => ({ load: w.load, reps: w.reps }));
     if (e.sets.some(s => s.eff)) it.effort = e.sets.map(s => s.eff || 0);
     if (sl.from) it.from = sl.from;
-    items.push(it);
+    it.planned = sl.planned || sl.sets;
+    if (e.orig && e.orig !== e.name) it.altOf = e.orig;
+    items.push(Object.assign(it, { _seq: e.seq != null ? e.seq : 1e9, _id: sl.id }));
   });
+  const post = ui.run.post || [];
+  items.sort((a, b) => a._seq - b._seq);
+  items.forEach((it, k) => { if (post.includes(it._id)){ it.late = true; if (k > 0) it.after = items[k - 1].name; } delete it._seq; delete it._id; });
   return items;
 }
 function viewSummary(){
@@ -1823,6 +2011,16 @@ function viewSummary(){
     h("div", { class: "when" }, nameParts(it.name).label, h("small", {}, repsEl(it.reps), it.grip ? " " + it.grip : "", it.note ? " " + it.note : "", extraTxt(it))),
     h("div", { class: "kg" }, fmtNum(it.load), h("span", { text: "kg" })))));
   if (items.length) view.append(h("div", { class: "card" }, list));
+  const pendIds = (run.post || []).filter(id => { const sl = p.slots.find(s => s.id === id); return sl && !slotDone(sl) && !(run.skip || []).includes(id); });
+  if (pendIds.length){
+    const go = id => { const k = groups(runPlan()).findIndex(g => g.items.some(it => it.sl.id === id)); if (k < 0) return; run.g = k; run.cur = id; run.rest = null; saveRun(); render(); window.scrollTo(0, 0); };
+    const skip = ids => { run.skip = [...new Set((run.skip || []).concat(ids))]; saveRun(); render(); };
+    view.append(h("div", { class: "card makeup" }, h("div", { class: "makeup-h" }, icon("clock"), h("b", { text: "Rimandati, non ancora fatti: " + pendIds.length })),
+      h("p", { text: "Se li salti, li ritrovi nelle prossime sedute come gli altri esercizi saltati." }),
+      pendIds.map(id => { const sl = p.slots.find(s => s.id === id); return h("div", { class: "post-row" }, h("span", { text: nameParts(run.ex[id].name).label }),
+        h("button", { type: "button", class: "chip strong", onclick: () => go(id) }, "Fallo ora"), h("button", { type: "button", class: "chip", onclick: () => skip([id]) }, "Salta")); }),
+      pendIds.length > 1 ? h("div", { class: "run-links" }, h("button", { type: "button", class: "chip", onclick: () => skip(pendIds) }, "Salta tutti")) : null));
+  }
   view.append(h("div", { class: "datebar" }, h("label", { for: "rdt", text: "Data" }),
     h("input", { id: "rdt", type: "date", value: run.date, onchange: e => { run.date = e.target.value || todayIso(); saveRun(); } })));
   view.append(h("div", { class: "actions" },
@@ -1834,7 +2032,12 @@ function viewSummary(){
       const rec = { date: run.date, day: run.day, place: run.place || "B", items, dur: Math.round((Date.now() - run.started) / 60000) };
       const idx = state.sessions.findIndex(s => s.day === rec.day && s.date === rec.date);
       if (idx >= 0) state.sessions[idx] = rec; else state.sessions.push(rec);
-      persist(); ui.run = null; saveRun(); ui.day = nextDay(); ui.tab = "next"; render(); window.scrollTo(0,0);
+      persist();
+      const pl = run.place || "B";
+      runPlan().slots.filter(sl => { const e = run.ex[sl.id]; return !sl.from && e && e.sets.length && e.orig && e.orig !== e.name; }).forEach(sl => {
+        const e = run.ex[sl.id], yes = confirm("Oggi hai usato " + nameParts(e.name).label + " al posto di " + nameParts(e.orig).label + ". Renderla la scelta predefinita a " + PLACES[pl] + "?");
+        ALTS.def[sl.id] = Object.assign({}, ALTS.def[sl.id], { [pl]: yes ? e.name : e.orig }); saveAlts(); });
+      ui.run = null; saveRun(); ui.day = nextDay(); ui.tab = "next"; render(); window.scrollTo(0,0);
       toast("Seduta salvata. Ecco la prossima.");
     } }, icon("check"), "Salva seduta"))));
 }
@@ -2158,6 +2361,12 @@ function pendingFor(day){
 function runPlan(){
   const r = ui.run, p = PLAN[r.day]; let slots = r.extra && r.extra.length ? p.slots.concat(r.extra) : p.slots;
   if (r.more && Object.keys(r.more).length) slots = slots.map(sl => r.more[sl.id] ? Object.assign({}, sl, { sets: Math.max(1, sl.sets + r.more[sl.id]), planned: sl.sets }) : sl);
+  if ((r.post && r.post.length) || (r.solo && r.solo.length)){
+    const labs = {}; groups({ slots }).forEach(g => g.items.forEach(it => { labs[it.sl.id] = it.lab; }));
+    const solo = new Set(r.solo || []), post = (r.post || []).filter(id => slots.some(s => s.id === id));
+    slots = slots.map(sl => Object.assign({}, sl, { lab: labs[sl.id] }, solo.has(sl.id) ? { grp: "" } : {}));
+    slots = slots.filter(s => !post.includes(s.id)).concat(post.map(id => slots.find(s => s.id === id)));
+  }
   return slots === p.slots ? p : Object.assign({}, p, { slots });
 }
 /* cambia il numero di serie di un esercizio, solo per la seduta in corso */
@@ -2178,7 +2387,7 @@ function setAdj(sl, e){
 function itemTxt(it){
   const L = setLoads(it), unit = nameParts(it.name).unit;
   const w = workOf(it);
-  const sets = (it.reps || []).map((r, k) => "S" + (k + 1) + " " + fmtNum(L[k]) + "×" + r + (L[k] !== w.load ? " [extra]" : "") + (it.effort && it.effort[k] ? " (" + EFF[it.effort[k] - 1].toLowerCase() + ")" : "")).join(", ");
+  const sets = (it.reps || []).map((r, k) => "S" + (k + 1) + " " + fmtNum(L[k]) + "×" + r + (L[k] !== w.load ? " [extra]" : w.over.some(o => o.n === k + 1) ? " [oltre scheda]" : "") + (it.effort && it.effort[k] ? " (" + EFF[it.effort[k] - 1].toLowerCase() + ")" : "")).join(", ");
   const vol = round2((it.reps || []).reduce((a, r, k) => a + r * L[k], 0));
   const free = String(it.note || "").replace(/S\d+ a \d+(?:[.,]\d+)?(,\s*)?/g, "").trim();
   let t = sets + " · peso di lavoro " + fmtNum(w.load) + " · volume " + fmtNum(vol) + " kg" + (unit ? " (" + unit + ")" : "");
@@ -2190,15 +2399,15 @@ function itemTxt(it){
 function sessionText(s){
   const P = PLAN[s.day], out = [];
   out.push("SEDUTA " + s.day + (P && P.sub ? " – " + P.sub : "") + " · " + fmtDate(s.date) + " · " + PLACES[s.place || "B"] + (s.dur ? " · durata " + s.dur + " min" : ""));
-  out.push("Pesi in kg come registrati (\"per lato\" = un lato della macchina; manubri = peso di un manubrio). Sforzo per serie: facile / medio / duro / al limite. [extra] = serie a un peso diverso dal peso di lavoro: non conta per esito e obiettivo.");
+  out.push("Pesi in kg come registrati (\"per lato\" = un lato della macchina; manubri = peso di un manubrio). Sforzo per serie: facile / medio / duro / al limite. [extra] = serie a un peso diverso dal peso di lavoro; [oltre scheda] = serie in più rispetto a quelle previste: nessuna delle due conta per esito, obiettivo ed e1RM.");
   let up = 0, dn = 0, eq = 0; const list = histBefore(s);
   s.items.forEach((it, i) => {
     const { p, c, ref } = compareIn(it, s, list);
     if (c.k === "up") up++; else if (c.k === "down") dn++; else if (c.k === "same") eq++;
     const sl = P && P.slots.find(x => x.names.includes(it.name));
     out.push("");
-    out.push((i + 1) + ". " + it.name + (it.from ? " [recuperato dalla seduta " + it.from + "]" : ""));
-    if (sl) out.push("   Scheda: " + sl.sets + " serie, " + sl.min + "–" + sl.max + " rip., passo " + fmtNum(stepOf(sl, it.name)) + " kg" + (it.reps.length !== sl.sets ? " (fatte " + it.reps.length + ")" : ""));
+    out.push((i + 1) + ". " + it.name + (it.altOf ? " (alternativa a " + nameParts(it.altOf).label + ")" : "") + (it.from ? " [recuperato dalla seduta " + it.from + "]" : "") + (it.late ? " [fatto fuori ordine" + (it.after ? ", dopo " + nameParts(it.after).label : "") + ": macchina occupata]" : ""));
+    if (sl) out.push("   Scheda: " + (it.planned || sl.sets) + " serie, " + sl.min + "–" + sl.max + " rip., passo " + fmtNum(stepOf(sl, it.name)) + " kg" + (it.reps.length !== (it.planned || sl.sets) ? " (fatte " + it.reps.length + ")" : ""));
     out.push("   Oggi: " + itemTxt(it));
     if (p) out.push("   Prima (" + fmtDate(p.s.date) + ", seduta " + p.s.day + (schemeOf(p.s.day, p.it.name) ? ", schema " + schemeOf(p.s.day, p.it.name) : "") + (p.s.day !== s.day ? ", schema diverso" : "") + "): " + itemTxt(p.it));
     else if (ref) out.push("   Prima: nessuna per questa variante. Altra variante, solo indicativo (" + fmtDate(ref.s.date) + ", " + ref.it.name + "): " + itemTxt(ref.it));
@@ -2217,19 +2426,22 @@ function coachPrompt(){
   L.push("Sei il mio coach di palestra. Segno gli allenamenti in una mia app e da lì ti incollo le sedute esportate. Leggile con queste regole.");
   L.push("", "COME SONO REGISTRATI I DATI");
   L.push("- Pesi in kg. \"(totale)\" = peso complessivo (macchine Pure: i due lati sommati; bilanciere: barra + dischi). \"(kg per lato)\" = un solo lato della macchina.");
-  L.push("- Manubri: peso di un singolo manubrio (l'estensione sopra la testa è un manubrio solo tenuto a due mani). Macchine a pacco pesi: il valore del pacco.");
+  L.push("- Manubri (\"manubrio singolo\"): peso di un singolo manubrio (l'estensione sopra la testa è un manubrio solo tenuto a due mani). Macchine a pacco pesi (\"pacco pesi\"): il valore del pacco.");
   L.push("- \"S1 80×10\" = serie 1, 80 kg, 10 ripetizioni. Il riscaldamento è a parte e non conta tra le serie.");
   L.push("- Sforzo per serie (facoltativo): facile, medio, duro, al limite (= non ne avrei fatta un'altra, oppure eccentrica molto lenta, es. 5 secondi). Se manca, non l'ho segnato.");
   L.push("- \"Recuperato dalla seduta A\" = esercizio saltato e fatto in una seduta successiva.");
   L.push("- Variante = esercizio + macchina/attrezzo + barra/presa. Varianti diverse non si confrontano mai e progrediscono separatamente.");
   L.push("- \"Prima\" = l'ultima seduta della stessa variante nello stesso giorno della scheda; se non c'è, di un altro giorno (indicato come \"schema diverso\").");
   L.push("- Peso di lavoro = il peso usato nel maggior numero di serie (a parità il più alto). Le serie a un altro peso sono [extra]: non contano per esito e obiettivo.");
-  L.push("- \"Esito\": peso di lavoro più alto = +kg (\"tenuto\" se le ripetizioni medie calano meno di 2); più basso = −kg; uguale = differenza di ripetizioni serie per serie sulle prime N serie di lavoro (N = le serie in comune). e1RM (Epley) solo indicativo.");
+  L.push("- [oltre scheda] = serie in più rispetto a quelle previste dalla scheda (es. 4 serie di curl su 3): restano salvate ma non contano per esito, obiettivo ed e1RM. Nella seduta, finite le serie previste, l'app dice di passare al prossimo.");
+  L.push("- \"Esito\": peso di lavoro più alto = +kg (\"tenuto\" se le ripetizioni medie calano meno di 2); più basso = −kg; uguale = differenza di ripetizioni serie per serie sulle prime N serie di lavoro (N = le serie in comune). e1RM (Epley) solo indicativo, calcolato solo sulle serie al peso di lavoro (senza [extra] e [oltre scheda]).");
   L.push("- \"Volume\" = somma di peso × ripetizioni delle serie (nell'unità indicata).");
   L.push("", "COME PROGREDISCE L'APP (doppia progressione)");
   L.push("- Ogni esercizio ha un numero di serie e un range di ripetizioni (es. 4 serie, 6–10).");
   L.push("- Se in tutte le serie arrivo al massimo del range, la volta dopo l'app propone + passo kg e riparte dal minimo.");
-  L.push("- Altrimenti tiene il peso e propone una ripetizione in più rispetto alla serie peggiore.");
+  L.push("- Altrimenti tiene il peso e dà un obiettivo per serie: minimo = ripetizioni fatte in quella serie l'ultima volta + 1 (mai sotto il minimo né sopra il massimo del range). Es. \"25 kg · S1 almeno 7 · S2 almeno 7 · S3 almeno 7 · S4 almeno 10 · massimo 10\". Il massimo del range è il tetto: arrivato lì mi fermo.");
+  L.push("- Nella seduta guidata il campo ripetizioni è già compilato col massimo del range: faccio tutte le ripetizioni che riesco fino al massimo, fermandomi quando me ne restano 1–2, e correggo il numero se ne faccio meno. Il minimo è solo da battere.");
+  L.push("- Se tutte le serie sono almeno a metà range e lo sforzo di tutte è \"facile\" o \"medio\", la volta dopo propone già + passo (\"sforzo basso: puoi salire\").");
   L.push("- Se l'ultima volta ho fatto meno serie del previsto, propone di completarle con lo stesso peso.");
   L.push("- Se la serie peggiore è sotto il minimo del range per 2 sedute di fila (stessa variante, stesso giorno), propone peso − passo e il minimo del range (\"carico troppo alto\").");
   L.push("- Se almeno metà delle serie è \"al limite\", segnala di tenere il carico e fermarsi 1 rip prima del cedimento.");
@@ -2237,12 +2449,14 @@ function coachPrompt(){
   L.push("- Conta solo il peso di lavoro; un riferimento da un altro giorno viene riadattato al range del giorno (mai sotto il minimo).");
   L.push("- Giorni minimi tra una seduta e l'altra (2 = un giorno libero in mezzo): " + DAYS.map((d, i) => DAYS[(i - 1 + DAYS.length) % DAYS.length] + " → " + d + ": " + gapOf(d)).join(", ") + ". Se è presto l'app avvisa (non blocca) e propone la seduta del ciclo che rispetta il recupero; poi il ciclo continua da quella fatta.");
   L.push("- Il ciclo è " + DAYS.join(" → ") + ", poi si ricomincia. Gli esercizi saltati vengono riproposti nei giorni dopo, fino alla fine del ciclo.");
+  L.push("- Macchina occupata: posso rimandare un esercizio (o un superset intero, o farne solo una parte) in fondo alla seduta. Nell'export \"[fatto fuori ordine, dopo X]\" indica un rimandato: recupero e fatica possono essere diversi dal solito.");
+  L.push("- Alternative: ogni esercizio ha un elenco di macchine o attrezzi alternativi (unità: totale, per lato, manubrio singolo, pacco pesi). \"(alternativa a X)\" = fatto su un'altra macchina: è una variante a parte, i pesi non si convertono mai; la prima volta scelgo il carico puntando al massimo del range e la variante principale vale solo come indicazione.");
   L.push("", "LA MIA SCHEDA ATTUALE (al " + fmtDate(todayIso()) + ")");
   DAYS.forEach(d => {
     const p = PLAN[d]; L.push("Giorno " + d + (p.sub ? " – " + p.sub : ""));
     p.slots.forEach((sl, i) => {
-      const where = n => AVAIL[n] && AVAIL[n].length === 1 ? " [solo " + PLACES[AVAIL[n][0]] + "]" : "";
-      const names = sl.names.map(n => n + where(n));
+      const where = n => placesOf(n).length === 1 ? " [solo " + PLACES[placesOf(n)[0]] + "]" : "";
+      const names = sl.names.filter(n => !altMeta(n).hidden).map(n => n + where(n));
       L.push("- " + names[0] + (names.length > 1 ? " (alternative: " + names.slice(1).join("; ") + ")" : "") + " · " + sl.sets + " serie · " + sl.min + "–" + sl.max + " rip. · passo " + fmtNum(stepOf(sl, sl.names[0])) + " kg" + (sl.link && i < p.slots.length - 1 ? " · in superset col successivo" : ""));
     });
   });
@@ -2311,6 +2525,9 @@ function viewEdit(){
       it.warm && it.warm.length ? h("p", { class: "edit-warm" }, "Riscaldamento: " + it.warm.map(w => fmtNum(w.load) + " kg × " + w.reps).join(", ") + " ",
         h("button", { type: "button", class: "chip", onclick: () => { delete it.warm; render(); } }, "Togli")) : null,
       h("label", { class: "pfield wide", style: "margin-top:10px" }, h("span", { text: "Nota" }), h("input", { type: "text", value: it.note || "", maxlength: "120", onchange: e => { it.note = e.target.value.trim(); } })),
+      unit === "per lato" || unit === "totale" ? h("div", { class: "run-links unit-fix" }, h("button", { type: "button", class: "chip", onclick: () => {
+        const f = unit === "per lato" ? 0.5 : 2; scaleItem(it, f); render(); toast(f < 1 ? "Pesi divisi per 2 (ora per lato): tocca Salva" : "Pesi moltiplicati per 2 (ora totale): tocca Salva"); } },
+        unit === "per lato" ? "Questi pesi erano in totale: converti in per lato (÷2)" : "Questi pesi erano per lato: converti in totale (×2)")) : null,
       h("div", { class: "run-links", style: "margin-top:10px" }, h("button", { type: "button", class: "chip danger", onclick: () => { if (!confirm("Togliere " + nameParts(it.name).label + " da questa seduta?")) return; d.items.splice(i, 1); E.bad = {}; render(); } }, icon("trash"), "Togli esercizio")));
     view.append(card);
   });
@@ -2831,6 +3048,37 @@ function viewBiciImp(){
       render(); window.scrollTo(0, 0); toast(ui.bimpMsg); } }, icon("check"), nSel ? "Importa " + nSel + (nSel === 1 ? " uscita" : " uscite") : "Importa"))));
 }
 
+/* ---------- alternative: per ogni movimento (voce della scheda) le macchine o attrezzi possibili ---------- */
+function viewAlt(){
+  setDay(nextDay());
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Dati · Alternative" }), h("h2", { text: "Alternative" }),
+    h("p", { text: "Per ogni esercizio, le macchine o gli attrezzi con cui puoi sostituirlo. Ogni alternativa progredisce per conto suo: i pesi non vengono mai convertiti." })));
+  const seen = new Set(), uses = {}; state.sessions.forEach(s => s.items.forEach(i => { uses[i.name] = (uses[i.name] || 0) + 1; }));
+  DAYS.forEach(d => PLAN[d].slots.forEach(sl => {
+    const key = sl.names.slice().sort().join("|"); if (seen.has(key)) return; seen.add(key);
+    const days = DAYS.filter(x => PLAN[x].slots.some(s => s.names.some(n => sl.names.includes(n))));
+    const card = h("article", { class: "card alt-card" }, h("div", { class: "alt-head" }, h("b", { text: nameParts(sl.names[0]).label }), h("small", { text: "Giorni " + days.join(", ") })));
+    sl.names.forEach((n, k) => {
+      const m = altMeta(n), u = uses[n] || 0, pl = placesOf(n), set = patch => { ALTS.meta[n] = Object.assign({}, ALTS.meta[n], patch); saveAlts(); render(); };
+      card.append(h("div", { class: "alt-row" + (m.hidden ? " is-off" : "") },
+        h("div", { class: "alt-name" }, h("b", { text: nameParts(n).label }), h("small", { text: [nameParts(n).unit || "unità non indicata", k === 0 ? "principale" : null, u ? "usata " + u + (u === 1 ? " volta" : " volte") : "mai fatta"].filter(Boolean).join(" · ") })),
+        h("div", { class: "pgrid two" }, h("label", { class: "pfield" }, h("span", { text: "Attrezzo" }), h("input", { type: "text", maxlength: "40", value: m.tool || "", placeholder: "es. macchina, manubri", onchange: e => set({ tool: e.target.value.trim() }) })),
+          h("label", { class: "pfield" }, h("span", { text: "Passo (kg)" }), h("input", { type: "text", inputmode: "decimal", value: fmtNum(stepOf(sl, n)), onchange: e => { const v = num(e.target.value); if (v > 0) set({ step: v }); else { toast("Passo non valido"); render(); } } }))),
+        h("div", { class: "grips" }, Object.entries(PLACES).map(([pk, t]) => h("button", { type: "button", class: "chip" + (pl.includes(pk) ? " on" : ""), "aria-pressed": String(pl.includes(pk)),
+          onclick: () => { const np = pl.includes(pk) ? pl.filter(x => x !== pk) : pl.concat(pk); if (!np.length) return toast("Almeno una palestra"); set({ places: np }); } }, t)),
+          h("label", { class: "pcheck" }, h("input", { type: "checkbox", checked: !!m.hidden, onchange: e => set({ hidden: e.target.checked }) }), h("span", { text: "Nascondi" })),
+          !u && sl.names.length > 1 ? h("button", { type: "button", class: "chip danger", onclick: () => {
+            if (!confirm("Eliminare " + nameParts(n).label + " dalle alternative?")) return;
+            Object.values(PLAN).forEach(dd => dd.slots.forEach(s => { if (s.names.includes(n) && s.names.length > 1) s.names = s.names.filter(x => x !== n); })); savePlan(PLAN); delete ALTS.meta[n]; saveAlts(); render(); } }, icon("trash"), "Elimina") : null)));
+    });
+    card.append(ui.altNew === "p-" + sl.id ? altForm(sl, () => { ui.altNew = null; render(); toast("Alternativa aggiunta"); })
+      : h("button", { type: "button", class: "chip", onclick: () => { ui.altNew = "p-" + sl.id; ui.newAlt = null; render(); } }, icon("plus"), "Aggiungi alternativa"));
+    view.append(card);
+  }));
+  view.append(h("p", { class: "small", text: "Un'alternativa con storico non si può eliminare: puoi nasconderla. La prima della lista è la principale; in seduta, dopo averne usata un'altra, l'app ti chiede se renderla predefinita." }));
+  view.append(h("div", { class: "dock" }, h("div", {}, h("button", { class: "btn ghost", onclick: () => { ui.altNew = null; ui.tab = "data"; render(); window.scrollTo(0, 0); } }, "Indietro"))));
+}
+
 function render(){
   view.textContent = ""; renderNav();
   if (ui.tab === "next") viewNext();
@@ -2843,6 +3091,7 @@ function render(){
   else if (ui.tab === "bici") viewBici();
   else if (ui.tab === "biciimp") viewBiciImp();
   else if (ui.tab === "gpximp") viewGpxImp();
+  else if (ui.tab === "alt") viewAlt();
   else viewData();
 }
 
