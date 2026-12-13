@@ -817,7 +817,7 @@ function gripFromNote(i){
   i.grip = hit[1]; i.note = i.note.replace(hit[0], "").replace(/^[\s,;.·-]+|[\s,;.·-]+$/g, "").replace(/\s*([,;])\s*[,;]\s*/g, "$1 ").trim();
   return true;
 }
-const STEP = {"Alzate laterali manubri":1,"Alzate laterali al rack":1.25,"Pulldown Pure (totale)":5,"Leg press Pure Linear (totale)":10,"Leg press Pure Giubiasco (totale)":10,"Panca inclinata 45° bilanciere (totale)":2.5,"Incline chest press Pure (kg per lato)":2.5};
+const STEP = {"Alzate laterali manubri":1,"Alzate laterali al rack":2.5,"Pulldown Pure (totale)":5,"Leg press Pure Linear (totale)":10,"Leg press Pure Giubiasco (totale)":10,"Panca inclinata 45° bilanciere (totale)":2.5,"Incline chest press Pure (kg per lato)":2.5};
 const ALTDEF = {"Shoulder press manubri seduto (manubrio singolo)":{"tool":"manubri","step":2},"Leg press a pacco pesi / carrucola (pacco pesi)":{"tool":"macchina a pacco pesi","step":5},"Panca piana manubri (manubrio singolo)":{"tool":"manubri","step":2},"Rematore manubrio (manubrio singolo)":{"tool":"manubrio","step":2},"Reverse fly macchina (pacco pesi)":{"tool":"macchina a pacco pesi","step":5},"Reverse fly manubri su panca inclinata (manubrio singolo)":{"tool":"manubri","step":1},"Curl manubri (manubrio singolo)":{"tool":"manubri","step":2},"French press EZ (totale)":{"tool":"bilanciere EZ","step":2.5}};
 function altMeta(n){ const u = (typeof ALTS !== "undefined" && ALTS && ALTS.meta && ALTS.meta[n]) || {}; return Object.assign({}, ALTDEF[n] || {}, u); }
 function stepOf(sl, name){ return altMeta(name).step || STEP[name] || sl.step; }
