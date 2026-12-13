@@ -1,17 +1,14 @@
-const V = "palestra-v38";
-const FONTS = "palestra-fonts";
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
+const V = "palestra-v39";
+// font salvati nell'app: niente servizi esterni, funzionano offline
+const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "fonts/inter-var.woff2", "fonts/barlow-sc-500.woff2", "fonts/barlow-sc-600.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== FONTS).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const r = e.request; if (r.method !== "GET") return;
   const u = new URL(r.url);
   if (u.origin === location.origin) {
     // prima la rete (aggiornamenti immediati), poi la cache se sei offline
     e.respondWith(fetch(r.url, { cache: "no-cache", credentials: "same-origin" }).then(res => { const c = res.clone(); caches.open(V).then(ch => ch.put(r, c)); return res; }).catch(() => caches.match(r).then(m => m || caches.match("index.html"))));
-  } else if (u.hostname === "fonts.googleapis.com" || u.hostname === "fonts.gstatic.com") {
-    // font: dalla cache, cosi' il carattere resta anche offline
-    e.respondWith(caches.open(FONTS).then(ch => ch.match(r).then(m => m || fetch(r).then(res => { if (res.ok || res.type === "opaque") ch.put(r, res.clone()); return res; }))));
   }
 });
 // promemoria: il server manda una notifica vuota, qui chiedo quale promemoria mostrare
