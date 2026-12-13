@@ -775,6 +775,9 @@ nav button[aria-current="page"]{font-weight:600}
 .nn-arr{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--on-accent);font-size:20px!important}
 .set-goal{margin:-4px 0 10px;font:600 17px/1.35 var(--fd);color:var(--ink)}
 .alt-mus{margin:8px 0 4px}
+.imp-panel{display:flex;flex-direction:column;gap:8px}
+.imp-panel .small{margin:0 0 6px}
+.imp-msg{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--st-up-bg);color:var(--st-up);font-size:14px}
 .alt-mus select{font-size:14px;padding-left:8px;padding-right:22px;text-overflow:ellipsis}
 .row .when{min-width:0;overflow-wrap:anywhere}
 .kg-col{min-width:0;max-width:150px}
@@ -791,7 +794,7 @@ nav button[aria-current="page"]{font-weight:600}
 <div id="toast" role="status"></div>
 
 <script>
-const DEFAULT_PLAN = {"A":{"title":"Giorno A","sub":"Petto e gambe","slots":[{"id":"a1","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"a2","names":["Leg press Pure Linear (totale)","Leg press Pure Giubiasco (totale)"],"sets":4,"min":8,"max":10,"step":10,"grp":""},{"id":"a3","names":["Lat machine"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"a4","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)","Panca inclinata 45° bilanciere (totale)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"a5","names":["Leg curl seduto"],"sets":3,"min":10,"max":15,"step":2.5,"grp":"S2"},{"id":"a6","names":["Alzate laterali al rack","Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":1.25,"grp":"S2"},{"id":"a7","names":["Pushdown tricipiti al rack"],"sets":3,"min":10,"max":15,"step":2.5,"grp":"S3"},{"id":"a8","names":["Calf raise alla calf machine","Calf raise alla leg press"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}],"short":"Petto"},"B":{"title":"Giorno B","sub":"Schiena e catena posteriore","slots":[{"id":"b1","names":["Pulldown Pure (totale)","Pulldown Technogym","Lat machine"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"b2","names":["Hip thrust","Hip thrust a carrucola"],"sets":4,"min":8,"max":10,"step":5,"grp":""},{"id":"b3","names":["Low row al rack, triangolo","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa stretta"},{"id":"b4","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"b5","names":["Leg curl prono","Leg curl seduto"],"sets":3,"min":10,"max":15,"step":2.5,"grp":""},{"id":"b6","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b7","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b8","names":["Face pull / reverse fly"],"sets":2,"min":12,"max":20,"step":2.5,"grp":"S3"},{"id":"b9","names":["Total abdominal machine"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"}],"short":"Schiena"},"C":{"title":"Giorno C","sub":"Spalle, braccia e gambe","slots":[{"id":"c1","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"c2","names":["Leg press Pure Linear (totale)","Leg press Pure Giubiasco (totale)"],"sets":3,"min":10,"max":12,"step":10,"grp":""},{"id":"c3","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)","Panca inclinata 45° bilanciere (totale)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"c4","names":["Low row al rack, presa larga","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa larga"},{"id":"c5","names":["Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":1,"grp":""},{"id":"c6","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"c7","names":["Estensioni tricipiti sopra la testa"],"sets":3,"min":10,"max":15,"step":2,"grp":"S2"},{"id":"c8","names":["Leg extension"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"},{"id":"c9","names":["Calf raise alla leg press","Calf raise alla calf machine"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}],"short":"Spalle"}};
+const DEFAULT_PLAN = {"A":{"title":"Giorno A","sub":"Petto e gambe","slots":[{"id":"a1","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"a2","names":["Leg press Pure Linear (totale)","Leg press Pure Giubiasco (totale)"],"sets":4,"min":8,"max":10,"step":10,"grp":""},{"id":"a3","names":["Lat machine"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"a4","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)","Panca inclinata 45° bilanciere (totale)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"a5","names":["Leg curl seduto"],"sets":3,"min":10,"max":15,"step":2.5,"grp":"S2"},{"id":"a6","names":["Alzate laterali al rack","Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":1.25,"grp":"S2"},{"id":"a7","names":["Pushdown tricipiti al rack"],"sets":3,"min":10,"max":15,"step":2.5,"grp":"S3"},{"id":"a8","names":["Calf raise alla calf machine","Calf raise alla leg press"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}],"short":"Petto"},"B":{"title":"Giorno B","sub":"Schiena e catena posteriore","slots":[{"id":"b1","names":["Pulldown Pure (totale)","Pulldown Technogym","Lat machine"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"b2","names":["Hip thrust","Hip thrust a carrucola"],"sets":4,"min":8,"max":10,"step":5,"grp":""},{"id":"b3","names":["Low row al rack, triangolo","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa stretta"},{"id":"b4","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"b5","names":["Leg curl seduto","Leg curl prono"],"sets":3,"min":10,"max":15,"step":2.5,"grp":""},{"id":"b6","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b7","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b8","names":["Face pull / reverse fly"],"sets":2,"min":12,"max":20,"step":2.5,"grp":"S3"},{"id":"b9","names":["Total abdominal machine"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"}],"short":"Schiena"},"C":{"title":"Giorno C","sub":"Spalle, braccia e gambe","slots":[{"id":"c1","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"c2","names":["Leg press Pure Linear (totale)","Leg press Pure Giubiasco (totale)"],"sets":3,"min":10,"max":12,"step":10,"grp":""},{"id":"c3","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)","Panca inclinata 45° bilanciere (totale)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"c4","names":["Low row al rack, presa larga","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa larga"},{"id":"c5","names":["Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":1,"grp":""},{"id":"c6","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"c7","names":["Estensioni tricipiti sopra la testa"],"sets":3,"min":10,"max":15,"step":2,"grp":"S2"},{"id":"c8","names":["Leg extension"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"},{"id":"c9","names":["Calf raise alla leg press","Calf raise alla calf machine"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}],"short":"Spalle"}};
 /* nomi vecchi -> nomi uniformi (esercizio + macchina). Si applica da solo ai dati salvati e ai backup importati. */
 const RENAME = {"Chest press gialla (kg per lato)":"Chest press Pure (kg per lato)","A2 Chest press gialla (kg per lato)":"Chest press Pure (kg per lato)","Chest press presa stretta":"Chest press Technogym, presa stretta","Chest press presa normale":"Chest press Technogym, presa normale","Incline chest press":"Incline chest press Pure (kg per lato)","B2 Panca inclinata 30°":"Panca inclinata 30° manubri","A1 Panca inclinata 30°":"Panca inclinata 30° manubri","Pulldown gialla (totale)":"Pulldown Pure (totale)","Pulldown Pure Technogym":"Pulldown Pure (totale)","Pulldown machine":"Pulldown Technogym","B1 Lat machine":"Lat machine","A1 Low row cavo basso, triangolo":"Low row al rack, triangolo","A2 Low row cavo basso, presa larga":"Low row al rack, presa larga","Low row cavi":"Low row Technogym","Row Pure Technogym presa larga (kg per lato)":"Row Pure (kg per lato)","Row Pure Technogym presa stretta (kg per lato)":"Row Pure (kg per lato)","C1 Face pull / reverse fly":"Face pull / reverse fly","B1 Shoulder press gialla (kg per lato)":"Shoulder press Pure (kg per lato)","Shoulder press":"Shoulder press Technogym","C2 Alzate laterali ai cavi":"Alzate laterali al rack","Curl bilanciere":"Curl bilanciere dritto (totale)","B2 Curl bilanciere":"Curl bilanciere dritto (totale)","B1 Curl bilanciere":"Curl bilanciere dritto (totale)","C1 Pushdown tricipiti":"Pushdown tricipiti al rack","B2 Estensioni tricipiti sopra la testa":"Estensioni tricipiti sopra la testa","Leg press":"Leg press Pure Linear","C1 Leg curl":"Leg curl seduto","C1 Leg extension":"Leg extension","Calf raise (calf machine)":"Calf raise alla calf machine","Calf raise sulla leg press (subito dopo)":"Calf raise alla leg press","C2 Total Abdominal Machine":"Total abdominal machine","Chest press a cavi, presa normale":"Chest press Technogym, presa normale","Chest press a cavi, presa stretta":"Chest press Technogym, presa stretta","Pulldown a cavi":"Pulldown Technogym","Low row a cavi":"Low row Technogym","Shoulder press a cavi":"Shoulder press Technogym","Low row al cavo, triangolo":"Low row al rack, triangolo","Low row al cavo, presa larga":"Low row al rack, presa larga","Alzate laterali al cavo":"Alzate laterali al rack","Pushdown tricipiti al cavo":"Pushdown tricipiti al rack","Pulldown al cavo":"Pulldown al rack","Lat machine presa neutra (barra corta)":"Lat machine","Row Pure, presa stretta (kg per lato)":"Row Pure (kg per lato)","Row Pure, presa larga (kg per lato)":"Row Pure (kg per lato)","Incline chest press Pure":"Incline chest press Pure (kg per lato)"};
 /* correzioni puntuali per data (seduta del 20.11: shoulder press a cavi, curl con bilanciere dritto) */
@@ -866,6 +869,13 @@ function planFix29(p){
   return p;
 }
 const PLANFIX_KEY = "registro-palestra-planfix";
+/* v42: nel giorno B il Leg curl seduto diventa la variante principale, il prono resta come alternativa (storico separato) */
+function planFix30(p){
+  const sl = p.B && p.B.slots.find(s => s.names.includes("Leg curl prono") && s.names.includes("Leg curl seduto"));
+  if (!sl) return p;
+  sl.names = ["Leg curl seduto"].concat(sl.names.filter(n => n !== "Leg curl seduto"));
+  return p;
+}
 /* alternative precaricate: aggiunte a ogni voce della scheda che contiene l'esercizio indicato (una volta sola) */
 const ALTPRE = [["Shoulder press Pure (kg per lato)", ["Shoulder press manubri seduto (manubrio singolo)"]], ["Leg press Pure Linear (totale)", ["Leg press a pacco pesi / carrucola (pacco pesi)"]],
   ["Chest press Pure (kg per lato)", ["Panca piana manubri (manubrio singolo)"]], ["Row Pure (kg per lato)", ["Rematore manubrio (manubrio singolo)"]],
@@ -874,9 +884,11 @@ const ALTPRE = [["Shoulder press Pure (kg per lato)", ["Shoulder press manubri s
 function altPreload(p){ Object.values(p).forEach(d => d.slots.forEach(sl => ALTPRE.forEach(([k, add]) => { if (sl.names.includes(k)) add.forEach(n => { if (!sl.names.includes(n)) sl.names.push(n); }); }))); return p; }
 const ALTFIX_KEY = "registro-palestra-altfix";
 function loadPlan(){ try { const p = JSON.parse(localStorage.getItem(PLAN_KEY) || "null"); if (validPlan(p)){ fixPlanNames(p);
-  if (localStorage.getItem(PLANFIX_KEY) !== "29"){ planFix29(p); localStorage.setItem(PLAN_KEY, JSON.stringify(p)); localStorage.setItem(PLANFIX_KEY, "29"); }
+  const pf = localStorage.getItem(PLANFIX_KEY);
+  if (pf !== "29" && pf !== "30") planFix29(p);
+  if (pf !== "30"){ planFix30(p); localStorage.setItem(PLAN_KEY, JSON.stringify(p)); localStorage.setItem(PLANFIX_KEY, "30"); }
   if (localStorage.getItem(ALTFIX_KEY) !== "1"){ altPreload(p); localStorage.setItem(PLAN_KEY, JSON.stringify(p)); localStorage.setItem(ALTFIX_KEY, "1"); }
-  return p; } localStorage.setItem(PLANFIX_KEY, "29"); localStorage.setItem(ALTFIX_KEY, "1"); } catch (e) {} return altPreload(clone(DEFAULT_PLAN)); }
+  return p; } localStorage.setItem(PLANFIX_KEY, "30"); localStorage.setItem(ALTFIX_KEY, "1"); } catch (e) {} return altPreload(clone(DEFAULT_PLAN)); }
 let PLAN = loadPlan();
 /* alternative: attrezzo, palestre, passo, nascosta (meta) e variante predefinita per voce e palestra (def) */
 const ALTS_KEY = "registro-palestra-alt";
@@ -904,6 +916,10 @@ function lastItem(day, name){
 }
 /* sedi: alcune macchine ci sono solo in una delle due palestre */
 const PLACES = { B: "Bellinzona", G: "Giubiasco" };
+/* v42: il seduto diventa la predefinita del giorno B in tutte e due le palestre (altrimenti si riprenderebbe l'ultima usata, il prono) */
+function curlDef(p){ const sl = p.B && p.B.slots.find(s => s.names[0] === "Leg curl seduto" && s.names.includes("Leg curl prono")); if (!sl) return;
+  ALTS.def[sl.id] = Object.assign({}, ALTS.def[sl.id]); Object.keys(PLACES).forEach(pl => { ALTS.def[sl.id][pl] = "Leg curl seduto"; }); saveAlts(); }
+try { if (localStorage.getItem("registro-palestra-curlfix") !== "1"){ curlDef(PLAN); localStorage.setItem("registro-palestra-curlfix", "1"); } } catch (e) {}
 const AVAIL = {"Leg press Pure Linear (totale)":["B"],"Leg press Pure Giubiasco (totale)":["G"],"Curl bilanciere dritto (totale)":["B"],"Shoulder press Pure (kg per lato)":["B"],"Chest press Pure (kg per lato)":["B"],"Pulldown Pure (totale)":["B"],"Pulldown Technogym":["B"],"Hip thrust":["B"],"Hip thrust a carrucola":["G"],"Row Pure (kg per lato)":["B"],"Low row Pure (kg per lato)":["B"],"Leg curl prono":["B"],"Panca inclinata 45° bilanciere (totale)":["G"]};
 /* variante proposta la prima volta in una sede (poi vale l'ultima usata li') */
 const PREFER = { G: ["Alzate laterali manubri"] };
@@ -1002,12 +1018,15 @@ function compareIn(it, s, list){
   const ref = otherVariant(it.name, it.grip, list);
   return { p: null, ref, c: { k: "new", t: ref ? "Nuova variante" : "Prima volta" } };
 }
+/* voci passate a una nuova variante principale: finché non la fai in quel giorno, le sedute di altri giorni sono solo indicative */
+const FRESH = { B: ["Leg curl seduto"] };
 /* obiettivo della prossima seduta (doppia progressione, per variante e per giorno) */
 function target(slot, day, name, grip){
   if (GRIPS[name] && !grip) grip = defaultGrip(name, day, slot);
   const list = sortedSessions(), p = prevFor(name, grip, day, list);
   const all = () => Array(slot.sets).fill(slot.min);
   if (!p) return START[name] ? { kind: "start", load: START[name], reps: slot.min, perSet: all(), max: slot.max } : { kind: "none", ref: otherVariant(name, grip, list), max: slot.max };
+  if (!p.sameDay && (FRESH[day] || []).includes(name)) return { kind: "none", ref: { s: p.s, it: p.it }, refDay: p.s.day, max: slot.max };
   const it = p.it, w = workOf(it), step = stepOf(slot, name);
   if (!w.reps.length) return { kind: "none" };
   const mn = Math.min(...w.reps), fit = r => Math.min(slot.max, Math.max(slot.min, r));
@@ -1487,7 +1506,7 @@ function autoRems(Mx, Bx, today){
 /* --- dashboard dello Storico: solo calcoli di lettura, non cambia la logica degli allenamenti --- */
 /* gruppi muscolari: [chiave, nome, fascia consigliata predefinita in serie a settimana] (modificabile in Dati → Fasce consigliate) */
 const MUSCLES = [["petto", "Petto", 10, 15], ["schiena", "Schiena", 10, 15], ["quad", "Quadricipiti", 10, 15], ["femorali", "Femorali", 6, 10], ["glutei", "Glutei", 6, 10],
-  ["spalle", "Spalle", 10, 16], ["bicipiti", "Bicipiti", 6, 10], ["tricipiti", "Tricipiti", 6, 10], ["polpacci", "Polpacci", 6, 10], ["core", "Core", 2, 6]];
+  ["spalle", "Spalle", 10, 16], ["bicipiti", "Bicipiti", 10, 16], ["tricipiti", "Tricipiti", 10, 16], ["polpacci", "Polpacci", 6, 10], ["core", "Core", 2, 6]];
 const MUSK = Object.fromEntries(MUSCLES.map(m => [m[0], m]));
 /* movimenti: gruppo principale (conta 1 serie) e secondari (0,5) */
 const MOVES = {
@@ -1634,6 +1653,31 @@ function dashSummary(all, rides, mlist, F, R){
     gymMin: gm(cur), gymMinPrev: gm(prev), bikeMin: bm(rc), bikeMinPrev: bm(rp), rides: rc.length, ridesPrev: rp.length,
     waist: mChange(mlist, ["vo", "vs"], R.from, R.to), waistPrev: mChange(mlist, ["vo", "vs"], R.prevFrom, R.prevTo),
     weight: wc ? wc.d : null, weightAvg: wc ? wc.avg : null, weightPrev: wp ? wp.d : null };
+}
+/* backup: impostazioni presenti nel file; una voce assente lascia invariato il valore attuale */
+function pickPrefs(p){
+  const o = {}, obj = x => x && typeof x === "object" && !Array.isArray(x);
+  if (!obj(p)) return o;
+  if (obj(p.bands)){ const b = {}; for (const k in p.bands){ const v = p.bands[k]; if (MUSK[k] && Array.isArray(v) && +v[0] >= 0 && +v[1] >= +v[0]) b[k] = [+v[0], +v[1]]; } o.bands = b; }
+  if (obj(p.alts)) o.alts = { meta: obj(p.alts.meta) ? p.alts.meta : {}, def: obj(p.alts.def) ? p.alts.def : {}, mg: obj(p.alts.mg) ? p.alts.mg : {} };
+  if (obj(p.rem) && Array.isArray(p.rem.reminders)) o.rem = p.rem.reminders.filter(r => obj(r) && typeof r.id === "string" && typeof r.text === "string");
+  if (Number.isFinite(p.perWeek) && p.perWeek >= 1 && p.perWeek <= 7) o.perWeek = Math.round(p.perWeek);
+  return o;
+}
+/* unisci: aggiunge solo ciò che manca (sedute: stessa data e giorno; bici: stessa data e inizio ±5 min; misure: stessa data) */
+function mergeData(cur, d){
+  const key = s => s.date + "|" + s.day, have = new Set(cur.sessions.map(key)), dup = { s: 0, b: 0, m: 0 }, S = [], R = [], Mz = [];
+  (d.sessions || []).forEach(s => { if (have.has(key(s))) dup.s++; else { have.add(key(s)); S.push(s); } });
+  const rides = cur.rides.slice();
+  ((d.bici && d.bici.list) || []).filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.dur > 0).forEach(r => { if (isDup(r, rides)) dup.b++; else { rides.push(r); R.push(r); } });
+  const md = new Set(cur.mis.map(m => m.date));
+  ((d.misure && d.misure.list) || []).filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.date)).forEach(m => { if (md.has(m.date)) dup.m++; else { md.add(m.date); Mz.push(m); } });
+  return { sessions: S, rides: R, mis: Mz, dup };
+}
+function mergeTxt(m){
+  const n = (x, a, b) => x + " " + (x === 1 ? a : b);
+  return "Aggiunte " + n(m.sessions.length, "seduta", "sedute") + ", " + n(m.rides.length, "uscita", "uscite") + ", " + n(m.mis.length, "misura", "misure") +
+    "; già presenti " + n(m.dup.s, "seduta", "sedute") + ", " + n(m.dup.b, "uscita", "uscite") + ", " + n(m.dup.m, "misura", "misure") + ".";
 }
 /*DASH_END*/
 /* il ciclo continua dalla seduta fatta per ultima (A → B → C → A) */
@@ -1814,7 +1858,7 @@ function viewNext(){
     const foot = h("div", { class: "ex-foot" });
     if (t.last) foot.append(h("div", {}, "Ultima ", h("b", { text: shortDate(t.last.date) }), t.last.day !== day ? " (giorno " + t.last.day + ")" : "", " · " + fmtNum(t.last.load) + " kg  ", repsEl(t.last.work),
       t.last.extra.length ? " + extra " + t.last.extra.map(x => "S" + x.n + " " + fmtNum(x.load) + "×" + x.reps).join(", ") : ""));
-    if (t.ref) foot.append(h("div", { class: "ref-note" }, "Altra variante, solo indicativo: ", h("b", { text: nameParts(t.ref.it.name).label + (t.ref.it.grip ? " · " + t.ref.it.grip : "") }), " · " + fmtNum(workOf(t.ref.it).load) + " kg × " + t.ref.it.reps.join("·") + " (" + shortDate(t.ref.s.date) + ")"));
+    if (t.ref) foot.append(h("div", { class: "ref-note" }, t.refDay ? "Dal giorno " + t.refDay + ", solo indicativo: " : "Altra variante, solo indicativo: ", h("b", { text: nameParts(t.ref.it.name).label + (t.ref.it.grip ? " · " + t.ref.it.grip : "") }), " · " + fmtNum(workOf(t.ref.it).load) + " kg × " + t.ref.it.reps.join("·") + " (" + shortDate(t.ref.s.date) + ")"));
     if (LOADNOTE[name]) foot.append(h("div", { text: LOADNOTE[name] }));
     if (t.load && plateInfo(name, t.load)){ const pi = plateInfo(name, t.load); foot.append(h("div", {}, "Carica per lato ", h("b", { text: fmtNum(pi.side) + " kg" }), pi.discs ? " (" + pi.discs + ")" : "", " · totale " + fmtNum(pi.total) + " kg")); }
     if (setupText(ui.place, name)) foot.append(h("div", {}, "Regolazioni: ", h("b", { text: setupText(ui.place, name) })));
@@ -2233,15 +2277,79 @@ function viewSedList(){
     view.append(card);
   });
 }
+/* backup completo: dati + impostazioni (niente foto) */
+function backupData(){
+  const rem = ui.rem || loadRem();
+  return { sessions: sortedSessions(), plan: PLAN, setup: SETUP, misure: { list: M.list, set: M.set }, bici: { list: B.list, set: B.set, codes: B.codes, routes: B.routes },
+    prefs: { bands: loadBands(), alts: ALTS, rem: { reminders: rem.reminders }, perWeek: DF.perWeek || 3 } };
+}
+function applyPrefs(pr){
+  if (pr.bands) saveBands(pr.bands);
+  if (pr.alts){ ALTS.meta = pr.alts.meta; ALTS.def = pr.alts.def; ALTS.mg = pr.alts.mg; saveAlts(); }
+  if (pr.rem){ ui.rem = ui.rem || loadRem(); ui.rem.reminders = pr.rem; ui.rem.autoSent = ""; saveRemLocal(); ui.remDirty = false; syncAuto(); }
+  if (pr.perWeek){ DF.perWeek = pr.perWeek; saveDash(); }
+}
+const UNDO_KEY = "registro-palestra-annulla-import";
+function snapshot(){ try { localStorage.setItem(UNDO_KEY, JSON.stringify({ at: new Date().toISOString(), data: backupData() })); return true; } catch (e) { return false; } }
+function undoInfo(){ try { const u = JSON.parse(localStorage.getItem(UNDO_KEY) || "null"); return u && u.data && Array.isArray(u.data.sessions) ? u : null; } catch (e) { return null; } }
+function parseBackup(text){
+  const d = JSON.parse(text);
+  if (!d || !Array.isArray(d.sessions) || !d.sessions.every(s => s && s.date && s.day && Array.isArray(s.items))) throw new Error("formato");
+  return d;
+}
+function doImport(mode){
+  let d; try { d = parseBackup(ui.impText); } catch (e) { toast("Backup non valido"); return; }
+  if (mode === "replace" && state.sessions.length && !confirm("Sostituire tutto (sedute, scheda, misure, bici e impostazioni) con il contenuto del file? Potrai tornare indietro con «Annulla ultimo import».")) return;
+  if (!snapshot() && !confirm("Non riesco a salvare la copia per annullare (spazio pieno). Importare lo stesso?")) return;
+  if (mode === "replace") replaceAll(d, !d.prefs);
+  else {
+    migrateNames(d.sessions);
+    const m = mergeData({ sessions: state.sessions, rides: B.list, mis: M.list }, d);
+    if (m.sessions.length){ state.sessions = state.sessions.concat(m.sessions); persist(); }
+    if (m.rides.length){ B.list = B.list.concat(m.rides); saveB(); }
+    if (m.mis.length){ M.list = M.list.concat(m.mis); saveM(); }
+    ui.impMsg = mergeTxt(m);
+  }
+  ui.impText = null; ui.impName = null; render();
+}
+/* sostituisci tutto; old = backup di prima della v42 (senza impostazioni): aggiorno la scheda come all'avvio */
+function replaceAll(d, old){
+  migrateNames(d.sessions);
+  const plan = validPlan(d.plan) ? fixPlanNames(d.plan) : null;
+  if (plan){ if (old) planFix30(plan); savePlan(plan); if (old) curlDef(plan); }
+  if (d.setup && typeof d.setup === "object" && !Array.isArray(d.setup)){ SETUP = d.setup; saveSetup(); }
+  if (d.misure && Array.isArray(d.misure.list)){ M.list = d.misure.list.filter(m => m && /^d{4}-d{2}-d{2}$/.test(m.date)); if (d.misure.set) M.set = Object.assign({ circ: 14, photo: 28 }, d.misure.set); saveM(); }
+  if (d.bici && Array.isArray(d.bici.list)){ B.list = d.bici.list.filter(r => r && /^d{4}-d{2}-d{2}$/.test(r.date) && r.dur > 0); B.set = Object.assign({}, BIKE_SET, d.bici.set || {}); B.codes = Array.isArray(d.bici.codes) ? d.bici.codes : []; if (d.bici.routes && typeof d.bici.routes === "object") B.routes = d.bici.routes; saveB(); }
+  applyPrefs(pickPrefs(d.prefs));
+  state.sessions = d.sessions; persist();
+  ui.impMsg = "Sostituito tutto: " + d.sessions.length + " sedute" + (plan ? ", scheda" : "") + (d.misure ? ", misure" : "") + (d.bici ? ", bici" : "") + (d.prefs ? " e impostazioni" : "") + ".";
+  ui.day = null;
+}
+function undoImport(){
+  const u = undoInfo(); if (!u) return;
+  if (!confirm("Tornare ai dati com'erano prima dell'ultimo import (" + fmtDate(u.at.slice(0, 10)) + " " + u.at.slice(11, 16) + ")?")) return;
+  replaceAll(u.data, false); localStorage.removeItem(UNDO_KEY); ui.impMsg = "Import annullato: dati di prima ripristinati."; render();
+}
 function viewData(){
   setDay(nextDay());
-  const json = JSON.stringify({ sessions: sortedSessions(), plan: PLAN, setup: SETUP, misure: { list: M.list, set: M.set }, bici: { list: B.list, set: B.set, codes: B.codes, routes: B.routes } });
+  const json = JSON.stringify(backupData());
   const out = h("textarea", { id: "exp", readonly: true, "aria-label": "Backup", value: json });
-  const inp = h("textarea", { id: "imp", placeholder: "Incolla qui un backup per ripristinarlo", "aria-label": "Testo del backup da ripristinare" });
-  const file = h("input", { type: "file", accept: ".json,application/json,text/plain", hidden: true, onchange: async e => {
+  const inp = h("textarea", { id: "imp", placeholder: "Incolla qui il testo di un backup", "aria-label": "Testo del backup da importare" });
+  const pick = (text, name) => { try { parseBackup(text); } catch (e) { toast("Backup non valido"); return; } ui.impText = text; ui.impName = name; ui.impMsg = null; render(); };
+  const file = h("input", { type: "file", accept: ".json,.txt,application/json,text/plain", hidden: true, onchange: async e => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
-    try { restoreBackup(await f.text()); } catch (err) { toast("File non leggibile"); }
+    try { pick(await f.text(), f.name); } catch (err) { toast("File non leggibile"); }
   }});
+  let impPanel = null;
+  if (ui.impText){ let d = null; try { d = parseBackup(ui.impText); } catch (e) {}
+    if (d){ const nb = d.bici && Array.isArray(d.bici.list) ? d.bici.list.length : 0, nm = d.misure && Array.isArray(d.misure.list) ? d.misure.list.length : 0;
+      impPanel = h("div", { class: "card imp-panel" }, h("b", { text: ui.impName || "Backup" }), h("p", { class: "small", text: d.sessions.length + " sedute, " + nb + " uscite bici, " + nm + " misure" + (d.prefs ? ", impostazioni" : "") + "." }),
+        h("button", { class: "btn", onclick: () => doImport("merge") }, icon("plus"), "Unisci"),
+        h("p", { class: "small", text: "Aggiunge solo sedute, uscite e misure che mancano. Scheda e impostazioni restano come sono." }),
+        h("button", { class: "btn ghost", onclick: () => doImport("replace") }, icon("upl"), "Sostituisci tutto"),
+        h("p", { class: "small", text: "Prende tutto dal file: sedute, scheda, misure, bici e impostazioni." }),
+        h("button", { type: "button", class: "chip", onclick: () => { ui.impText = null; ui.impName = null; render(); } }, "Annulla")); } }
+  const und = undoInfo();
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Dati" }), h("h2", { text: "Scheda e backup" })),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "La tua scheda" }), h("p", { text: DAYS.map(d => d + " " + shortOf(d) + " (" + PLAN[d].slots.length + ")").join(" · ") })),
       h("button", { class: "btn", onclick: openPlanEditor }, icon("log"), "Modifica scheda")),
@@ -2264,28 +2372,17 @@ function viewData(){
     h("h3", { text: "Foto delle misure" }),
     h("p", { class: "small", text: "Le foto non sono nel backup qui sopra: restano solo sul telefono. Per conservarle o spostarle usa un file a parte. Ultimo backup foto: " + lastExpTxt() + "." }),
     (() => { const imp = importPhotosEl(); return h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: exportPhotos }, icon("down"), "Esporta foto"), h("button", { class: "btn ghost", onclick: () => imp.click() }, icon("upl"), "Importa foto"), imp); })(),
-    h("h3", { text: "Ripristina" }),
-    h("p", { class: "small", text: "Sostituisce le sedute attuali con quelle del backup." }),
-    h("div", { class: "actions" }, h("button", { class: "btn ghost full", onclick: () => file.click() }, icon("upl"), "Importa file di backup")),
+    h("h3", { text: "Importa" }),
+    h("p", { class: "small", text: "Da un file di backup (.json o .txt) o dal testo incollato. Prima di importare l'app salva una copia dei dati attuali." }),
+    ui.impMsg ? h("p", { class: "imp-msg", role: "status" }, icon("check"), ui.impMsg) : null,
+    impPanel || h("div", { class: "actions" }, h("button", { class: "btn ghost full", onclick: () => file.click() }, icon("upl"), "Importa da file")),
     file,
+    und ? h("button", { type: "button", class: "chip", onclick: undoImport }, "Annulla ultimo import (" + fmtDate(und.at.slice(0, 10)) + " " + und.at.slice(11, 16) + ")") : null,
     h("details", { style: "margin-top:16px" }, h("summary", { class: "small", style: "cursor:pointer", text: "Incolla o copia il testo del backup" }),
       h("div", { style: "display:flex;flex-direction:column;gap:8px;margin-top:8px" }, inp,
-        h("button", { class: "btn ghost", onclick: () => restoreBackup(inp.value) }, "Ripristina dal testo"), out)));
+        h("button", { class: "btn ghost", onclick: () => { pick(inp.value, "Testo incollato"); window.scrollTo(0, 0); } }, "Usa questo testo"), out)));
 }
-function restoreBackup(text){
-  try {
-    const d = JSON.parse(text);
-    if (!d || !Array.isArray(d.sessions) || !d.sessions.every(s => s.date && s.day && Array.isArray(s.items))) throw new Error("formato");
-    migrateNames(d.sessions);
-    const plan = validPlan(d.plan) ? fixPlanNames(d.plan) : null;
-    if (state.sessions.length && !confirm("Sostituire le " + state.sessions.length + " sedute attuali con le " + d.sessions.length + " del backup" + (plan ? " (scheda compresa)" : "") + "?")) return;
-    if (plan) savePlan(plan);
-    if (d.setup && typeof d.setup === "object" && !Array.isArray(d.setup)){ SETUP = d.setup; saveSetup(); }
-    if (d.misure && Array.isArray(d.misure.list)){ M.list = d.misure.list.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.date)); if (d.misure.set) M.set = Object.assign({ circ: 14, photo: 28 }, d.misure.set); saveM(); }
-    if (d.bici && Array.isArray(d.bici.list)){ B.list = d.bici.list.filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.dur > 0); B.set = Object.assign({}, BIKE_SET, d.bici.set || {}); B.codes = Array.isArray(d.bici.codes) ? d.bici.codes : []; B.routes = d.bici.routes && typeof d.bici.routes === "object" ? d.bici.routes : {}; saveB(); }
-    state.sessions = d.sessions; persist(); toast("Backup ripristinato: " + d.sessions.length + " sedute" + (plan ? " e scheda" : "")); ui.day = null; ui.tab = "next"; render();
-  } catch (e) { toast("Backup non valido"); }
-}
+function restoreBackup(text){ try { parseBackup(text); } catch (e) { toast("Backup non valido"); return; } ui.impText = text; doImport("replace"); }
 function sessionsCount(){ return state.sessions.length ? state.sessions.length + " sedute registrate dal " + fmtDate(sortedSessions()[0].date) + "." : "Nessuna seduta registrata."; }
 async function copyText(text){
   try { await navigator.clipboard.writeText(text); toast("Copiato"); }
@@ -2458,7 +2555,7 @@ function viewRun(){
       setupEl(run.place || "B", e.name),
       h("div", { class: "goal" }, t.kind === "none" ? h("b", { text: "Prima volta: scegli il carico, punta al massimo del range (" + sl.max + " rip.)" }) : [h("span", { text: "Obiettivo" }), h("b", { text: targetTxt(t, sl) }), plateInfo(e.name, t.load) ? h("span", { text: "(" + plateInfo(e.name, t.load).main.toLowerCase() + ")" }) : null], h("span", { text: (sl.planned || sl.sets) + " serie · " + sl.min + "–" + sl.max + " rip." })),
       infoEl(MAXNOTE, "Come scegliere le ripetizioni"),
-      t.kind === "none" && t.ref ? h("p", { class: "loadnote", text: "Solo indicativo, altra variante: " + nameParts(t.ref.it.name).label + " · " + fmtNum(workOf(t.ref.it).load) + " kg × " + workOf(t.ref.it).reps.join("·") + " (" + shortDate(t.ref.s.date) + "). I pesi non si convertono: è una variante a parte." }) : null,
+      t.kind === "none" && t.ref ? h("p", { class: "loadnote", text: (t.refDay ? "Solo indicativo, dal giorno " + t.refDay + ": " : "Solo indicativo, altra variante: ") + nameParts(t.ref.it.name).label + " · " + fmtNum(workOf(t.ref.it).load) + " kg × " + workOf(t.ref.it).reps.join("·") + " (" + shortDate(t.ref.s.date) + "). I pesi non si convertono: è una variante a parte." }) : null,
       LOADNOTE[e.name] ? h("p", { class: "loadnote", text: LOADNOTE[e.name] }) : null,
       setList(sl, e, t), overHint(sl, e, g), setAdj(sl, e), runTools(it, g));
     const prev = e.sets[e.sets.length - 1], unit = nameParts(e.name).unit;
