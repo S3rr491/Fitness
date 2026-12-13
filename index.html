@@ -438,6 +438,8 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .per-set span{padding:4px 10px;border-radius:10px;background:var(--surface-2);font-size:14px;color:var(--ink-2)}
 .per-set b{font-weight:500;color:var(--ink)}
 .per-set .per-max{background:var(--tint);color:var(--on-tint)}
+.per-set .xr{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.xr-note{flex-basis:100%;margin:2px 0 0;font-size:13px;color:var(--accent)}
 .per-set .per-max b{color:var(--on-tint)}
 .per-set.none{display:block;font-size:14px;color:var(--ink-2)}
 .max-note{margin:8px 0 0;font-size:13px;line-height:1.4;color:var(--muted)}
@@ -1014,8 +1016,23 @@ function target(slot, day, name, grip){
   /* minimo per serie = ripetizioni fatte in quella serie l'ultima volta + 1 (serie mancanti: la peggiore + 1), tra minimo e massimo del range */
   const per = () => Array.from({ length: slot.sets }, (_, k) => fit((w.reps[k] != null ? w.reps[k] : mn) + 1));
   const T = (kind, load, perSet, x) => Object.assign(base, { kind, load, perSet, reps: Math.min(...perSet), max: slot.max }, x || {});
+  /* riferimento da un altro giorno: la stessa variante fatta dopo, in un altro giorno, allo stesso peso di lavoro o superiore e con più ripetizioni.
+     Sulle prime N serie (N = serie di lavoro di quella seduta) il minimo è il più alto tra la regola dello stesso giorno e le ripetizioni fatte lì
+     (limitate al massimo del range di oggi). Il peso non sale mai per questa regola. */
+  const xday = t => {
+    if (!p.sameDay) return t;
+    const occ = occurrences(vkeyOf(name, grip), list).filter(o => o.s.day !== day && o.s.date > p.s.date), o = occ[occ.length - 1];
+    if (!o) return t;
+    const ow = workOf(o.it); if (!ow.reps.length || ow.pyramid || ow.load < w.load) return t;
+    const n = Math.min(ow.reps.length, w.reps.length); let d = 0; for (let k = 0; k < n; k++) d += ow.reps[k] - w.reps[k];
+    if (d <= 0) return t;
+    const ps = t.perSet.slice(), src = [];
+    for (let k = 0; k < Math.min(ow.reps.length, ps.length); k++){ const v = Math.min(slot.max, ow.reps[k]); if (v > ps[k]){ ps[k] = v; src[k] = ow.reps[k]; } }
+    if (!src.some(x => x != null)) return t;
+    return Object.assign(t, { perSet: ps, reps: Math.min(...ps), xref: { day: o.s.day, date: o.s.date, load: ow.load, reps: ow.reps, sets: src }, nearUp: ps.every(r => r >= slot.max) });
+  };
   if (w.pyramid) return T("complete", w.load, all(), { pyramid: true });
-  if (p.sameDay && w.sets < slot.sets) return T("complete", w.load, per());
+  if (p.sameDay && w.sets < slot.sets) return xday(T("complete", w.load, per()));
   if (p.sameDay && mn < slot.min && p.before){
     const wb = workOf(p.before.it);
     if (wb.reps.length && Math.min(...wb.reps) < slot.min) return T("down", Math.max(0, round2(w.load - step)), all(), { heavy: true });
@@ -1024,10 +1041,18 @@ function target(slot, day, name, grip){
   /* sforzo basso: tutte le serie almeno a metà range e tutte "facile" o "medio" → si sale già */
   const half = slot.min + (slot.max - slot.min) / 2, ef = w.idx.map(k => eff[k] || 0);
   if (w.reps.every(r => r >= half) && ef.length && ef.every(x => x === 1 || x === 2)) return T("up", round2(w.load + step), all(), { easy: true });
-  return T("hold", w.load, per(), { low: mn < slot.min });
+  return xday(T("hold", w.load, per(), { low: mn < slot.min }));
+}
+/* fonte di un minimo preso da un altro giorno: "da seduta C del 11.12: 200 × 11" */
+function xrefTxt(t, k){ const x = t && t.xref; if (!x || x.sets[k] == null) return ""; return "da seduta " + x.day + " del " + x.date.slice(8, 10) + "." + x.date.slice(5, 7) + ": " + fmtNum(x.load) + " × " + x.sets[k]; }
+/* riassunto per la scheda: "S1–S3 da seduta C del 11.12: 200 × 11·11·11" */
+function xrefSum(t){
+  const x = t && t.xref; if (!x) return "";
+  const ks = x.sets.map((v, k) => v != null ? k : -1).filter(k => k >= 0), lab = ks.length > 1 && ks[ks.length - 1] - ks[0] === ks.length - 1 ? "S" + (ks[0] + 1) + "–S" + (ks[ks.length - 1] + 1) : ks.map(k => "S" + (k + 1)).join(", ");
+  return lab + " da seduta " + x.day + " del " + x.date.slice(8, 10) + "." + x.date.slice(5, 7) + ": " + fmtNum(x.load) + " × " + ks.map(k => x.sets[k]).join("·") + (t.nearUp ? " · probabile salita alla prossima" : "");
 }
 /* testo dell'obiettivo: "25 kg · S1 almeno 7 · … · massimo 10" */
-function targetTxt(t, slot){ if (!t || !t.perSet) return ""; return fmtNum(t.load) + " kg · " + t.perSet.map((r, k) => "S" + (k + 1) + " almeno " + r).join(" · ") + " · massimo " + slot.max; }
+function targetTxt(t, slot){ if (!t || !t.perSet) return ""; return fmtNum(t.load) + " kg · " + t.perSet.map((r, k) => "S" + (k + 1) + " almeno " + r).join(" · ") + " · massimo " + slot.max + (t.xref ? " (" + xrefSum(t) + ")" : ""); }
 const MAXNOTE = "Fai tutte le ripetizioni che riesci fino al massimo, fermandoti quando te ne restano 1–2. Il minimo è solo da battere, non un limite.";
 /* campo ripetizioni nella seduta guidata: precompilato col massimo del range */
 function prefillReps(t, slot, prev){ return t.kind === "none" && prev ? prev.reps : slot.max; }
@@ -1797,8 +1822,8 @@ function viewNext(){
     if (t.last && t.last.note && !t.last.extra.length) foot.append(h("div", { text: t.last.note }));
     foot.append(...hints(sl, t));
     foot.append(h("div", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rep" + (namesAt(sl, ui.place).length > 1 ? " · in alternativa: " + namesAt(sl, ui.place).filter(n => n !== name).map(n => nameParts(n).label).join(", ") : "") }));
-    const perEl = t.perSet ? h("div", { class: "per-set", "aria-label": targetTxt(t, sl) }, t.perSet.map((r, k) => h("span", {}, "S" + (k + 1) + " ", h("b", { text: "almeno " + r }))),
-      h("span", { class: "per-max" }, "massimo ", h("b", { text: String(sl.max) }))) : h("p", { class: "per-set none", text: "Punta al massimo del range: " + sl.max + " rip." });
+    const perEl = t.perSet ? h("div", { class: "per-set", "aria-label": targetTxt(t, sl) }, t.perSet.map((r, k) => h("span", { class: xrefTxt(t, k) ? "xr" : null, title: xrefTxt(t, k) || null }, "S" + (k + 1) + " ", h("b", { text: "almeno " + r }))),
+      h("span", { class: "per-max" }, "massimo ", h("b", { text: String(sl.max) })), t.xref ? h("p", { class: "xr-note", text: xrefSum(t) }) : null) : h("p", { class: "per-set none", text: "Punta al massimo del range: " + sl.max + " rip." });
     return h("article", { class: "card" }, head(i, nameEl(name), lab), h("div", { class: "target" }, bigTarget(t), pill(t.kind)), perEl, foot);
   })));
   view.append(h("div", { class: "dock" }, h("div", {},
@@ -2410,7 +2435,7 @@ function viewRun(){
     const planned = sl.planned || sl.sets;
     for (let k = 0; k < sl.sets; k++){
       const s = e.sets[k], st = s ? "done" : k === e.sets.length ? "now" : "todo", over = k >= planned;
-      const goal = over ? "oltre scheda" : t.perSet && t.perSet[k] != null ? "almeno " + t.perSet[k] : "";
+      const goal = over ? "oltre scheda" : t.perSet && t.perSet[k] != null ? "almeno " + t.perSet[k] + (xrefTxt(t, k) ? " (" + xrefTxt(t, k).replace("da seduta ", "da ") + ")" : "") : "";
       ol.append(h("li", { class: st + (over ? " over" : "") }, h("span", { class: "n" }, s ? icon("check") : String(k + 1)), h("span", { text: "Serie " + (k + 1) }),
         h("span", { class: "v", text: s ? fmtNum(s.load) + " kg × " + s.reps + (s.eff ? " · " + EFF[s.eff - 1].toLowerCase() : "") + (over ? " · oltre scheda" : "") : st === "now" ? "adesso" + (goal ? " · " + goal : "") : goal })));
     }
@@ -2444,7 +2469,7 @@ function viewRun(){
     const effBtns = EFF.map((tx, k) => h("button", { type: "button", class: "chip" + (ui.eff === k + 1 ? " on" : ""), "aria-pressed": String(ui.eff === k + 1), onclick: () => {
       ui.eff = ui.eff === k + 1 ? 0 : k + 1; effBtns.forEach((b, j) => { b.classList.toggle("on", ui.eff === j + 1); b.setAttribute("aria-pressed", String(ui.eff === j + 1)); }); } }, tx));
     const k = e.sets.length, over = k >= (sl.planned || sl.sets);
-    const sg = over ? "Serie oltre scheda: non conta per esito e obiettivo" : t.perSet && t.perSet[k] != null ? "Obiettivo serie " + (k + 1) + ": almeno " + t.perSet[k] + " rip · massimo " + sl.max
+    const sg = over ? "Serie oltre scheda: non conta per esito e obiettivo" : t.perSet && t.perSet[k] != null ? "Obiettivo serie " + (k + 1) + ": almeno " + t.perSet[k] + " rip" + (xrefTxt(t, k) ? " (" + xrefTxt(t, k) + ")" : "") + " · massimo " + sl.max + (t.nearUp ? " · probabile salita alla prossima" : "")
       : t.kind === "none" ? "Obiettivo: fino a " + sl.max + " rip" : "Obiettivo: " + targetTxt(t, sl);
     c.append(h("div", { class: "entry" }, h("p", { class: "entry-title", id: "entry-title", text: ui.warm ? "Riscaldamento: cosa hai fatto?" : ui._entryLab }), ui.warm ? null : h("p", { class: "set-goal", text: sg }), h("div", { class: "steppers" }, load.el, reps.el), plateEl(e.name, num(load.inp.value), "plate-info"),
       h("div", { class: "eff", id: "eff-box", role: "group", "aria-label": "Sforzo della serie" }, h("span", { class: "flabel", text: "Quanto è stata dura? (facoltativo)" }), h("div", { class: "eff-chips" }, effBtns),
