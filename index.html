@@ -697,16 +697,30 @@ nav button[aria-current="page"]{font-weight:600}
 .hcol i{display:block;aspect-ratio:1;border-radius:4px;background:var(--surface-3)}
 .hcol i.fut{background:transparent;border:1px dashed var(--line)}
 .mb{display:flex;flex-direction:column;gap:6px;margin:6px 0 8px}
-.mb-row{display:grid;grid-template-columns:96px 1fr 40px;align-items:center;gap:8px;min-height:28px;font-size:14px}
-.mb-row b{text-align:right;font:600 16px var(--fd);font-variant-numeric:tabular-nums}
-.mb-track{position:relative;height:14px;border-radius:7px;background:var(--surface-3);overflow:hidden}
-.mb-band{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--st-up) 22%,transparent);border-left:1.5px solid var(--st-up);border-right:1.5px solid var(--st-up)}
-.mb-bar{position:absolute;left:0;top:3px;bottom:3px;border-radius:4px;background:var(--st-up)}
-.mb-row.low .mb-bar{background:var(--st-eq)}
-.mb-row.high .mb-bar{background:var(--st-stall)}
+.mb-sub{margin:-2px 0 8px}
+.mb-row{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 8px;padding:6px 0 4px;font-size:14px}
+.mb-l{font-weight:500}
+.mb-v{display:flex;align-items:baseline;gap:6px;justify-content:flex-end;text-align:right}
+.mb-v b{font:600 17px var(--fd);font-variant-numeric:tabular-nums}
+.mb-v small{font-size:12px;color:var(--muted)}
+.mb-track{grid-column:1/-1;position:relative;height:14px;border-radius:7px;background:var(--surface-3);overflow:visible}
+.mb-band{position:absolute;top:0;bottom:0;border-radius:3px;background:color-mix(in srgb,var(--st-up) 22%,transparent);border-left:1.5px solid var(--st-up);border-right:1.5px solid var(--st-up)}
+.mb-bar,.mb-dir{position:absolute;left:0;top:3px;bottom:3px;border-radius:4px;background:color-mix(in srgb,var(--st-up) 55%,transparent)}
+.mb-dir{background:var(--st-up)}
+.mb-row.low .mb-bar{background:color-mix(in srgb,var(--st-eq) 50%,transparent)} .mb-row.low .mb-dir{background:var(--st-eq)}
+.mb-row.high .mb-bar{background:color-mix(in srgb,var(--st-stall) 55%,transparent)} .mb-row.high .mb-dir{background:var(--st-stall)}
+.mb-plan{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink)}
 .mb-k{display:inline-block;width:12px;height:10px;border-radius:3px}
 .mb-k.band{background:color-mix(in srgb,var(--st-up) 22%,transparent);border:1.5px solid var(--st-up)}
 .mb-k.ok{background:var(--st-up)} .mb-k.low{background:var(--st-eq)} .mb-k.high{background:var(--st-stall)}
+.mb-k.dir{background:var(--st-up)}
+.mb-k.plan{width:3px;height:14px;border-radius:2px;background:var(--ink)}
+.band-row{display:grid;grid-template-columns:1fr 76px 76px;gap:8px;align-items:end;padding:8px 0;border-top:1px solid var(--line)}
+.band-row:first-child{border-top:0}
+.band-l b{display:block;font-weight:600}
+.band-l small{font-size:12px;color:var(--muted)}
+.band-row.custom .band-l small{color:var(--accent)}
+.band-row input{text-align:center}
 .mis-mini{display:flex;flex-direction:column}
 .mm-row{display:grid;grid-template-columns:96px 64px 1fr auto;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);font-size:14px}
 .mm-row:first-child{border-top:0}
@@ -759,6 +773,7 @@ nav button[aria-current="page"]{font-weight:600}
 .nn-arr{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--on-accent);font-size:20px!important}
 .set-goal{margin:-4px 0 10px;font:600 17px/1.35 var(--fd);color:var(--ink)}
 .alt-mus{margin:8px 0 4px}
+.alt-mus select{font-size:14px;padding-left:8px;padding-right:22px;text-overflow:ellipsis}
 .row .when{min-width:0;overflow-wrap:anywhere}
 .kg-col{min-width:0;max-width:150px}
 .kg-col .delta{white-space:normal;text-align:right;justify-content:flex-end}
@@ -1445,32 +1460,52 @@ function autoRems(Mx, Bx, today){
 /*BICI_END*/
 /*DASH_START*/
 /* --- dashboard dello Storico: solo calcoli di lettura, non cambia la logica degli allenamenti --- */
-/* gruppi muscolari: [chiave, nome, grande] — fascia consigliata 10–15 serie a settimana per i grandi, 6–10 per i piccoli */
-const MUSCLES = [["petto", "Petto", 1], ["schiena", "Schiena", 1], ["quad", "Quadricipiti", 1], ["femorali", "Femorali", 1], ["glutei", "Glutei", 1],
-  ["spalle", "Spalle", 0], ["bicipiti", "Bicipiti", 0], ["tricipiti", "Tricipiti", 0], ["polpacci", "Polpacci", 0], ["core", "Core", 0]];
+/* gruppi muscolari: [chiave, nome, fascia consigliata predefinita in serie a settimana] (modificabile in Dati → Fasce consigliate) */
+const MUSCLES = [["petto", "Petto", 10, 15], ["schiena", "Schiena", 10, 15], ["quad", "Quadricipiti", 10, 15], ["femorali", "Femorali", 6, 10], ["glutei", "Glutei", 6, 10],
+  ["spalle", "Spalle", 10, 16], ["bicipiti", "Bicipiti", 6, 10], ["tricipiti", "Tricipiti", 6, 10], ["polpacci", "Polpacci", 6, 10], ["core", "Core", 2, 6]];
 const MUSK = Object.fromEntries(MUSCLES.map(m => [m[0], m]));
-/* gruppo principale di ogni movimento (voce della scheda); modificabile in Dati → Alternative */
-const SLOTMUS = { a1: "petto", a2: "quad", a3: "schiena", a4: "petto", a5: "femorali", a6: "spalle", a7: "tricipiti", a8: "polpacci",
-  b1: "schiena", b2: "glutei", b3: "schiena", b4: "petto", b5: "femorali", b6: "spalle", b7: "bicipiti", b8: "spalle", b9: "core",
-  c1: "spalle", c2: "quad", c3: "petto", c4: "schiena", c5: "spalle", c6: "bicipiti", c7: "tricipiti", c8: "quad", c9: "polpacci" };
-/* esercizi fuori scheda (vecchio programma): dal nome */
-const MUSRE = [[/calf|polpacc/i, "polpacci"], [/leg curl|stacco rumeno/i, "femorali"], [/hip thrust|glute|abduct/i, "glutei"], [/leg press|leg extension|squat|affond/i, "quad"],
-  [/curl/i, "bicipiti"], [/tricip|pushdown|french|dip\b/i, "tricipiti"], [/alzate|shoulder|military|lento|face pull|reverse fly/i, "spalle"], [/abdom|crunch|plank|addom/i, "core"],
-  [/lower back|hyperext|pulldown|lat machine|row|rematore|trazion|pull/i, "schiena"], [/chest|panca|croci|pector|petto/i, "petto"]];
-function muscleOf(name){
-  const mg = (typeof ALTS !== "undefined" && ALTS.mg) || {}; if (mg[name]) return mg[name];
-  for (const d of Object.values(PLAN)) for (const sl of d.slots) if (sl.names.includes(name) && SLOTMUS[sl.id]) return SLOTMUS[sl.id];
-  const n = nameParts(name).label; for (const [re, k] of MUSRE) if (re.test(n)) return k;
+/* movimenti: gruppo principale (conta 1 serie) e secondari (0,5) */
+const MOVES = {
+  legpress: ["Pressa gambe", { quad: 1, glutei: 0.5 }], hip: ["Estensione anca", { glutei: 1, femorali: 0.5 }],
+  kflex: ["Flessione ginocchio", { femorali: 1 }], kext: ["Estensione ginocchio", { quad: 1 }],
+  pushH: ["Spinta orizzontale", { petto: 1, tricipiti: 0.5 }], pushI: ["Spinta inclinata", { petto: 1, tricipiti: 0.5, spalle: 0.5 }],
+  pushO: ["Spinta sopra la testa", { spalle: 1, tricipiti: 0.5 }], pullV: ["Tirata verticale", { schiena: 1, bicipiti: 0.5 }], pullH: ["Tirata orizzontale", { schiena: 1, bicipiti: 0.5 }],
+  lateral: ["Alzate laterali", { spalle: 1 }], rear: ["Deltoide posteriore", { spalle: 1 }], curl: ["Curl", { bicipiti: 1 }], tri: ["Tricipiti", { tricipiti: 1 }],
+  calf: ["Polpacci", { polpacci: 1 }], abs: ["Addome", { core: 1 }], fly: ["Croci (petto isolato)", { petto: 1 }], lower: ["Estensione lombare", { schiena: 1, glutei: 0.5, femorali: 0.5 }] };
+/* movimento di ogni voce della scheda */
+const SLOTMOV = { a1: "pushH", a2: "legpress", a3: "pullV", a4: "pushI", a5: "kflex", a6: "lateral", a7: "tri", a8: "calf",
+  b1: "pullV", b2: "hip", b3: "pullH", b4: "pushH", b5: "kflex", b6: "pushO", b7: "curl", b8: "rear", b9: "abs",
+  c1: "pushO", c2: "legpress", c3: "pushI", c4: "pullH", c5: "lateral", c6: "curl", c7: "tri", c8: "kext", c9: "calf" };
+/* esercizi fuori scheda (storico vecchio): dal nome. L'ordine conta (es. "leg curl" prima di "curl", "curl su panca inclinata" prima della panca) */
+const MOVRE = [[/calf|polpacc/i, "calf"], [/leg curl|stacco rumeno/i, "kflex"], [/hip thrust|glute bridge|ponte/i, "hip"], [/leg press|belt squat|squat|hack|affond|pressa/i, "legpress"],
+  [/leg extension/i, "kext"], [/lower back|hyperext|iperestens|lombar/i, "lower"], [/face pull|reverse fly|rear delt|deltoide post/i, "rear"], [/alzate|lateral raise/i, "lateral"],
+  [/curl/i, "curl"], [/tricip|pushdown|french|skull|dip\b/i, "tri"], [/shoulder press|military|lento avanti|overhead|arnold/i, "pushO"], [/croci|pectoral|\bfly\b|peck/i, "fly"],
+  [/inclin/i, "pushI"], [/chest press|panca|push.?up|piegament/i, "pushH"], [/pulldown|lat machine|trazion|pull.?up|chin/i, "pullV"], [/row|rematore|pulley/i, "pullH"],
+  [/abdom|crunch|plank|addom/i, "abs"]];
+function moveOf(name){
+  for (const d of Object.values(PLAN)) for (const sl of d.slots) if (sl.names.includes(name) && SLOTMOV[sl.id]) return SLOTMOV[sl.id];
+  const n = nameParts(name).label; for (const [re, k] of MOVRE) if (re.test(n)) return k;
   return null;
 }
-const DPER = [["28", "4 sett"], ["91", "3 mesi"], ["182", "6 mesi"], ["all", "Tutto"], ["custom", "Personalizzato"]];
+/* pesi per gruppo di un esercizio: { gruppo: 1 | 0.5 }; le scelte in Dati → Alternative hanno la precedenza */
+function musW(name){
+  const u = (typeof ALTS !== "undefined" && ALTS && ALTS.mg && ALTS.mg[name]) || null;
+  if (u && typeof u === "object" && MUSK[u.p]){ const w = { [u.p]: 1 }; (u.s || []).filter(k => MUSK[k] && k !== u.p).slice(0, 2).forEach(k => { w[k] = 0.5; }); return w; }
+  if (typeof u === "string" && MUSK[u]) return { [u]: 1 };
+  const m = moveOf(name); return m ? Object.assign({}, MOVES[m][1]) : {};
+}
+function muscleOf(name){ const w = musW(name); return Object.keys(w).find(k => w[k] === 1) || null; }
+/* prima seduta della scheda attuale (giorni A/B/C) */
+function planStart(list){ const s = list.slice().sort((a, b) => a.date < b.date ? -1 : 1).find(x => PLAN[x.day]); return s ? s.date : null; }
+const DPER = [["plan", "Scheda attuale"], ["28", "4 sett"], ["91", "3 mesi"], ["182", "6 mesi"], ["all", "Tutto"], ["custom", "Personalizzato"]];
 const DTYPE = [["all", "Tutto"], ["gym", "Palestra"], ["cardio", "Cardio"], ["mis", "Misure"]];
 const DASH_DEF = { per: "91", type: "all", day: "all", place: "all", ex: "", from: "", to: "", perWeek: 3 };
 /* periodo scelto e periodo precedente della stessa lunghezza */
-function dashRange(F, today, first){
+function dashRange(F, today, first, planFrom){
   const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(s || ""); let from, to = today;
   if (F.per === "custom" && ok(F.from)){ from = F.from; if (ok(F.to) && F.to >= F.from) to = F.to; }
   else if (F.per === "all") from = first && first < today ? first : addDays(today, -27);
+  else if (F.per === "plan") from = planFrom && planFrom <= today ? planFrom : addDays(today, -27);
   else from = addDays(today, -((+F.per || 91) - 1));
   const days = dayNum(to) - dayNum(from) + 1;
   return { from, to, days, prevFrom: addDays(from, -days), prevTo: addDays(from, -1) };
@@ -1522,11 +1557,35 @@ function dashWatch(all, F, R, place){
       if (miss >= 2) push({ k: "skip", key: vkeyOf(sl.names[0]), t: keyOf(sl.names[0]), d: "Saltato " + miss + " volte nelle ultime " + ss.length + " sedute " + d }); }); });
   return out;
 }
-/* serie a settimana per gruppo muscolare (riscaldamento escluso) */
-function dashMuscles(rows, R){
-  const wk = Math.max(1, R.days / 7), cnt = {}; MUSCLES.forEach(m => { cnt[m[0]] = 0; });
-  rows.forEach(x => x.items.forEach(it => { const g = muscleOf(it.name); if (g && g in cnt) cnt[g] += (it.reps || []).length; }));
-  return MUSCLES.map(([k, label, big]) => { const v = round1(cnt[k] / wk), lo = big ? 10 : 6, hi = big ? 15 : 10; return { k, label, v, lo, hi, st: v < lo ? "low" : v > hi ? "high" : "ok" }; });
+/* settimane (da lunedì) del periodo: quante con almeno una seduta tra quelle filtrate */
+function dashWeeks(rows, R){
+  const act = new Set(rows.map(x => weekStart(x.s.date))); let tot = 0;
+  for (let w = weekStart(R.from); w <= R.to; w = addDays(w, 7)) tot++;
+  const n = [...act].filter(w => w >= weekStart(R.from) && w <= R.to).length;
+  return { n, tot, none: Math.max(0, tot - n) };
+}
+/* serie previste a settimana dalla scheda, con gli stessi pesi; factor = volte a settimana di ogni giorno */
+function planVol(plan, days, factor, ex){
+  const out = {};
+  days.forEach(d => (plan[d] ? plan[d].slots : []).forEach(sl => {
+    if (ex && !sl.names.some(n => exMatch({ name: n }, ex))) return;
+    const w = musW(sl.names[0]);
+    for (const k in w){ out[k] = out[k] || { t: 0, d: 0 }; out[k].t += sl.sets * w[k] * factor; if (w[k] === 1) out[k].d += sl.sets * factor; }
+  }));
+  return out;
+}
+/* serie a settimana per gruppo (riscaldamento escluso): principale 1, secondari 0,5; media sulle settimane con allenamento */
+function dashMuscles(rows, R, bands, pv){
+  const W = dashWeeks(rows, R), n = Math.max(1, W.n), cnt = {}, dir = {};
+  MUSCLES.forEach(m => { cnt[m[0]] = 0; dir[m[0]] = 0; });
+  rows.forEach(x => x.items.forEach(it => { const w = musW(it.name), s = (it.reps || []).length;
+    for (const k in w) if (k in cnt){ cnt[k] += s * w[k]; if (w[k] === 1) dir[k] += s; } }));
+  const list = MUSCLES.map(([k, label, lo0, hi0]) => {
+    const b = bands && bands[k] ? bands[k] : [lo0, hi0], lo = b[0], hi = b[1], v = round1(cnt[k] / n), p = pv ? pv[k] || { t: 0, d: 0 } : null;
+    return { k, label, v, direct: round1(dir[k] / n), lo, hi, st: v < lo ? "low" : v > hi ? "high" : "ok", plan: p ? round1(p.t) : null, planDirect: p ? round1(p.d) : null };
+  });
+  list.weeks = W;
+  return list;
 }
 /* calendario: settimane (da lunedì) × 7 giorni; t = giorni della scheda fatti e "bici" */
 function dashHeat(all, rides, today, weeks){
@@ -1846,7 +1905,31 @@ function loadDash(){ let d = {}; try { d = JSON.parse(localStorage.getItem(DASH_
 let DF = loadDash();
 function saveDash(){ try { localStorage.setItem(DASH_KEY, JSON.stringify(DF)); } catch (e) {} }
 function firstDate(){ const s = sortedSessions()[0], r = ridesSorted(B.list)[0]; return [s && s.date, r && r.date].filter(Boolean).sort()[0] || todayIso(); }
-const dRange = () => dashRange(DF, todayIso(), firstDate());
+const dRange = () => dashRange(DF, todayIso(), firstDate(), planStart(state.sessions));
+/* fasce consigliate modificate dall'utente: { gruppo: [min, max] } */
+const BANDS_KEY = "registro-palestra-fasce";
+function loadBands(){ try { const b = JSON.parse(localStorage.getItem(BANDS_KEY)) || {}; const o = {}; for (const k in b) if (MUSK[k] && Array.isArray(b[k]) && b[k][0] >= 0 && b[k][1] >= b[k][0]) o[k] = b[k]; return o; } catch (e) { return {}; } }
+function saveBands(b){ try { if (Object.keys(b).length) localStorage.setItem(BANDS_KEY, JSON.stringify(b)); else localStorage.removeItem(BANDS_KEY); } catch (e) {} }
+function viewBands(){
+  setDay(nextDay());
+  const b = loadBands();
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Dati · Impostazioni" }), h("h2", { text: "Fasce consigliate" }),
+    h("p", { text: "Serie a settimana per gruppo muscolare. Valgono sul totale: serie dirette + metà delle indirette." })));
+  const card = h("div", { class: "card band-list" });
+  MUSCLES.forEach(([k, label, lo0, hi0]) => {
+    const cur = b[k] || [lo0, hi0];
+    const inp = (v, i) => h("input", { type: "text", inputmode: "decimal", value: fmtNum(v), "aria-label": label + (i ? " massimo" : " minimo"), onchange: e => {
+      const nb = loadBands(), c = (nb[k] || [lo0, hi0]).slice(), x = num(e.target.value);
+      if (x == null || Number.isNaN(x) || x < 0) { toast("Numero non valido"); render(); return; }
+      c[i] = x; if (c[1] < c[0]) { toast("Il massimo deve essere almeno il minimo"); render(); return; }
+      if (c[0] === lo0 && c[1] === hi0) delete nb[k]; else nb[k] = c; saveBands(nb); render(); } });
+    card.append(h("div", { class: "band-row" + (b[k] ? " custom" : "") }, h("span", { class: "band-l" }, h("b", { text: label }), h("small", { text: b[k] ? "predefinita " + lo0 + "–" + hi0 : "predefinita" })),
+      h("label", { class: "pfield" }, h("span", { text: "Min" }), inp(cur[0], 0)), h("label", { class: "pfield" }, h("span", { text: "Max" }), inp(cur[1], 1))));
+  });
+  view.append(card);
+  if (Object.keys(b).length) view.append(h("button", { type: "button", class: "chip", onclick: () => { saveBands({}); render(); toast("Fasce predefinite ripristinate"); } }, "Ripristina tutte le predefinite"));
+  view.append(h("div", { class: "dock" }, h("div", {}, h("button", { class: "btn ghost", onclick: () => { ui.tab = ui.bandsBack || "data"; render(); window.scrollTo(0, 0); } }, "Indietro"))));
+}
 function exLabel(ex){ if (!ex) return "Tutti"; return ex.slice(0, 2) === "g:" ? (MUSK[ex.slice(2)] || [0, ex.slice(2)])[1] : ex.slice(2); }
 function exPicker(set){
   const keys = [...new Set(state.sessions.flatMap(s => s.items.map(vkey)))].sort((a, b) => a.localeCompare(b, "it")), list = h("div", { class: "fopts col" });
@@ -1978,14 +2061,22 @@ function viewDash(){
     h("p", { class: "small", text: (gym ? nG + " giorni di palestra" : "") + (gym && car ? " · " : "") + (car ? nB + " di bici" : "") })));
   if (gym){
     /* e) volume per gruppo muscolare */
-    const mv = dashMuscles(dashSessions(all, F, R.from, R.to), R), mx = Math.max(20, ...mv.map(x => x.v));
+    const rowsP = dashSessions(all, F, R.from, R.to), pdays = DAYS.filter(d => F.day === "all" || d === F.day);
+    const pv = planVol(PLAN, pdays, (F.perWeek || 3) / Math.max(1, DAYS.length), F.ex), mv = dashMuscles(rowsP, R, loadBands(), pv), Wk = mv.weeks;
+    const mx = Math.max(16, ...mv.map(x => Math.max(x.v, x.plan || 0, x.hi))) * 1.05, pc = v => Math.min(100, v / mx * 100) + "%";
     view.append(h("div", { class: "card" }, h("h3", { text: "Serie a settimana per gruppo" }),
-      h("div", { class: "mb" }, mv.map(x => h("div", { class: "mb-row " + x.st }, h("span", { class: "mb-l", text: x.label }),
-        h("span", { class: "mb-track", role: "img", "aria-label": x.label + ": " + fmtNum(x.v) + " serie a settimana, consigliate " + x.lo + "–" + x.hi },
-          h("i", { class: "mb-band", style: "left:" + (x.lo / mx * 100) + "%;width:" + ((x.hi - x.lo) / mx * 100) + "%" }), h("i", { class: "mb-bar", style: "width:" + Math.min(100, x.v / mx * 100) + "%" })),
-        h("b", { text: fmtNum(x.v) })))),
-      h("p", { class: "z-legend" }, h("span", {}, h("i", { class: "mb-k band" }), "fascia consigliata"), h("span", {}, h("i", { class: "mb-k ok" }), "nella fascia"), h("span", {}, h("i", { class: "mb-k low" }), "sotto"), h("span", {}, h("i", { class: "mb-k high" }), "sopra")),
-      infoEl("Serie di lavoro (riscaldamento escluso) divise per le settimane del periodo. Ogni movimento conta per il suo gruppo principale: puoi cambiarlo in Dati → Alternative. Fascia: 10–15 serie per petto, schiena, quadricipiti, femorali e glutei; 6–10 per spalle, braccia, polpacci e core.")));
+      h("p", { class: "small mb-sub", text: Wk.n ? "Media su " + Wk.n + (Wk.n === 1 ? " settimana" : " settimane") + " con allenamento (" + Wk.none + " senza)" : "Nessuna seduta nel periodo" }),
+      h("div", { class: "mb" }, mv.map(x => h("div", { class: "mb-row " + x.st },
+        h("span", { class: "mb-l", text: x.label }),
+        h("span", { class: "mb-v" }, h("b", { text: fmtNum(x.v) }), h("small", { text: "di cui diretti " + fmtNum(x.direct) + " · scheda " + fmtNum(x.plan) })),
+        h("span", { class: "mb-track", role: "img", "aria-label": x.label + ": " + fmtNum(x.v) + " serie a settimana, di cui dirette " + fmtNum(x.direct) + "; previste dalla scheda " + fmtNum(x.plan) + "; consigliate " + fmtNum(x.lo) + "–" + fmtNum(x.hi) },
+          h("i", { class: "mb-band", style: "left:" + pc(x.lo) + ";width:calc(" + pc(x.hi) + " - " + pc(x.lo) + ")" }),
+          h("i", { class: "mb-bar", style: "width:" + pc(x.v) }), h("i", { class: "mb-dir", style: "width:" + pc(x.direct) }),
+          x.plan ? h("i", { class: "mb-plan", style: "left:" + pc(x.plan) }) : null)))),
+      h("p", { class: "z-legend" }, h("span", {}, h("i", { class: "mb-k band" }), "fascia consigliata"), h("span", {}, h("i", { class: "mb-k ok" }), "nella fascia"), h("span", {}, h("i", { class: "mb-k low" }), "sotto"), h("span", {}, h("i", { class: "mb-k high" }), "sopra"),
+        h("span", {}, h("i", { class: "mb-k dir" }), "parte diretta"), h("span", {}, h("i", { class: "mb-k plan" }), "da scheda")),
+      infoEl("Serie di lavoro (riscaldamento escluso). Ogni movimento conta 1 serie per il gruppo principale e 0,5 per i secondari (es. leg press: quadricipiti 1, glutei 0,5): li cambi in Dati → Alternative. La media divide per le settimane in cui hai fatto almeno una seduta. La tacca \"da scheda\" sono le serie previste a settimana dalla scheda attuale, con gli stessi pesi e " + (F.perWeek || 3) + " sedute a settimana. Le fasce valgono sul totale e si cambiano in Dati → Fasce consigliate."),
+      h("button", { type: "button", class: "chip", onclick: () => { ui.bandsBack = "hist"; ui.tab = "fasce"; render(); window.scrollTo(0, 0); } }, icon("sliders"), "Fasce consigliate")));
   }
   if (car){
     /* f) cardio */
@@ -2133,6 +2224,8 @@ function viewData(){
       h("button", { class: "btn", onclick: () => { ui.rem = loadRem(); ui.remDirty = false; ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("bell"), "Gestisci promemoria")),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Alternative" }), h("p", { text: "Macchine e attrezzi con cui sostituire un esercizio quando è occupato o manca in palestra." })),
       h("button", { class: "btn", onclick: () => { ui.tab = "alt"; render(); window.scrollTo(0, 0); } }, icon("sliders"), "Gestisci alternative")),
+    h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Fasce consigliate" }), h("p", { text: "Serie a settimana per gruppo muscolare, usate nello Storico." })),
+      h("button", { class: "btn", onclick: () => { ui.bandsBack = "data"; ui.tab = "fasce"; render(); window.scrollTo(0, 0); } }, icon("sliders"), "Modifica fasce")),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Istruzioni per Claude" }), h("p", { text: "Da incollare una volta nella chat (o nelle istruzioni di un progetto). Contiene regole e scheda attuale: ricopiale quando cambi la scheda." })),
       h("button", { class: "btn", onclick: () => shareText("Istruzioni coach palestra", coachPrompt()) }, icon("share"), "Condividi istruzioni")),
     h("h3", { text: "Backup" }), persistEl(), h("p", { class: "small", text: sessionsCount() }),
@@ -3778,16 +3871,23 @@ function viewBiciImp(){
 function viewAlt(){
   setDay(nextDay());
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Dati · Alternative" }), h("h2", { text: "Alternative" }),
-    h("p", { text: "Macchine e attrezzi con cui sostituire ogni esercizio." })), infoEl("Ogni alternativa progredisce per conto suo: i pesi non vengono mai convertiti. Il gruppo muscolare decide dove contano le serie nel grafico \"Serie a settimana per gruppo\" dello Storico: ogni movimento conta per un solo gruppo."));
+    h("p", { text: "Macchine e attrezzi con cui sostituire ogni esercizio." })), infoEl("Ogni alternativa progredisce per conto suo: i pesi non vengono mai convertiti. I gruppi muscolari decidono dove contano le serie nel grafico \"Serie a settimana per gruppo\" dello Storico: 1 serie per il principale, 0,5 per ciascun secondario (massimo 2)."));
   const seen = new Set(), uses = {}; state.sessions.forEach(s => s.items.forEach(i => { uses[i.name] = (uses[i.name] || 0) + 1; }));
   DAYS.forEach(d => PLAN[d].slots.forEach(sl => {
     const key = sl.names.slice().sort().join("|"); if (seen.has(key)) return; seen.add(key);
     const days = DAYS.filter(x => PLAN[x].slots.some(s => s.names.some(n => sl.names.includes(n))));
-    const mus = h("select", { "aria-label": "Gruppo muscolare di " + nameParts(sl.names[0]).label }, MUSCLES.map(([k, t]) => h("option", { value: k, text: t })));
-    mus.value = muscleOf(sl.names[0]) || "core";
-    mus.addEventListener("change", () => { ALTS.mg = ALTS.mg || {}; sl.names.forEach(n => { ALTS.mg[n] = mus.value; }); saveAlts(); toast("Conta per: " + MUSK[mus.value][1]); });
+    const mw = musW(sl.names[0]), p0 = Object.keys(mw).find(k => mw[k] === 1) || "", s0 = Object.keys(mw).filter(k => mw[k] === 0.5), mvk = moveOf(sl.names[0]);
+    const OPT = MUSCLES.map(([k, t]) => [k, t]), sel = (lab, val, none) => { const s = h("select", { "aria-label": lab + " di " + nameParts(sl.names[0]).label }, (none ? [["", "—"]] : []).concat(OPT).map(([k, t]) => h("option", { value: k, text: t }))); s.value = val || ""; return s; };
+    const sp = sel("Principale", p0, !p0), s1 = sel("Secondario", s0[0], true), s2 = sel("Secondario", s0[1], true);
+    const saveMus = () => { if (!sp.value) return toast("Scegli il gruppo principale"); ALTS.mg = ALTS.mg || {}; const v = { p: sp.value, s: [...new Set([s1.value, s2.value].filter(x => x && x !== sp.value))] };
+      sl.names.forEach(n => { ALTS.mg[n] = v; }); saveAlts(); render(); toast("Gruppi aggiornati"); };
+    [sp, s1, s2].forEach(s => s.addEventListener("change", saveMus));
+    const musCustom = sl.names.some(n => ALTS.mg && ALTS.mg[n]);
+    const mus = h("div", { class: "alt-mus" }, h("p", { class: "fp-l", text: "Gruppi muscolari" + (mvk ? " · " + MOVES[mvk][0] : "") + (musCustom ? " · modificati" : "") }),
+      h("div", { class: "pgrid" }, h("label", { class: "pfield" }, h("span", { text: "Principale (1)" }), sp), h("label", { class: "pfield" }, h("span", { text: "Secondario (0,5)" }), s1), h("label", { class: "pfield" }, h("span", { text: "Secondario (0,5)" }), s2)),
+      musCustom ? h("button", { type: "button", class: "chip", onclick: () => { sl.names.forEach(n => { delete ALTS.mg[n]; }); saveAlts(); render(); toast("Gruppi predefiniti"); } }, "Ripristina predefiniti") : null);
     const card = h("article", { class: "card alt-card" }, h("div", { class: "alt-head" }, h("b", { text: nameParts(sl.names[0]).label }), h("small", { text: "Giorni " + days.join(", ") })),
-      h("label", { class: "pfield alt-mus" }, h("span", { text: "Gruppo muscolare (per il volume nello Storico)" }), mus));
+      mus);
     sl.names.forEach((n, k) => {
       const m = altMeta(n), u = uses[n] || 0, pl = placesOf(n), set = patch => { ALTS.meta[n] = Object.assign({}, ALTS.meta[n], patch); saveAlts(); render(); };
       card.append(h("div", { class: "alt-row" + (m.hidden ? " is-off" : "") },
@@ -3822,6 +3922,7 @@ function render(){
   else if (ui.tab === "biciimp") viewBiciImp();
   else if (ui.tab === "gpximp") viewGpxImp();
   else if (ui.tab === "alt") viewAlt();
+  else if (ui.tab === "fasce") viewBands();
   else viewData();
 }
 
