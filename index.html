@@ -880,6 +880,9 @@ nav .badge{right:10px}
 .fg-n .ftag{margin:0 0 0 6px;vertical-align:1px}
 .fg-r{color:var(--muted);font-size:12px}
 .fest{margin:6px 0 0}
+.fcr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 0;font-size:14px}
+.nst.low{background:var(--st-eq-bg);color:var(--st-eq)}
+.nst.high{background:var(--st-stall-bg);color:var(--st-stall)}
 .fscan{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px}
 .fscan-in{background:var(--surface);border-radius:var(--radius);padding:16px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px}
 .fscan-v{width:100%;border-radius:12px;background:#000;aspect-ratio:4/3;object-fit:cover}
@@ -1964,7 +1967,7 @@ const FOOD_DB = [
   ["risoi", "Riso integrale", "crudo", 337, 7.5, 77.4, 1.9, 1.9, "CREA", 2.5],
   ["pane", "Pane", "", 271, 8.8, 47.3, 3.5, 2.7, "USDA (pane italiano)"],
   ["patate", "Patate", "crudo", 77, 2.0, 15.4, 0.1, 2.1, "USDA", 1],
-  ["legs", "Legumi secchi", "crudo", 345, 22.5, 50.0, 2.5, 14.0, "stima: media USDA di lenticchie, ceci, fagioli", 2.5],
+  ["legs", "Legumi secchi", "crudo", 345, 22.5, 50.0, 2.5, 14.0, "stima: media USDA di lenticchie, ceci, fagioli", 2.3],
   ["legc", "Legumi cotti", "cotto", 125, 8.5, 16.0, 1.2, 7.0, "stima: media USDA di lenticchie, ceci, fagioli lessati e scolati"],
   ["pis", "Piselli", "", 81, 5.4, 8.8, 0.4, 5.7, "USDA (piselli verdi, anche surgelati)"],
   ["grana", "Grana", "", 398, 33.0, 0, 29.0, 0, "etichetta Grana Padano DOP"],
@@ -1975,8 +1978,8 @@ const FOOD_DB = [
   ["mela", "Mela", "", 52, 0.3, 11.4, 0.2, 2.4, "USDA", 0, 180],
   ["banana", "Banana", "", 89, 1.1, 20.2, 0.3, 2.6, "USDA (senza buccia)", 0, 120],
   ["pera", "Pera", "", 57, 0.4, 12.1, 0.1, 3.1, "USDA", 0, 170],
-  ["prozb", "Whey Prozis Hydro Isolate Zero Ultimate · Biscotto", "", 378, 91.0, 0.6, 1.3, 0, "Open Food Facts 5607780086184 (stessa linea, gusto non indicato): DA VERIFICARE con l'etichetta"],
-  ["prozc", "Whey Prozis Hydro Isolate Zero Ultimate · Cioccolato e nocciola", "", 378, 91.0, 0.6, 1.3, 0, "Open Food Facts 5607780086184 (stessa linea, gusto non indicato): DA VERIFICARE con l'etichetta"],
+  ["prozb", "Whey Prozis 100% Hydro Isolate Zero Ultimate Series · Biscotto", "", 374, 89.2, 0.8, 1.6, 0, "etichetta Prozis. Proteine al netto della creatina (in etichetta 94 g)", 0, 0, 4.76],
+  ["prozc", "Whey Prozis 100% Hydro Isolate Zero Ultimate Series · Cioccolato e nocciola", "", 371, 88.2, 0.7, 1.7, 0, "etichetta Prozis. Proteine al netto della creatina (in etichetta 93 g)", 0, 0, 4.76],
   ["lindt", "Cioccolato fondente Lindt Excellence 90%", "", 592, 10.0, 14.0, 55.0, 0, "etichetta (Open Food Facts 3046920445870); fibre non indicate", 0, 10],
   ["ricotta", "Ricotta", "", 146, 8.8, 3.5, 10.9, 0, "CREA (ricotta di vacca)"],
   ["mozz", "Mozzarella", "", 253, 18.7, 0.7, 19.5, 0, "CREA (mozzarella di vacca)", 0, 125],
@@ -1998,12 +2001,12 @@ const canEye = f => !!f && EYE.has(f.id);
 const VACC = new Set(["grana", "mozz", "ricotta"]), CARBS = new Set(["pasta", "riso", "risoi", "pane", "patate", "legs", "legc"]);
 const CHEESE_TXT = "Formaggio vaccino insieme ai carboidrati: il piano li tiene separati.";
 const cheeseCarb = items => items.some(it => VACC.has(it.f)) && items.some(it => CARBS.has(it.f));
-const NUTK = ["k", "p", "c", "f", "fi"];
-const foodRow = r => ({ id: r[0], n: r[1], st: r[2], v: { k: r[3], p: r[4], c: r[5], f: r[6], fi: r[7] }, src: r[8], ck: r[9] || 0, u: r[10] || 0, un: FOOD_UNIT[r[0]] || null });
+const NUTK = ["k", "p", "c", "f", "fi", "cr"];
+const foodRow = r => ({ id: r[0], n: r[1], st: r[2], v: Object.assign({ k: r[3], p: r[4], c: r[5], f: r[6], fi: r[7] }, r[11] ? { cr: r[11] } : {}), src: r[8], ck: r[9] || 0, u: r[10] || 0, un: FOOD_UNIT[r[0]] || null });
 const FOODS = FOOD_DB.map(foodRow);
 const MEALS = [["col", "Colazione"], ["spu", "Spuntino"], ["pra", "Pranzo"], ["mer", "Merenda"], ["cen", "Cena"], ["ext", "Extra"]];
 const MEALN = Object.fromEntries(MEALS);
-const MAIN_MEALS = ["col", "pra", "cen"], MEAL_PMIN = 25;
+const MAIN_MEALS = ["col", "pra", "cen"], MEAL_PMIN = { col: 20, pra: 25, cen: 25 };
 /* piano: per pasto, gruppi con alternative [alimento, grammi, stato in cui sono scritti i grammi]; modificabile nell'app */
 /* piano: per pasto, gruppi con alternative [alimento, grammi, stato dei grammi, { lo, hi = intervallo, l = nome, tbc = da confermare }] */
 const PLAN_V = 2, R2030 = { lo: 20, hi: 30 }, UOVA = { lo: 150, hi: 200, l: "Uova (3–4)" };
@@ -2028,14 +2031,14 @@ const optName = (o, f) => (o[3] && o[3].l) || (f ? f.n.replace(/ \(.*\)$/, "") :
 /* grammi "a occhio": quelli del piano per quel pasto, altrimenti 10 g d'olio o 150 g di proteina */
 function eyeDef(FDx, m, id){ for (const g of (FDx.plan && FDx.plan[m]) || []) for (const o of g.o) if (o[0] === id) return o[1]; return id === "olio" ? 10 : 150; }
 /* obiettivi: kcal ±5%, carboidrati e grassi ±10% ("circa"), proteine in fascia, fibre almeno */
-const GOALS_DEF = { k: 1850, pLo: 150, pHi: 170, c: 110, f: 100, fi: 25, train: false, plus: 50, bikeMin: 90 };
-const SUP_DEF = { dose: 0, at: "08:00", rem: true };
-const FOOD_DEF = () => ({ log: {}, my: [], fav: [], plan: JSON.parse(JSON.stringify(MEALPLAN_DEF)), planV: PLAN_V, goals: Object.assign({}, GOALS_DEF), sup: Object.assign({}, SUP_DEF), sl: {} });
+const GOALS_DEF = { k: 1950, pLo: 150, pHi: 170, c: 110, f: 100, fi: 25, train: false, plus: 50, bikeMin: 90 };
+const SUP_DEF = { dose: 3, at: "08:00", rem: true, post: false, lo: 3, hi: 5 }, CR_MAX = 10, FD_V = 3;
+const FOOD_DEF = () => ({ log: {}, my: [], fav: [], plan: JSON.parse(JSON.stringify(MEALPLAN_DEF)), planV: PLAN_V, fv: FD_V, goals: Object.assign({}, GOALS_DEF), sup: Object.assign({}, SUP_DEF), sl: {} });
 const r0 = x => Math.round(x), r5 = x => Math.round(x / 5) * 5;
 function allFoods(FDx){ const my = (FDx && FDx.my) || [], ids = new Set(my.map(f => f.id)); return my.concat(FOODS.filter(f => !ids.has(f.id))); }
 function foodOf(FDx, id){ return allFoods(FDx).find(f => f.id === id) || null; }
 function nutOf(v, g){ const o = {}; NUTK.forEach(k => { o[k] = (v[k] || 0) * g / 100; }); return o; }
-function sumNut(list){ const o = { k: 0, p: 0, c: 0, f: 0, fi: 0 }; list.forEach(n => NUTK.forEach(k => { o[k] += n[k] || 0; })); return o; }
+function sumNut(list){ const o = { k: 0, p: 0, c: 0, f: 0, fi: 0, cr: 0 }; list.forEach(n => NUTK.forEach(k => { o[k] += n[k] || 0; })); return o; }
 /* grammi nello stato del database (es. riso crudo) da quelli pesati (es. cotto) */
 function toBase(food, g, st){
   if (!food.ck || !st || st === food.st) return g;
@@ -2092,8 +2095,14 @@ function dayItems(FDx, date){ return (FDx.log && FDx.log[date]) || []; }
 function dayNut(FDx, date){ return sumNut(dayItems(FDx, date).map(itemNut)); }
 function mealNut(FDx, date, m){ return sumNut(dayItems(FDx, date).filter(it => it.m === m).map(itemNut)); }
 /* pasti principali con meno di 25 g di proteine (solo se il pasto ha qualcosa) */
-function lowProtein(FDx, date){ return MAIN_MEALS.filter(m => dayItems(FDx, date).some(it => it.m === m && !it.free) && mealNut(FDx, date, m).p < MEAL_PMIN); }
+function lowProtein(FDx, date){ return MAIN_MEALS.filter(m => dayItems(FDx, date).some(it => it.m === m && !it.free) && mealNut(FDx, date, m).p < MEAL_PMIN[m]); }
 const isFree = (FDx, date) => dayItems(FDx, date).some(it => it.free);
+function crDay(FDx, date){
+  const food = dayItems(FDx, date).reduce((a, it) => a + (it.free ? 0 : nutOf(it.v, it.g).cr || 0), 0), S = Object.assign({}, SUP_DEF, FDx.sup || {}), L = (FDx.sl || {})[date] || {};
+  const sup = (L.am ? S.dose : 0) + (L.post && S.post ? S.dose : 0), tot = round1(food + sup);
+  return { food: round1(food), sup: round1(sup), tot, lo: S.lo, hi: S.hi, st: tot > CR_MAX ? "over" : tot < S.lo ? "low" : tot > S.hi ? "high" : "ok" };
+}
+const crTxt = c => "Creatina oggi: " + fmtNum(c.tot) + " g (da whey " + fmtNum(c.food) + " g + integratore " + fmtNum(c.sup) + " g)";
 const estKcal = (FDx, date) => dayItems(FDx, date).filter(it => it.est).reduce((a, it) => a + itemNut(it).k, 0);
 /* riepilogo della settimana (lun–dom) */
 function weekFood(FDx, wk, sessions, rides){
@@ -2140,6 +2149,7 @@ function nutriText(FDx, today, mlist, sessions, rides, detail){
   const pm = MEALS.filter(([m]) => m !== "ext").map(([m, l]) => { const dd = ds.filter(d => dayItems(FDx, d).some(it => it.m === m && !it.free)); return dd.length ? l + " " + r0(dd.reduce((a, d) => a + mealNut(FDx, d, m).p, 0) / dd.length) + " g" : null; }).filter(Boolean);
   if (pm.length) L.push("Proteine medie per pasto: " + pm.join(" · "));
   const ek = ds.reduce((a, d) => a + estKcal(FDx, d), 0), tk = t.reduce((a, x) => a + x.k, 0);
+  const crs = ds.map(d => crDay(FDx, d).tot); if (crs.some(x => x > 0)) L.push("Creatina media: " + fmtNum(round1(crs.reduce((a, b) => a + b, 0) / ds.length)) + " g al giorno (whey + integratore spuntato; obiettivo " + Object.assign({}, SUP_DEF, FDx.sup).lo + "–" + Object.assign({}, SUP_DEF, FDx.sup).hi + " g)");
   if (ek > 0) L.push("Kcal stimate a occhio (olio, carne o pesce non pesati): " + r0(ek / tk * 100) + "% del totale");
   const cc = ds.filter(d => MEALS.some(([m]) => cheeseCarb(dayItems(FDx, d).filter(it => it.m === m)))).length;
   if (cc) L.push("Pasti con formaggio vaccino e carboidrati insieme (fuori piano): " + cc + (cc === 1 ? " giorno" : " giorni"));
@@ -2159,6 +2169,11 @@ function normFD(x){
   if (obj(x.plan) && x.planV === PLAN_V) MEALS.forEach(([m]) => { if (Array.isArray(x.plan[m])) d.plan[m] = x.plan[m].filter(g => obj(g) && Array.isArray(g.o)).map(g => ({ t: String(g.t || "Gruppo"), o: g.o.filter(o => Array.isArray(o) && typeof o[0] === "string" && o[1] > 0) })); });
   if (obj(x.goals)) for (const k in GOALS_DEF) if (typeof x.goals[k] === typeof GOALS_DEF[k]) d.goals[k] = x.goals[k];
   if (obj(x.sup)) for (const k in SUP_DEF) if (typeof x.sup[k] === typeof SUP_DEF[k]) d.sup[k] = x.sup[k];
+  /* dati salvati prima della v50: obiettivo 1850 → 1950, dose creatina non impostata → 3 g */
+  if (x.fv !== FD_V){ if (d.goals.k === 1850) d.goals.k = 1950; if (!d.sup.dose) d.sup.dose = SUP_DEF.dose;
+    /* whey Prozis: valori provvisori sostituiti da quelli dell etichetta, anche nei pasti già registrati */
+    d.my = d.my.filter(f => !(/^proz[bc]$/.test(f.id) && /DA VERIFICARE/.test(f.src || "")));
+    for (const k in d.log) d.log[k].forEach(it => { const f = FOODS.find(y => y.id === it.f); if (f && /^proz[bc]$/.test(f.id) && !d.my.some(y => y.id === f.id)) it.v = Object.assign({}, f.v); }); }
   if (obj(x.sl)) for (const k in x.sl) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && obj(x.sl[k])) d.sl[k] = { am: !!x.sl[k].am, post: !!x.sl[k].post };
   return d;
 }
@@ -2453,7 +2468,7 @@ function saveSession(){
   persist(); ui.manual = false;
   ui.day = nextDay(); ui.tab = "next";
   render(); window.scrollTo(0,0);
-  toast("Seduta salvata. Ecco la prossima." + (FD.sup.dose > 0 ? " Ricorda la creatina (" + fmtNum(FD.sup.dose) + " g)." : ""));
+  toast("Seduta salvata. Ecco la prossima." + (FD.sup.post && FD.sup.dose > 0 ? " Ricorda la creatina (" + fmtNum(FD.sup.dose) + " g)." : ""));
 }
 
 /* riquadro dello scarico in Prossima: in corso, consigliato, oppure solo il contatore */
@@ -3412,7 +3427,7 @@ function viewSummary(){
         const e = run.ex[sl.id], yes = confirm("Oggi hai usato " + nameParts(e.name).label + " al posto di " + nameParts(e.orig).label + ". Renderla la scelta predefinita a " + PLACES[pl] + "?");
         ALTS.def[sl.id] = Object.assign({}, ALTS.def[sl.id], { [pl]: yes ? e.name : e.orig }); saveAlts(); });
       ui.run = null; saveRun(); ui.day = nextDay(); ui.tab = "next"; render(); window.scrollTo(0,0);
-      toast("Seduta salvata. Ecco la prossima." + (FD.sup.dose > 0 ? " Ricorda la creatina (" + fmtNum(FD.sup.dose) + " g)." : ""));
+      toast("Seduta salvata. Ecco la prossima." + (FD.sup.post && FD.sup.dose > 0 ? " Ricorda la creatina (" + fmtNum(FD.sup.dose) + " g)." : ""));
     } }, icon("check"), "Salva seduta"))));
 }
 
@@ -3585,7 +3600,7 @@ async function syncAuto(){
   try {
     if (!ui.rem) ui.rem = loadRem(); const R = ui.rem;
     if (!R.active || ui.remDirty || !pushSupported() || Notification.permission !== "granted") return;
-    const key = JSON.stringify(autoRems(M, B, todayIso(), FD.sup)); if (key === R.autoSent) return;
+    const key = "w2|" + JSON.stringify(autoRems(M, B, todayIso(), FD.sup)); if (key === R.autoSent) return;
     const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (!sub) return;
     await pushCall("/save", { id: R.id, sub: sub.toJSON(), reminders: allRems() }); R.autoSent = key; saveRemLocal();
   } catch (e) {}
@@ -3598,7 +3613,7 @@ async function activateRem(){
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC) }));
     const d = await pushCall("/save", { id: ui.rem.id, sub: sub.toJSON(), reminders: allRems() });
-    ui.rem.active = true; ui.rem.autoSent = JSON.stringify(autoRems(M, B, todayIso(), FD.sup)); saveRemLocal(); render();
+    ui.rem.active = true; ui.rem.autoSent = "w2|" + JSON.stringify(autoRems(M, B, todayIso(), FD.sup)); saveRemLocal(); render();
     toast("Promemoria attivi: " + ui.rem.reminders.filter(r => !r.off).length);
   } catch (e){ toast("Non riesco a raggiungere il server dei promemoria"); }
 }
@@ -3872,8 +3887,8 @@ function coachPrompt(){
   { const G = Object.assign({}, GOALS_DEF, FD.goals);
   L.push("", "ALIMENTAZIONE (in fondo all'esportazione, quando c'è)");
   L.push("- Obiettivi giornalieri: " + G.k + " kcal, proteine " + G.pLo + "–" + G.pHi + " g, carboidrati circa " + G.c + " g, grassi circa " + G.f + " g, fibre almeno " + G.fi + " g." + (G.train ? " Nei giorni con palestra o bici lunga (da " + G.bikeMin + " minuti) carboidrati +" + G.plus + " g (e " + G.plus * 4 + " kcal in più)." : ""));
-  L.push("- Fasce dell'app: calorie ±5%, carboidrati e grassi ±10%. \"Giorni in fascia\" = calorie in fascia e proteine almeno al minimo. Ogni pasto principale (colazione, pranzo, cena) dovrebbe avere almeno 25 g di proteine.");
-  L.push("- Valori per 100 g da tabelle CREA/USDA, etichette o Open Food Facts. Pasta, riso, legumi secchi e patate sono convertiti a peso crudo (cotto = crudo × 2,2 pasta, × 2,8 riso bianco, × 2,5 riso integrale e legumi secchi). Il pasto libero è una stima in kcal.");
+  L.push("- Fasce dell'app: calorie ±5%, carboidrati e grassi ±10%. \"Giorni in fascia\" = calorie in fascia e proteine almeno al minimo. Proteine per pasto: colazione almeno 20 g, pranzo e cena almeno 25 g.");
+  L.push("- Valori per 100 g da tabelle CREA/USDA, etichette o Open Food Facts. Pasta, riso, legumi secchi e patate sono convertiti a peso crudo (cotto = crudo × 2,2 pasta, × 2,8 riso bianco, × 2,5 riso integrale, × 2,3 legumi secchi). Il pasto libero è una stima in kcal.");
   L.push("- Le calorie dell'orologio o di Samsung Health NON vanno sommate a quelle mangiate né usate per i conti.");
   L.push("- Fabbisogno stimato: dalle ultime 3–4 settimane con almeno 5 giorni registrati, kcal medie confrontate con la media settimanale del peso (7700 kcal ≈ 1 kg). È un intervallo indicativo.");
   L.push("- Commenta l'alimentazione insieme a peso, misure e carichi: proteine sotto obiettivo con carichi in calo, calorie troppo basse con peso che scende in fretta (oltre 0,5–1% a settimana), oppure peso fermo con vita in calo (ricomposizione). Non chiedermi l'elenco degli alimenti se non serve."); }
@@ -4676,7 +4691,7 @@ function foodDay(){
     const mi = its.filter(it => it.m === m), n = sumNut(mi.map(itemNut)), plan = (FD.plan[m] || []).filter(gr => gr.o.length);
     const card = h("section", { class: "card fmeal" }, h("div", { class: "fmeal-h" }, h("h3", { text: label }), mi.length ? h("span", { class: "small", text: r0(n.k) + " kcal · P " + r0(n.p) + " g" }) : null));
     if (cheeseCarb(mi)) card.append(h("p", { class: "hint" }, icon("warn"), CHEESE_TXT));
-    if (low.includes(m)) card.append(h("p", { class: "hint" }, icon("warn"), "Proteine " + r0(n.p) + " g: sotto " + MEAL_PMIN + " g per un pasto principale."));
+    if (low.includes(m)) card.append(h("p", { class: "hint" }, icon("warn"), "Proteine " + r0(n.p) + " g: sotto " + MEAL_PMIN[m] + " g" + (m === "col" ? " per la colazione." : " per un pasto principale.")));
     mi.forEach(it => { const ni = itemNut(it);
       card.append(h("button", { type: "button", class: "fitem", onclick: () => openItem(d, it) },
         h("span", { class: "fi-n" }, h("b", { text: it.free ? (it.n || "Pasto libero") : it.n }), h("small", { text: itemGramTxt(it) })),
@@ -4697,9 +4712,12 @@ function foodDay(){
 }
 /* integratori: solo promemoria e spunte, nessun macro */
 function supCard(d){
-  const S = FD.sup, L = FD.sl[d] || {}, tog = k => { const x = FD.sl[d] = Object.assign({}, FD.sl[d]); x[k] = !x[k]; if (!x.am && !x.post) delete FD.sl[d]; saveFD(); render(); };
-  return h("section", { class: "card fmeal" }, h("div", { class: "fmeal-h" }, h("h3", { text: "Integratori" }), h("span", { class: "small", text: S.dose > 0 ? "Creatina " + fmtNum(S.dose) + " g" : "" })),
-    S.dose > 0 ? h("div", { class: "fbtns" }, [["am", "Mattino"], ["post", "Dopo l'allenamento"]].map(([k, l]) => h("button", { type: "button", class: "chip", "aria-pressed": String(!!L[k]), onclick: () => tog(k) }, L[k] ? icon("check") : null, "Creatina · " + l)))
+  const S = FD.sup, L = FD.sl[d] || {}, c = crDay(FD, d), tog = k => { const x = FD.sl[d] = Object.assign({}, FD.sl[d]); x[k] = !x[k]; if (!x.am && !x.post) delete FD.sl[d]; saveFD(); render(); };
+  const st = c.st === "over" ? "high" : c.st;
+  return h("section", { class: "card fmeal" }, h("div", { class: "fmeal-h" }, h("h3", { text: "Integratori" }), h("span", { class: "small", text: S.dose > 0 ? "Creatina " + fmtNum(S.dose) + " g al mattino" : "" })),
+    h("p", { class: "fcr" }, h("span", { text: crTxt(c) }), h("span", { class: "nst " + st, text: c.st === "ok" ? "obiettivo " + c.lo + "–" + c.hi + " g" : c.st === "low" ? "sotto " + c.lo + " g" : "sopra " + c.hi + " g" })),
+    c.st === "over" ? h("p", { class: "hint" }, icon("warn"), "Oltre " + CR_MAX + " g di creatina oggi: è più del necessario.") : null,
+    S.dose > 0 ? h("div", { class: "fbtns" }, [["am", "Mattino"]].concat(S.post ? [["post", "Dopo l'allenamento"]] : []).map(([k, l]) => h("button", { type: "button", class: "chip", "aria-pressed": String(!!L[k]), onclick: () => tog(k) }, L[k] ? icon("check") : null, "Creatina " + fmtNum(S.dose) + " g · " + l)))
       : h("div", { class: "fbtns" }, h("button", { type: "button", class: "chip", onclick: () => fdGo({ ftab: "set" }) }, icon("sliders"), "Imposta la dose di creatina")));
 }
 function openItem(date, it){
@@ -4924,12 +4942,17 @@ function foodSet(){
     G.train ? h("div", { class: "fgoals" }, gf("Carboidrati in più (g)", "plus", [0, 150]), gf("Bici lunga da (min)", "bikeMin", [30, 300])) : null,
     h("p", { class: "small", text: "Fasce: calorie ±5%, carboidrati e grassi ±10%. In fascia verde, sotto grigio, sopra giallo." + (G.train ? " Nei giorni di allenamento anche le calorie salgono di " + G.plus * 4 + " kcal (i carboidrati in più)." : "") })));
   const S = FD.sup;
-  view.append(h("div", { class: "card" }, h("h3", { text: "Integratori" }), h("p", { class: "small", text: "Creatina monoidrato al mattino e dopo l'allenamento. Solo promemoria: nessun valore nutrizionale." }),
+  view.append(h("div", { class: "card" }, h("h3", { text: "Integratori" }), h("p", { class: "small", text: "Creatina monoidrato una volta al giorno, al mattino. Nessun valore nutrizionale; nella giornata si somma a quella della whey." }),
     h("div", { class: "fgoals" },
-      h("label", { class: "pfield" }, h("span", { text: "Dose (g)" }), h("input", { type: "text", inputmode: "decimal", value: S.dose ? fmtNum(S.dose) : "", placeholder: "es. 5", onchange: e => { const n = num(e.target.value); if (n == null || (n >= 0 && n <= 30)){ S.dose = n || 0; saveFD(); syncSoon(); } else toast("Dose tra 0 e 30 g"); render(); } })),
+      h("label", { class: "pfield" }, h("span", { text: "Dose (g)" }), h("input", { type: "text", inputmode: "decimal", value: S.dose ? fmtNum(S.dose) : "", placeholder: "es. 3", onchange: e => { const n = num(e.target.value); if (n == null || (n >= 0 && n <= 30)){ S.dose = n || 0; saveFD(); syncSoon(); } else toast("Dose tra 0 e 30 g"); render(); } })),
       h("label", { class: "pfield" }, h("span", { text: "Promemoria alle" }), h("input", { type: "time", value: S.at, onchange: e => { if (e.target.value){ S.at = e.target.value; saveFD(); syncSoon(); } } }))),
     h("label", { class: "fcheck" }, h("input", { type: "checkbox", checked: S.rem !== false, onchange: e => { S.rem = e.target.checked; saveFD(); syncSoon(); } }),
-      h("span", { text: "Notifica ogni mattina (con i promemoria attivi in Dati → Promemoria). Dopo l'allenamento lo ricorda il salvataggio della seduta." }))));
+      h("span", { text: "Notifica ogni mattina (con i promemoria attivi in Dati → Promemoria)." })),
+    h("label", { class: "fcheck" }, h("input", { type: "checkbox", checked: !!S.post, onchange: e => { S.post = e.target.checked; saveFD(); render(); } }),
+      h("span", { text: "Anche dopo l'allenamento (facoltativo): spunta in più nella giornata e promemoria al salvataggio della seduta." })),
+    h("div", { class: "fgoals" }, ...[["Obiettivo creatina da (g)", "lo"], ["fino a (g)", "hi"]].map(([l, k]) => h("label", { class: "pfield" }, h("span", { text: l }),
+      h("input", { type: "text", inputmode: "decimal", value: fmtNum(S[k]), onchange: e => { const n = num(e.target.value); if (n > 0 && n <= 20){ S[k] = n; if (S.hi < S.lo) S.hi = S.lo; saveFD(); } else toast("Valore tra 0 e 20 g"); render(); } })))),
+    h("p", { class: "small", text: "Avviso sopra " + CR_MAX + " g al giorno (whey + integratore)." })));
   view.append(h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Piano alimentare" }), h("p", { text: MEALS.filter(([m]) => (FD.plan[m] || []).length).map(([m, l]) => l + " (" + FD.plan[m].length + ")").join(" · ") + ". Gruppi con le alternative e i grammi, usati da «Dal piano»." })),
     h("button", { class: "btn", onclick: () => fdGo({ fpe: { m: "pra" } }) }, icon("log"), "Modifica piano")));
   const my = FD.my.filter(f => !FOODS.some(x => x.id === f.id));
@@ -4956,7 +4979,7 @@ function foodEdit(){
     E.code ? h("p", { class: "small", text: "Codice a barre " + E.code }) : null,
     E.db && E.u && FOOD_UNIT[E.id] ? h("label", { class: "pfield wide" }, h("span", { text: "Peso di 1 " + FOOD_UNIT[E.id][0] + " (g)" }), h("input", { type: "text", inputmode: "numeric", value: String(E.u), oninput: e => { E.u = num(e.target.value); } })) : null,
     h("p", { class: "small", text: "Valori per 100 g, come sull'etichetta." }),
-    h("div", { class: "fgoals" }, nf("Calorie (kcal)", "k"), nf("Proteine (g)", "p"), nf("Carboidrati (g)", "c"), nf("Grassi (g)", "f"), nf("Fibre (g)", "fi")),
+    h("div", { class: "fgoals" }, nf("Calorie (kcal)", "k"), nf("Proteine (g)", "p"), nf("Carboidrati (g)", "c"), nf("Grassi (g)", "f"), nf("Fibre (g)", "fi"), nf("Creatina (g, facoltativo)", "cr")),
     E.db ? null : h("div", { class: "seg three", role: "radiogroup", "aria-label": "Stato" }, [["", "Pronto"], ["crudo", "Crudo"], ["cotto", "Cotto"]].map(([s, t]) =>
       h("button", { type: "button", role: "radio", "aria-checked": String((E.st || "") === s), class: (E.st || "") === s ? "on" : "", onclick: () => { E.st = s; render(); } }, t)))));
   const isOver = E.db && FD.my.some(f => f.id === E.id);
@@ -4966,7 +4989,7 @@ function foodEdit(){
       : h("button", { class: "btn ghost", onclick: back }, "Annulla"),
     h("button", { class: "btn day-btn", onclick: () => {
       if (!(E.n || "").trim()) return toast("Scrivi il nome"); if (!(v.k >= 0 && v.k <= 900)) return toast("Calorie per 100 g tra 0 e 900");
-      const f = { id: E.id || "my:" + Math.random().toString(36).slice(2, 9), n: E.n.trim(), st: E.st || "", v: { k: v.k, p: v.p || 0, c: v.c || 0, f: v.f || 0, fi: v.fi || 0 }, src: E.db ? (E.src || "") + " · corretto a mano" : E.code ? "etichetta (" + E.code + ")" : "inserito a mano" };
+      const f = { id: E.id || "my:" + Math.random().toString(36).slice(2, 9), n: E.n.trim(), st: E.st || "", v: Object.assign({ k: v.k, p: v.p || 0, c: v.c || 0, f: v.f || 0, fi: v.fi || 0 }, v.cr > 0 ? { cr: v.cr } : {}), src: E.db ? (E.src || "") + " · corretto a mano" : E.code ? "etichetta (" + E.code + ")" : "inserito a mano" };
       if (E.db){ const o = FOODS.find(x => x.id === E.id); f.ck = o.ck; f.u = E.u > 0 && E.u < 1000 ? E.u : o.u; f.st = o.st; f.src = o.src + " · corretto a mano"; }
       if (E.code) f.code = E.code;
       FD.my = FD.my.filter(x => x.id !== f.id).concat(f); saveFD();
