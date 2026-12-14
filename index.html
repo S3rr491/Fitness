@@ -686,6 +686,12 @@ nav button[aria-current="page"]{font-weight:600}
 .tr svg.i{width:13px;height:13px}
 .tr.up{background:var(--st-up-bg);color:var(--st-up)}
 .tr.same{background:var(--st-eq-bg);color:var(--st-eq)}
+.tr.old{background:transparent;color:var(--muted);border:1px dashed var(--line-2);white-space:normal;max-width:110px;text-align:right}
+.dlab{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;background:var(--surface-3);color:var(--ink-2);font-size:11px;font-weight:600;letter-spacing:.03em;vertical-align:2px;white-space:nowrap}
+.isort{margin:0 0 10px}
+.isort .chip{min-height:40px;font-size:13px}
+.out-plan{margin:8px 0 0;border-top:1px solid var(--line)}
+.out-plan>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:14px;color:var(--ink-2)}
 .tr.stall,.wt.stall{background:var(--st-stall-bg);color:var(--st-stall)}
 .tr.down,.wt.down,.wt.high,.wt.hard{background:var(--st-down-bg);color:var(--st-down)}
 .wt.skip{background:var(--st-eq-bg);color:var(--st-eq)}
@@ -1577,8 +1583,16 @@ function dashSessions(list, F, from, to){
 }
 const avgR = r => r.length ? r.reduce((a, b) => a + b, 0) / r.length : 0;
 /* cosa è migliorato: per variante, prima e ultima volta nel periodo (con i filtri); stallo = stesso peso e stesse ripetizioni le ultime 3 volte */
+/* posizione nella scheda attuale (per nome): prima posizione per giorno e ordine, principale o alternativa, giorni in cui c'è */
+function planPos(plan){
+  const m = new Map(); let i = 0;
+  Object.keys(plan).forEach(d => plan[d].slots.forEach(sl => { sl.names.forEach((n, j) => { const o = m.get(n);
+    if (!o) m.set(n, { pos: i, main: j === 0, days: [d] }); else { if (!o.days.includes(d)) o.days.push(d); if (j === 0) o.main = true; } }); i++; }));
+  return m;
+}
+const OLDDAYS = 28;
 function dashImproved(all, F, R){
-  const by = new Map();
+  const by = new Map(), P = planPos(PLAN);
   dashSessions(all, F, R.from, R.to).forEach(x => x.items.forEach(it => { const k = vkey(it); if (!by.has(k)) by.set(k, []); by.get(k).push({ s: x.s, it }); }));
   const out = [];
   by.forEach((p, key) => {
@@ -1587,32 +1601,47 @@ function dashImproved(all, F, R){
     const dl = round2(b.load - a.load), c = cmpWork(lo.it, fo.it);
     const sig = w => w.load + "|" + w.reps.join(","), l3 = p.slice(-3).map(o => workOf(o.it));
     const stall = l3.length === 3 && l3.every(w => sig(w) === sig(l3[0]));
-    const trend = stall ? { k: "stall", t: "stallo" } : c.k === "up" ? { k: "up", t: "in crescita" } : c.k === "down" ? { k: "down", t: "in calo" } : { k: "same", t: "stabile" };
+    const ago = dayNum(R.to) - dayNum(lo.s.date), pp = P.get(lo.it.name), e1a = e1rm(fo.it), e1b = e1rm(lo.it);
+    /* non fatto da più di 4 settimane: niente "in calo" o "stallo", solo da quanto non lo fai */
+    const trend = ago > OLDDAYS ? { k: "old", t: "non fatto da " + Math.round(ago / 7) + " settimane" }
+      : stall ? { k: "stall", t: "stallo" } : c.k === "up" ? { k: "up", t: "in crescita" } : c.k === "down" ? { k: "down", t: "in calo" } : { k: "same", t: "stabile" };
     const score = dl !== 0 ? dl / Math.max(1, a.load) * 100 : (rb - ra) / Math.max(1, ra) * 25;
     const txt = dl !== 0 ? fmtNum(a.load) + " → " + fmtNum(b.load) + " kg · " + fmtNum(rb) + " rip" : fmtNum(b.load) + " kg · " + fmtNum(ra) + " → " + fmtNum(rb) + " rip";
-    out.push({ key, name: lo.it.name, n: p.length, first: { date: fo.s.date, load: a.load, reps: ra }, last: { date: lo.s.date, load: b.load, reps: rb }, dl, score: round2(score), trend, txt,
+    out.push({ key, name: lo.it.name, n: p.length, inPlan: !!pp, main: pp ? pp.main : false, pos: pp ? pp.pos : 1e9, days: pp ? pp.days.slice() : [], ago,
+      e1pct: e1a > 0 ? round1((e1b - e1a) / e1a * 100) : 0, first: { date: fo.s.date, load: a.load, reps: ra }, last: { date: lo.s.date, load: b.load, reps: rb }, dl, score: round2(score), trend, txt,
       series: p.map(o => ({ date: o.s.date, v: workOf(o.it).load })) });
   });
   return out.sort((x, y) => y.score - x.score || (x.key < y.key ? -1 : 1));
 }
+/* ordinamento: "plan" = principali poi alternative, per giorno e ordine della scheda; "up" = più migliorati (% e1RM); "watch" = in calo e stallo in alto */
+const TRANK = { down: 0, stall: 1, same: 2, old: 3, up: 4 };
+function dashOrder(list, mode){
+  const a = list.slice(), byPlan = (x, y) => (y.main - x.main) || (x.pos - y.pos) || (x.key < y.key ? -1 : 1);
+  if (mode === "up") return a.sort((x, y) => y.e1pct - x.e1pct || byPlan(x, y));
+  if (mode === "watch") return a.sort((x, y) => TRANK[x.trend.k] - TRANK[y.trend.k] || byPlan(x, y));
+  return a.sort(byPlan);
+}
+function dashSplit(list, mode){ return { inPlan: dashOrder(list.filter(x => x.inPlan), mode), out: dashOrder(list.filter(x => !x.inPlan), mode) }; }
 /* da guardare: stalli, in calo, carico troppo alto (obiettivo "scendi"), serie molto faticose, saltati spesso */
 function dashWatch(all, F, R, place){
+  const P = planPos(PLAN), dOf = n => (P.get(n) || { days: [] }).days.slice();
   const out = [], seen = new Set(), push = x => { const id = x.k + "|" + x.key; if (!seen.has(id)){ seen.add(id); out.push(x); } };
-  const imp = dashImproved(all, F, R);
-  imp.forEach(x => { if (x.trend.k === "stall") push({ k: "stall", key: x.key, t: x.key, d: "Stallo: " + fmtNum(x.last.load) + " kg × " + fmtNum(x.last.reps) + " rip per 3 volte di fila" }); });
-  imp.forEach(x => { if (x.trend.k === "down") push({ k: "down", key: x.key, t: x.key, d: "In calo: " + x.txt }); });
+  /* solo esercizi della scheda attuale */
+  const imp = dashImproved(all, F, R).filter(x => x.inPlan);
+  imp.forEach(x => { if (x.trend.k === "stall") push({ k: "stall", key: x.key, t: x.key, days: x.days, d: "Stallo: " + fmtNum(x.last.load) + " kg × " + fmtNum(x.last.reps) + " rip per 3 volte di fila" }); });
+  imp.forEach(x => { if (x.trend.k === "down") push({ k: "down", key: x.key, t: x.key, days: x.days, d: "In calo: " + x.txt }); });
   const days = DAYS.filter(d => F.day === "all" || d === F.day);
   days.forEach(d => PLAN[d].slots.forEach(sl => { const n = slotVariant(d, sl, place); if (F.ex && !exMatch({ name: n }, F.ex)) return;
-    const t = target(sl, d, n); if (t.kind === "down") push({ k: "high", key: vkeyOf(n), t: keyOf(n), d: "Carico troppo alto: la prossima volta " + fmtNum(t.load) + " kg (giorno " + d + ")" }); }));
+    const t = target(sl, d, n); if (t.kind === "down") push({ k: "high", key: vkeyOf(n), t: keyOf(n), days: dOf(n), d: "Carico troppo alto: la prossima volta " + fmtNum(t.load) + " kg (giorno " + d + ")" }); }));
   const rows = dashSessions(all, F, R.from, R.to), lastOf = new Map();
-  rows.forEach(x => x.items.forEach(it => lastOf.set(vkey(it), it)));
+  rows.forEach(x => x.items.forEach(it => { if (P.has(it.name)) lastOf.set(vkey(it), it); }));
   lastOf.forEach((it, key) => { const e = (it.effort || []).filter(v => v === 4).length, n = (it.reps || []).length;
-    if (n && e * 2 >= n) push({ k: "hard", key, t: key, d: "Serie molto faticose: " + e + " di " + n + " al limite l'ultima volta" }); });
+    if (n && e * 2 >= n) push({ k: "hard", key, t: key, days: dOf(it.name), d: "Serie molto faticose: " + e + " di " + n + " al limite l'ultima volta" }); });
   days.forEach(d => { const ss = all.filter(s => s.day === d && s.date >= R.from && s.date <= R.to && (F.place === "all" || (s.place || "B") === F.place)).slice(-4);
     if (ss.length < 3) return;
     PLAN[d].slots.forEach(sl => { if (F.ex && !sl.names.some(n => exMatch({ name: n }, F.ex))) return;
       const miss = ss.filter(s => !s.items.some(it => sl.names.includes(it.name))).length;
-      if (miss >= 2) push({ k: "skip", key: vkeyOf(sl.names[0]), t: keyOf(sl.names[0]), d: "Saltato " + miss + " volte nelle ultime " + ss.length + " sedute " + d }); }); });
+      if (miss >= 2) push({ k: "skip", key: vkeyOf(sl.names[0]), t: keyOf(sl.names[0]), days: dOf(sl.names[0]), d: "Saltato " + miss + " volte nelle ultime " + ss.length + " sedute " + d }); }); });
   return out;
 }
 /* settimane (da lunedì) del periodo: quante con almeno una seduta tra quelle filtrate */
@@ -2075,7 +2104,7 @@ function sparkV(pts){
   dot.setAttribute("cx", last[0]); dot.setAttribute("cy", last[1]); dot.setAttribute("r", "2.5");
   svg.append(pl, dot); return svg;
 }
-const TRI = { up: "up", same: "hold", stall: "hold", down: "dn" };
+const TRI = { up: "up", same: "hold", stall: "hold", down: "dn", old: "clock" };
 const trendPill = tr => h("span", { class: "tr " + tr.k }, icon(TRI[tr.k]), tr.t);
 /* numero grande con confronto col periodo prima */
 function kpi(label, value, d, unit, good, sub){
@@ -2113,19 +2142,27 @@ function viewDash(){
   view.append(sumCard);
   if (gym){
     /* b) cosa è migliorato */
-    const imp = dashImproved(all, F, R), shown = ui.dimpAll ? imp : imp.slice(0, 6);
+    const imp = dashImproved(all, F, R), mode = ["plan", "up", "watch"].includes(F.isort) ? F.isort : "plan", sp = dashSplit(imp, mode), shown = ui.dimpAll ? sp.inPlan : sp.inPlan.slice(0, 8);
+    const impRow = x => h("button", { type: "button", class: "imp-li", onclick: () => openEx(x.key) },
+      h("span", { class: "imp-t" }, h("b", {}, x.key, x.days.length ? h("span", { class: "dlab", text: x.days.join(" · ") }) : null), h("small", { text: x.txt + (mode === "up" && x.e1pct ? " · e1RM " + (x.e1pct > 0 ? "+" : "−") + fmtNum(Math.abs(x.e1pct)) + "%" : "") })),
+      sparkV(x.series), trendPill(x.trend));
+    const outBox = sp.out.length ? h("details", { class: "out-plan" }, h("summary", { text: "Fuori scheda (" + sp.out.length + ")" }), h("div", { class: "imp-list" }, sp.out.map(impRow))) : null;
+    if (outBox){ if (ui.dOut) outBox.open = true; outBox.addEventListener("toggle", () => { ui.dOut = outBox.open; }); }
     view.append(h("div", { class: "card" }, h("h3", { text: "Cosa è migliorato" }),
-      imp.length ? h("div", { class: "imp-list" }, shown.map(x => h("button", { type: "button", class: "imp-li", onclick: () => openEx(x.key) },
-        h("span", { class: "imp-t" }, h("b", { text: x.key }), h("small", { text: x.txt })), sparkV(x.series), trendPill(x.trend))))
+      imp.length ? h("div", { class: "fopts isort", role: "group", "aria-label": "Ordina" }, [["plan", "Ordine scheda"], ["up", "Più migliorati"], ["watch", "Da guardare prima"]].map(([v, t]) =>
+        h("button", { type: "button", class: "chip" + (mode === v ? " on" : ""), "aria-pressed": String(mode === v), onclick: () => { F.isort = v; saveDash(); render(); } }, t))) : null,
+      imp.length ? h("p", { class: "fp-l", text: "In scheda (" + sp.inPlan.length + ")" }) : null,
+      imp.length ? (sp.inPlan.length ? h("div", { class: "imp-list" }, shown.map(impRow)) : h("p", { class: "small", text: "Nessun esercizio della scheda con almeno 2 sedute nel periodo." }))
         : h("p", { class: "small", text: "Servono almeno 2 sedute dello stesso esercizio nel periodo." }),
-      imp.length > 6 ? h("button", { type: "button", class: "chip more", onclick: () => { ui.dimpAll = !ui.dimpAll; render(); } }, ui.dimpAll ? "Mostra meno" : "Mostra tutti (" + imp.length + ")") : null,
-      infoEl("Per ogni variante (stessa macchina e presa) confronta la prima e l'ultima volta del periodo, con i filtri scelti. Stallo = stesso peso e stesse ripetizioni per 3 volte di fila. Ordinati dal progresso più grande.")));
+      sp.inPlan.length > 8 ? h("button", { type: "button", class: "chip more", onclick: () => { ui.dimpAll = !ui.dimpAll; render(); } }, ui.dimpAll ? "Mostra meno" : "Mostra tutti (" + sp.inPlan.length + ")") : null,
+      outBox,
+      infoEl("Per ogni variante (stessa macchina e presa) confronta la prima e l'ultima volta del periodo, con i filtri scelti. Stallo = stesso peso e stesse ripetizioni per 3 volte di fila. Se non lo fai da più di 4 settimane non riceve «in calo» o «stallo»: compare da quanto non lo fai. «In scheda» sono le varianti della scheda attuale (prima le principali, poi le alternative usate), con le lettere dei giorni; «Fuori scheda» tutte le altre. «Più migliorati» ordina per aumento dell'e1RM nel periodo.")));
     /* c) da guardare */
     const W = dashWatch(all, F, R, F.place === "all" ? (ui.place || "B") : F.place);
     const WT = { stall: "stallo", down: "in calo", high: "carico alto", hard: "faticoso", skip: "saltato" };
     view.append(h("div", { class: "card" }, h("h3", { text: "Da guardare" }),
       W.length ? h("ul", { class: "watch" }, (ui.dwAll ? W : W.slice(0, 6)).map(x => h("li", {}, h("button", { type: "button", class: "watch-li", onclick: () => openEx(x.key) },
-        h("span", { class: "wt " + x.k, text: WT[x.k] }), h("span", { class: "imp-t" }, h("b", { text: x.t }), h("small", { text: x.d }))))))
+        h("span", { class: "wt " + x.k, text: WT[x.k] }), h("span", { class: "imp-t" }, h("b", {}, x.t, x.days && x.days.length ? h("span", { class: "dlab", text: x.days.join(" · ") }) : null), h("small", { text: x.d }))))))
         : h("p", { class: "ok-line" }, icon("check"), "Niente da segnalare nel periodo."),
       W.length > 6 ? h("button", { type: "button", class: "chip more", onclick: () => { ui.dwAll = !ui.dwAll; render(); } }, ui.dwAll ? "Mostra meno" : "Mostra tutti (" + W.length + ")") : null));
   }
