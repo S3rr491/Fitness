@@ -1042,7 +1042,8 @@ function cmpWorkPlain(a, b, dl, avg){
   if (dl < 0) return { k: "down", t: "−" + fmtNum(-dl) + " kg" };
   const n = Math.min(a.reps.length, b.reps.length); let d = 0;
   for (let k = 0; k < n; k++) d += a.reps[k] - b.reps[k];
-  return Object.assign(d > 0 ? { k: "up", t: "+" + d + " rip" } : d < 0 ? { k: "down", t: "−" + (-d) + " rip" } : { k: "same", t: "Uguale" }, { n });
+  /* −1 o −2 ripetizioni a parità di peso: "≈ stabile", non è un calo */
+  return Object.assign(d > 0 ? { k: "up", t: "+" + d + " rip" } : d < -2 ? { k: "down", t: "−" + (-d) + " rip" } : d < 0 ? { k: "same", t: "≈ stabile (−" + (-d) + " rip)" } : { k: "same", t: "Uguale" }, { n });
 }
 /* confronto completo di un esercizio di una seduta */
 function compareIn(it, s, list){
@@ -1782,28 +1783,53 @@ function dlLastEnd(D, sessions, today){
 }
 /* ripetizioni in comune: somma sulle prime N serie di lavoro */
 function repsDiff(a, b){ const n = Math.min(a.reps.length, b.reps.length); let d = 0; for (let k = 0; k < n; k++) d += a.reps[k] - b.reps[k]; return d; }
-/* segnali di fatica nelle sedute normali da "from" a "to" (ultime 2 settimane, dopo l'ultimo scarico) */
+/* calo vero tra due sedute (a = dopo, b = prima) della stessa variante e dello stesso giorno:
+   peso di lavoro più basso, oppure ripetizioni sulle serie in comune giù di almeno 3 in totale o del 10% */
+function realDrop(a, b){
+  if (a.load !== b.load) return a.load < b.load;
+  const n = Math.min(a.reps.length, b.reps.length); if (!n) return false;
+  let sa = 0, sb = 0; for (let k = 0; k < n; k++){ sa += a.reps[k]; sb += b.reps[k]; }
+  return sb - sa >= 3 || (sb > 0 && (sb - sa) / sb >= 0.1);
+}
+/* stallo vero: stesso peso di lavoro e stesse ripetizioni (±1 in totale, sulle serie in comune) per 3 sedute di fila */
+function realStall(W){
+  if (W.length < 3) return false; const l = W.slice(-3);
+  if (!l.every(x => x.load === l[0].load)) return false;
+  const n = Math.min(...l.map(x => x.reps.length)); if (!n) return false;
+  const s = l.map(x => x.reps.slice(0, n).reduce((p, q) => p + q, 0)); return Math.max(...s) - Math.min(...s) <= 1;
+}
+/* varianti che contano per i segnali: la principale di ogni voce della scheda e l'alternativa usata nell'ultima seduta di quella voce */
+function dlEligible(norm, plan){
+  const ok = new Set();
+  Object.keys(plan).forEach(d => plan[d].slots.forEach(sl => { ok.add(d + "|" + sl.names[0]);
+    for (let i = norm.length - 1; i >= 0; i--){ if (norm[i].day !== d) continue; const it = norm[i].items.find(x => sl.names.includes(x.name) && !x.from); if (it){ ok.add(d + "|" + it.name); break; } } }));
+  return ok;
+}
+/* segnali di fatica nelle sedute normali da "from" a "to" (ultime 2 settimane, dopo l'ultimo scarico).
+   Contano solo calo vero in 2 sedute di fila o stallo vero, su almeno 3 esercizi e almeno il 25% degli esercizi in scheda.
+   Esclusi: sedute di scarico, serie [extra] e [oltre scheda], esercizi rimandati o recuperati, alternativa fatta per la prima volta. */
 function dlSignals(sessions, from, to, plan){
   const norm = sessions.filter(s => !s.dl && s.date <= to).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0), inWin = s => s.date >= from;
-  const P = planPos(plan), by = new Map();
-  /* per variante e per giorno, come la progressione */
-  norm.forEach(s => s.items.forEach(it => { const k = vkey(it) + "|" + s.day; if (!by.has(k)) by.set(k, []); by.get(k).push({ s, it }); }));
-  const bad = [], drop = [];
-  by.forEach((occ, key) => {
+  const ok = dlEligible(norm, plan), by = new Map(), seen = new Set();
+  norm.forEach(s => s.items.forEach(it => {
+    const k = vkey(it) + "|" + s.day, first = !seen.has(k); seen.add(k);
+    if (it.late || it.from || (it.altOf && first) || !ok.has(s.day + "|" + it.name)) return;
+    if (!by.has(k)) by.set(k, []); by.get(k).push({ s, it });
+  }));
+  const bad = [];
+  by.forEach(occ => {
     const lo = occ[occ.length - 1]; if (!inWin(lo.s)) return;
-    const W = occ.map(o => workOf(o.it)), n = W.length, sig = w => w.load + "|" + w.reps.join(",");
-    if (P.has(lo.it.name) && n >= 2){
-      const stall = n >= 3 && sig(W[n - 1]) === sig(W[n - 2]) && sig(W[n - 2]) === sig(W[n - 3]);
-      if (stall || cmpWork(lo.it, occ[n - 2].it).k === "down") bad.push(keyOf(lo.it.name) + " " + lo.s.day + (stall ? " (stallo)" : " (in calo)"));
-    }
-    if (n >= 3 && W[n - 1].load === W[n - 2].load && W[n - 2].load === W[n - 3].load && repsDiff(W[n - 1], W[n - 2]) < 0 && repsDiff(W[n - 2], W[n - 3]) < 0) drop.push(keyOf(lo.it.name) + " " + lo.s.day);
+    const W = occ.map(o => workOf(o.it)), n = W.length;
+    const down = n >= 3 && realDrop(W[n - 1], W[n - 2]) && realDrop(W[n - 2], W[n - 3]);
+    if (down || realStall(W)) bad.push(keyOf(lo.it.name) + " " + lo.s.day + (down ? " (in calo)" : " (stallo)"));
   });
+  const nEx = Object.values(plan).reduce((p, d) => p + d.slots.length, 0), need = Math.max(3, Math.ceil(nEx * 0.25));
   let tot = 0, lim = 0;
   norm.filter(inWin).forEach(s => s.items.forEach(it => { tot += (it.reps || []).length; lim += (it.effort || []).filter(v => v === 4).length; }));
   const out = [];
-  if (bad.length >= 3) out.push({ k: "stall", t: bad.length + " esercizi in scheda in stallo o in calo: " + bad.join(", ") });
+  if (bad.length >= need) out.push({ k: "stall", t: bad.length + " esercizi su " + nEx + " in scheda in stallo o in calo: " + bad.join(", ") });
   if (tot && lim * 2 > tot) out.push({ k: "hard", t: lim + " serie su " + tot + " segnate \"al limite\"" });
-  if (drop.length >= 3) out.push({ k: "drop", t: "ripetizioni in calo per 2 sedute di fila su " + drop.length + " esercizi: " + drop.join(", ") });
+  out.bad = bad; out.need = need;
   return out;
 }
 /* stato completo: contatore, data della proposta, segnali, proposta sì/no */
@@ -3454,7 +3480,7 @@ function coachPrompt(){
   L.push("- \"Prima\" = l'ultima seduta della stessa variante nello stesso giorno della scheda; se non c'è, di un altro giorno (indicato come \"schema diverso\").");
   L.push("- Peso di lavoro = il peso usato nel maggior numero di serie (a parità il più alto). Le serie a un altro peso sono [extra]: non contano per esito e obiettivo.");
   L.push("- [oltre scheda] = serie in più rispetto a quelle previste dalla scheda (es. 4 serie di curl su 3): restano salvate ma non contano per esito, obiettivo ed e1RM. Nella seduta, finite le serie previste, l'app dice di passare al prossimo.");
-  L.push("- \"Esito\": peso di lavoro più alto = +kg (\"tenuto\" se le ripetizioni medie calano meno di 2); più basso = −kg; uguale = differenza di ripetizioni serie per serie sulle prime N serie di lavoro (N = le serie in comune). e1RM (Epley) solo indicativo, calcolato solo sulle serie al peso di lavoro (senza [extra] e [oltre scheda]).");
+  L.push("- \"Esito\": peso di lavoro più alto = +kg (\"tenuto\" se le ripetizioni medie calano meno di 2); più basso = −kg; uguale = differenza di ripetizioni serie per serie (−1 o −2 ripetizioni = \"≈ stabile\", non un calo) sulle prime N serie di lavoro (N = le serie in comune). e1RM (Epley) solo indicativo, calcolato solo sulle serie al peso di lavoro (senza [extra] e [oltre scheda]).");
   L.push("- \"Volume\" = somma di peso × ripetizioni delle serie (nell'unità indicata).");
   L.push("", "COME PROGREDISCE L'APP (doppia progressione)");
   L.push("- Ogni esercizio ha un numero di serie e un range di ripetizioni (es. 4 serie, 6–10).");
@@ -3476,7 +3502,7 @@ function coachPrompt(){
   L.push("- Alternative: ogni esercizio ha un elenco di macchine o attrezzi alternativi (unità: totale, per lato, manubrio singolo, pacco pesi). \"(alternativa a X)\" = fatto su un'altra macchina: è una variante a parte, i pesi non si convertono mai; la prima volta scelgo il carico puntando al massimo del range e la variante principale vale solo come indicazione.");
   L.push("", "SETTIMANA DI SCARICO");
   L.push("- L'app conta le settimane di carico dall'ultimo scarico (o dall'inizio della scheda). Una pausa di 7 o più giorni senza palestra conta come scarico e azzera il contatore.");
-  L.push("- Propone lo scarico a inizio della settimana numero " + DL.every + ", o prima se nelle ultime 2 settimane: 3 o più esercizi in scheda in stallo o in calo; più di metà delle serie \"al limite\"; ripetizioni in calo nella stessa variante per 2 sedute di fila su 3 o più esercizi. Lo inizio io, mai in automatico; posso rimandarlo di una settimana.");
+  L.push("- Propone lo scarico a inizio della settimana numero " + DL.every + ", o prima se nelle ultime 2 settimane almeno 3 esercizi, e almeno il 25% di quelli in scheda, sono in calo o in stallo (oppure più di metà delle serie è \"al limite\"). Calo = per la stessa variante e lo stesso giorno peso di lavoro più basso, o almeno 3 ripetizioni in meno (o −10%) sulle serie in comune, per 2 sedute di fila. Stallo = stesso peso e stesse ripetizioni (±1 in totale) per 3 sedute di fila. Contano solo la variante principale di ogni voce o l'alternativa usata nell'ultima seduta; esclusi scarico, serie [extra] e [oltre scheda], esercizi rimandati o recuperati e la prima volta di un'alternativa. Lo inizio io, mai in automatico; posso rimandarlo di una settimana.");
   L.push("- Dura un ciclo " + DAYS.join("-") + " (3 sedute) o 7 giorni, quello che finisce prima; posso terminarlo prima. Stessi carichi del peso di lavoro attuale, serie ridotte (4 → 2, 3 → 2, 2 → 1), obiettivo = minimo del range fermandomi con 3 ripetizioni in riserva. Superset, rimandi, alternative e recupero tra le sedute come sempre.");
   L.push("- Nell'export le sedute di scarico sono marcate [scarico]: NON giudicarle come cali. Non contano per Prima, esito, obiettivo, stallo, \"carico troppo alto\", riferimento da altro giorno e progressi; dopo lo scarico l'obiettivo riparte dall'ultima seduta normale prima dello scarico. In testa all'export trovi le settimane dall'ultimo scarico.");
   L.push("- Se i segnali di fatica nelle sedute che ti incollo suggeriscono di anticipare lo scarico, dimmelo.");
