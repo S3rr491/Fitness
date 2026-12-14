@@ -26,6 +26,7 @@
   --st-up:#1E7F46; --st-up-bg:#DDF3E5; --st-eq:#5B6168; --st-eq-bg:#ECEEF0;
   --st-down:#C2410C; --st-down-bg:#FDE6DA; --st-stall:#A16207; --st-stall-bg:#FCEFC7;
   --bike:#0F7F71;
+  --dl:#9C8FB8;--dl-bg:#EEEAF5;
   --a:#8F4A4E; --on-a:#FFFFFF; --a-c:#FFDAD9; --on-a-c:#3B080F;
   --b:#3F5F90; --on-b:#FFFFFF; --b-c:#D6E3FF; --on-b-c:#001B3E;
   --c:#6D5E0F; --on-c:#FFFFFF; --c-c:#F8E287; --on-c-c:#221B00;
@@ -47,6 +48,7 @@
     --st-up:#6FD39A; --st-up-bg:#123321; --st-eq:#A2A9B1; --st-eq-bg:#262B31;
     --st-down:#FF9A6B; --st-down-bg:#3D1E10; --st-stall:#F2C94C; --st-stall-bg:#3A2E0A;
     --bike:#4FD1BF;
+    --dl:#8E82AC;--dl-bg:#2C2838;
     --a:#FFB3B4; --on-a:#561D22; --a-c:#733337; --on-a-c:#FFDAD9;
     --b:#A8C8FF; --on-b:#0A305F; --b-c:#264777; --on-b-c:#D6E3FF;
     --c:#DBC66E; --on-c:#3A3000; --c-c:#534600; --on-c-c:#F8E287;
@@ -480,7 +482,20 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .bike-month{margin:0 0 8px;font-size:16px}
 .bike-month b{font-size:22px;font-weight:500}
 .bike-prog{height:8px;border-radius:4px;background:var(--surface-3);overflow:hidden}
-.bike-prog span{display:block;height:100%;background:var(--tint);border-radius:4px}
+.bike-prog{display:flex}
+.bike-prog span{display:block;height:100%;background:var(--bike);border-radius:0}
+.bike-prog span:first-child{border-radius:4px 0 0 4px}
+.bike-prog span.hard{background:var(--line-2)}
+.dl-card{border:1px solid var(--line-2)}
+.dl-card.on{background:var(--dl-bg)}
+.dl-card p{margin:8px 0}
+.dl-card .actions{display:flex;flex-direction:column;gap:8px}
+.dl-card .actions .btn{width:100%}
+.dl-sig{margin:0 0 8px;padding-left:20px;font-size:14px;color:var(--ink-2)}
+.dl-count{margin:4px 0 12px}
+.dl-tag{color:var(--ink-2);font-weight:600}
+.delta.dl,.xchip.dl{background:var(--dl-bg);color:var(--ink-2)}
+.pill.dl{background:var(--dl-bg);color:var(--ink-2)}
 .bike-li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left}
 .bike-li span{font-size:14px;color:var(--ink-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bike-li .zone{margin:0}
@@ -987,8 +1002,9 @@ function workOf(it){
 /* e1RM (Epley) della serie migliore al peso di lavoro (senza [extra] e [oltre scheda]), solo indicativo */
 function e1rm(it){ const w = workOf(it); return Math.round(Math.max(0, ...w.reps.map(r => w.load * (1 + r / 30))) * 10) / 10; }
 /* sedute "prima" di s: quelle precedenti in ordine di data (per una seduta non ancora salvata: tutte quelle prima o dello stesso giorno ma di un'altra scheda) */
+/* le sedute di scarico non contano per Prima, Esito, obiettivo e riferimenti */
 function histBefore(s){
-  const ss = sortedSessions(); if (!s) return ss;
+  const ss = sortedSessions().filter(x => !x.dl); if (!s) return ss;
   const i = ss.indexOf(s); if (i >= 0) return ss.slice(0, i);
   return ss.filter(x => x.date < s.date || (x.date === s.date && x.day !== s.day));
 }
@@ -1032,6 +1048,7 @@ function cmpWorkPlain(a, b, dl, avg){
 function compareIn(it, s, list){
   list = list || histBefore(s);
   const p = prevFor(it.name, it.grip, s.day, list);
+  if (s.dl) return { p, c: { k: "dl", t: "Scarico: non si confronta" } };
   if (p) return { p, c: cmpWork(it, p.it) };
   const ref = otherVariant(it.name, it.grip, list);
   return { p: null, ref, c: { k: "new", t: ref ? "Nuova variante" : "Prima volta" } };
@@ -1039,9 +1056,19 @@ function compareIn(it, s, list){
 /* voci passate a una nuova variante principale: finché non la fai in quel giorno, le sedute di altri giorni sono solo indicative */
 const FRESH = { B: { "Leg curl seduto": 0 }, A: { "Alzate laterali manubri": 7 } };
 /* obiettivo della prossima seduta (doppia progressione, per variante e per giorno) */
+/* scarico: serie ridotte (4 → 2, 3 → 2, 2 → 1), stesso peso di lavoro attuale, minimo del range con 3 ripetizioni in riserva */
+const dlSets = n => n >= 3 ? 2 : n === 2 ? 1 : n;
+const DL_RIR = "fermati con 3 ripetizioni in riserva";
+function dlSlot(sl){ return sl.dl ? sl : Object.assign({}, sl, { sets: dlSets(sl.sets), dl: sl.sets }); }
 function target(slot, day, name, grip){
+  if (slot.dl){
+    const t = target(Object.assign({}, slot, { sets: slot.dl, dl: 0 }), day, name, grip);
+    if (t.kind === "none") return Object.assign(t, { dl: true });
+    const load = t.last ? t.last.load : t.load;
+    return Object.assign({}, t, { kind: "dl", dl: true, load, perSet: Array(slot.sets).fill(slot.min), reps: slot.min, max: slot.max, xref: null, nearUp: false, low: false, heavy: false, easy: false, tired: false });
+  }
   if (GRIPS[name] && !grip) grip = defaultGrip(name, day, slot);
-  const list = sortedSessions(), p = prevFor(name, grip, day, list);
+  const list = sortedSessions().filter(s => !s.dl), p = prevFor(name, grip, day, list);
   const all = () => Array(slot.sets).fill(slot.min);
   if (!p) return START[name] ? { kind: "start", load: START[name], reps: slot.min, perSet: all(), max: slot.max } : { kind: "none", ref: otherVariant(name, grip, list), max: slot.max };
   const fr = FRESH[day] && FRESH[day][name];
@@ -1094,7 +1121,7 @@ function xrefSum(t){
 function targetTxt(t, slot){ if (!t || !t.perSet) return ""; return fmtNum(t.load) + " kg · " + t.perSet.map((r, k) => "S" + (k + 1) + " almeno " + r).join(" · ") + " · massimo " + slot.max + (t.xref ? " (" + xrefSum(t) + ")" : ""); }
 const MAXNOTE = "Fai tutte le ripetizioni che riesci fino al massimo, fermandoti quando te ne restano 1–2. Il minimo è solo da battere, non un limite.";
 /* campo ripetizioni nella seduta guidata: precompilato col massimo del range */
-function prefillReps(t, slot, prev){ return t.kind === "none" && prev ? prev.reps : slot.max; }
+function prefillReps(t, slot, prev){ return t.dl && t.kind !== "none" ? slot.min : t.kind === "none" && prev ? prev.reps : slot.max; }
 /* conversione unità di un esercizio già salvato (totale ↔ per lato) */
 function scaleItem(it, f){ it.load = round2(it.load * f); if (it.note) it.note = mulNote(it.note, f); if (it.warm) it.warm.forEach(w => { w.load = round2(w.load * f); }); return it; }
 /* correzione puntuale: seduta C del 05.12.2026, Incline chest press registrata in totale (40, 40, 50) invece che per lato */
@@ -1213,6 +1240,9 @@ const BIKE_TYPES = { out: "Bici all'aperto", cyc: "Cyclette" };
 const FEEL = ["", "facile", "media", "dura"];
 const QUADS = /Leg press|Leg extension/i;
 const BIKE_SET = { goal: 5, z1: 140, z2: 155, wkMin: 120 };
+/* obiettivo cardio: minuti in movimento a settimana (lun–dom) in zona facile/media, predefinito 120, minimo 60. L'intensa conta lo stesso (in grigio) */
+const WKMIN_LO = 60;
+const wkGoal = set => Math.max(WKMIN_LO, Math.round((set && set.wkMin) || 120));
 /* durata: 3 parti "1:04:19" = h:mm:ss; 2 parti "48:19" o "9:55" = mm:ss; numero senza ":" "45" = minuti. Restituisce secondi o null */
 function parseDur(s){
   s = String(s == null ? "" : s).trim().replace(",", "."); if (!s) return null;
@@ -1250,9 +1280,11 @@ const ridesSorted = list => list.slice().sort((a, b) => rideKey(a) < rideKey(b) 
 function monthCount(list, today){ return list.filter(r => r.date.slice(0, 7) === today.slice(0, 7) && r.date <= today).length; }
 function weekCount(list, today){ const w = weekStart(today); return list.filter(r => r.date >= w && r.date <= today).length; }
 function lastRide(list, today){ const l = ridesSorted(list.filter(r => r.date <= today)); return l[l.length - 1] || null; }
+/* minuti di questa settimana (fino a oggi) e del mese, con la parte in zona intensa */
+function weekMins(list, set, today){ const v = volume(list, set, weekStart(today), today); return { min: v.min, hard: v.hard.min, goal: wkGoal(set) }; }
 function biciLine(B, today){
-  const last = lastRide(B.list, today);
-  return "Bici: " + monthCount(B.list, today) + " di " + B.set.goal + " questo mese · " + (last ? "ultima " + weekDate(last.date) : "nessuna uscita ancora");
+  const last = lastRide(B.list, today), w = weekMins(B.list, B.set, today);
+  return "Bici: " + w.min + " di " + w.goal + " min questa settimana · " + (last ? "ultima " + weekDate(last.date) : "nessuna uscita ancora");
 }
 /* seduta con quadricipiti pesanti (leg press / leg extension) */
 function legDay(day, plan){ plan = plan || PLAN; const p = plan[day]; return !!(p && p.slots.some(sl => sl.names.some(n => QUADS.test(n)))); }
@@ -1356,7 +1388,8 @@ function biciText(B, today){
   const from = addDays(today, -13), l = ridesSorted(B.list.filter(r => r.date >= from && r.date <= today));
   const L = ["CARDIO FACOLTATIVO (bici, ultimi 14 giorni)"];
   if (l.length) l.forEach(r => L.push("- " + rideTxt(r, B.set))); else L.push("- Nessuna uscita negli ultimi 14 giorni.");
-  L.push("Bici questo mese: " + monthCount(B.list, today) + " di " + B.set.goal + " (obiettivo: " + B.set.goal + " al mese, almeno 1 a settimana). Zone FC: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa.");
+  const w = weekMins(B.list, B.set, today), mv = volume(B.list, B.set, today.slice(0, 7) + "-01", today);
+  L.push("Bici questa settimana: " + w.min + " di " + w.goal + " min" + (w.hard ? " (di cui " + w.hard + " in zona intensa)" : "") + "; questo mese " + mv.min + " min in " + monthCount(B.list, today) + " uscite. Obiettivo cardio: 90–150 min a settimana in zona facile, minimo 60 (impostato " + w.goal + "): contano i minuti in movimento, non il numero di uscite. Zone FC: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa.");
   L.push("", progText(B, today));
   return L.join("\n");
 }
@@ -1495,7 +1528,7 @@ function progText(B, today){
     R.forEach(g => L.push("  " + g.name + " · circa " + fmtNum(g.km) + " km · " + g.rides.length + " uscite: " + g.rides.slice(-3).map(r => weekDate(r.date) + " " + fmtHMS(r.dur) + ", " + fmtNum(floor1(rawKmh(r))) + " km/h" + (r.hr ? ", FC " + r.hr : "")).join("; "))); }
   else L.push("- Percorsi ripetuti: nessuno con almeno 3 uscite.");
   const v = volume(B.list, S, today.slice(0, 7) + "-01", today);
-  L.push("- Questo mese: " + v.min + " minuti, " + fmtNum(v.km) + " km. Minuti per zona: facile " + v.easy.min + ", media " + v.mid.min + ", intensa " + v.hard.min + (v.none.min ? ", senza FC " + v.none.min : "") + ". Obiettivo: " + (S.wkMin || 120) + " minuti a settimana.");
+  L.push("- Questo mese: " + v.min + " minuti, " + fmtNum(v.km) + " km. Minuti per zona: facile " + v.easy.min + ", media " + v.mid.min + ", intensa " + v.hard.min + (v.none.min ? ", senza FC " + v.none.min : "") + ". Obiettivo: " + wkGoal(S) + " minuti a settimana in zona facile/media (minimo " + WKMIN_LO + ").");
   const cw = cycWatt(B.list);
   if (cw.length) L.push("- Cyclette, watt / FC media (ultime " + Math.min(4, cw.length) + "): " + cw.slice(-4).map(x => weekDate(x.date) + " " + fmtNum(x.v)).join("; ") + ".");
   return L.join("\n");
@@ -1505,20 +1538,19 @@ function misDueDates(Mx, today){
   const s = Mx.set || {}, lc = lastCircDate(Mx.list), lp = (Mx.photoDates || []).slice().sort().pop() || null;
   return { circ: lc ? addDays(lc, s.circ || 14) : today, photo: lp ? addDays(lp, s.photo || 28) : today };
 }
-/* metà mese (giorno 15) in cui le uscite potrebbero essere sotto metà obiettivo: questo mese se non è ancora passato il 15, altrimenti il prossimo */
-function bikeMid(Bx, today){
-  const half = Bx.set.goal / 2, mid = today.slice(0, 7) + "-15";
-  if (today <= mid) return monthCount(Bx.list, today) < half ? mid : null;
-  const [y, mo] = today.split("-").map(Number), n = new Date(Date.UTC(y, mo, 15)).toISOString().slice(0, 10);
-  return half > 0 ? n : null;
+/* giovedì sera: avviso se la settimana è sotto metà obiettivo. Questo giovedì se non è passato, altrimenti il prossimo */
+function bikeThu(Bx, today){
+  const thu = addDays(weekStart(today), 3), g = wkGoal(Bx.set);
+  if (today <= thu){ const m = weekMins(Bx.list, Bx.set, today).min; return m * 2 < g ? { date: thu, min: m, goal: g } : null; }
+  return { date: addDays(thu, 7), min: 0, goal: g };
 }
 function autoRems(Mx, Bx, today){
   const out = [], ms = Mx.set || {}, bs = Bx.set || {};
   if (ms.remOn !== false){ const d = misDueDates(Mx, today), at = ms.remAt || "08:00";
     out.push({ id: "mis-c", type: "due", at, from: d.circ, text: "Misure: circonferenze e peso (a digiuno)" });
     out.push({ id: "mis-f", type: "due", at, from: d.photo, text: "Misure: foto" }); }
-  if (bs.remOn !== false){ const m = bikeMid(Bx, today);
-    if (m) out.push({ id: "bici-m", type: "due", at: bs.remAt || "19:00", from: m, until: m, text: "Bici: a metà mese sei sotto metà obiettivo (" + bs.goal + " al mese)" }); }
+  if (bs.remOn !== false){ const m = bikeThu(Bx, today);
+    if (m) out.push({ id: "bici-w", type: "due", at: bs.remAt || "19:00", from: m.date, until: m.date, text: "Bici: " + m.min + " di " + m.goal + " min questa settimana" }); }
   return out;
 }
 /*BICI_END*/
@@ -1593,7 +1625,7 @@ function planPos(plan){
 const OLDDAYS = 28;
 function dashImproved(all, F, R){
   const by = new Map(), P = planPos(PLAN);
-  dashSessions(all, F, R.from, R.to).forEach(x => x.items.forEach(it => { const k = vkey(it); if (!by.has(k)) by.set(k, []); by.get(k).push({ s: x.s, it }); }));
+  dashSessions(all.filter(s => !s.dl), F, R.from, R.to).forEach(x => x.items.forEach(it => { const k = vkey(it); if (!by.has(k)) by.set(k, []); by.get(k).push({ s: x.s, it }); }));
   const out = [];
   by.forEach((p, key) => {
     if (p.length < 2) return;
@@ -1633,11 +1665,11 @@ function dashWatch(all, F, R, place){
   const days = DAYS.filter(d => F.day === "all" || d === F.day);
   days.forEach(d => PLAN[d].slots.forEach(sl => { const n = slotVariant(d, sl, place); if (F.ex && !exMatch({ name: n }, F.ex)) return;
     const t = target(sl, d, n); if (t.kind === "down") push({ k: "high", key: vkeyOf(n), t: keyOf(n), days: dOf(n), d: "Carico troppo alto: la prossima volta " + fmtNum(t.load) + " kg (giorno " + d + ")" }); }));
-  const rows = dashSessions(all, F, R.from, R.to), lastOf = new Map();
+  const rows = dashSessions(all.filter(s => !s.dl), F, R.from, R.to), lastOf = new Map();
   rows.forEach(x => x.items.forEach(it => { if (P.has(it.name)) lastOf.set(vkey(it), it); }));
   lastOf.forEach((it, key) => { const e = (it.effort || []).filter(v => v === 4).length, n = (it.reps || []).length;
     if (n && e * 2 >= n) push({ k: "hard", key, t: key, days: dOf(it.name), d: "Serie molto faticose: " + e + " di " + n + " al limite l'ultima volta" }); });
-  days.forEach(d => { const ss = all.filter(s => s.day === d && s.date >= R.from && s.date <= R.to && (F.place === "all" || (s.place || "B") === F.place)).slice(-4);
+  days.forEach(d => { const ss = all.filter(s => !s.dl && s.day === d && s.date >= R.from && s.date <= R.to && (F.place === "all" || (s.place || "B") === F.place)).slice(-4);
     if (ss.length < 3) return;
     PLAN[d].slots.forEach(sl => { if (F.ex && !sl.names.some(n => exMatch({ name: n }, F.ex))) return;
       const miss = ss.filter(s => !s.items.some(it => sl.names.includes(it.name))).length;
@@ -1663,7 +1695,10 @@ function planVol(plan, days, factor, ex){
 }
 /* serie a settimana per gruppo (riscaldamento escluso): principale 1, secondari 0,5; media sulle settimane con allenamento */
 function dashMuscles(rows, R, bands, pv){
-  const W = dashWeeks(rows, R), n = Math.max(1, W.n), cnt = {}, dir = {};
+  /* settimane con sedute di scarico: escluse dalla media */
+  const dlw = new Set(rows.filter(x => x.s.dl).map(x => weekStart(x.s.date)));
+  rows = rows.filter(x => !dlw.has(weekStart(x.s.date)));
+  const W = dashWeeks(rows, R), n = Math.max(1, W.n), cnt = {}, dir = {}; W.dl = dlw.size;
   MUSCLES.forEach(m => { cnt[m[0]] = 0; dir[m[0]] = 0; });
   rows.forEach(x => x.items.forEach(it => { const w = musW(it.name), s = (it.reps || []).length;
     for (const k in w) if (k in cnt){ cnt[k] += s * w[k]; if (w[k] === 1) dir[k] += s; } }));
@@ -1678,7 +1713,7 @@ function dashMuscles(rows, R, bands, pv){
 function dashHeat(all, rides, today, weeks){
   const start = addDays(weekStart(today), -7 * (weeks - 1)), out = [];
   for (let i = 0; i < weeks * 7; i++){ const d = addDays(start, i);
-    out.push({ date: d, fut: d > today, t: [...new Set(all.filter(s => s.date === d).map(s => s.day))].concat(rides.some(r => r.date === d) ? ["bici"] : []) }); }
+    out.push({ date: d, fut: d > today, dl: all.some(s => s.date === d && s.dl), t: [...new Set(all.filter(s => s.date === d).map(s => s.day))].concat(rides.some(r => r.date === d) ? ["bici"] : []) }); }
   return out;
 }
 function mChange(list, keys, a, b){
@@ -1705,6 +1740,8 @@ function pickPrefs(p){
   if (obj(p.alts)) o.alts = { meta: obj(p.alts.meta) ? p.alts.meta : {}, def: obj(p.alts.def) ? p.alts.def : {}, mg: obj(p.alts.mg) ? p.alts.mg : {} };
   if (obj(p.rem) && Array.isArray(p.rem.reminders)) o.rem = p.rem.reminders.filter(r => obj(r) && typeof r.id === "string" && typeof r.text === "string");
   if (Number.isFinite(p.perWeek) && p.perWeek >= 1 && p.perWeek <= 7) o.perWeek = Math.round(p.perWeek);
+  if (obj(p.dl)){ const iso = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+    o.dl = { every: Number.isFinite(p.dl.every) && p.dl.every >= 2 && p.dl.every <= 16 ? Math.round(p.dl.every) : 7, start: iso(p.dl.start), end: iso(p.dl.end), snooze: iso(p.dl.snooze) }; }
   return o;
 }
 /* unisci: aggiunge solo ciò che manca (sedute: stessa data e giorno; bici: stessa data e inizio ±5 min; misure: stessa data) */
@@ -1723,6 +1760,74 @@ function mergeTxt(m){
     "; già presenti " + n(m.dup.s, "seduta", "sedute") + ", " + n(m.dup.b, "uscita", "uscite") + ", " + n(m.dup.m, "misura", "misure") + ".";
 }
 /*DASH_END*/
+/*DL_START*/
+/* --- settimana di scarico ---
+   Contatore "settimane di carico" dall'ultimo scarico (o dall'inizio della scheda); una pausa di 7+ giorni senza palestra conta come scarico.
+   Proposta: a inizio della settimana numero "every" (predefinito 7), o prima se nelle ultime 2 settimane c'è un segnale di fatica. Mai automatico. */
+const DL_DEF = { every: 7, start: null, end: null, snooze: null };
+const DL_SESS = 3, DL_DAYS = 7, DL_PAUSE = 7;
+/* scarico in corso: un ciclo (3 sedute di scarico) o 7 giorni, quello che finisce prima; oppure "Termina scarico" */
+function dlActive(D, sessions, today){
+  if (!D || !D.start || D.end || today < D.start) return null;
+  const n = sessions.filter(s => s.dl && s.date >= D.start).length, until = addDays(D.start, DL_DAYS - 1);
+  if (n >= DL_SESS || today > until) return null;
+  return { from: D.start, n, until, left: DL_SESS - n };
+}
+/* fine dell'ultimo scarico (data), se c'è */
+function dlLastEnd(D, sessions, today){
+  const dls = sessions.filter(s => s.dl).map(s => s.date).sort();
+  let end = dls.length ? dls[dls.length - 1] : null;
+  if (D && D.start && !dlActive(D, sessions, today)){ const inDl = dls.filter(d => d >= D.start), e = D.end || (inDl.length >= DL_SESS ? inDl[DL_SESS - 1] : addDays(D.start, DL_DAYS - 1)), cand = e < today ? e : today; if (!end || cand > end) end = cand; }
+  return end;
+}
+/* ripetizioni in comune: somma sulle prime N serie di lavoro */
+function repsDiff(a, b){ const n = Math.min(a.reps.length, b.reps.length); let d = 0; for (let k = 0; k < n; k++) d += a.reps[k] - b.reps[k]; return d; }
+/* segnali di fatica nelle sedute normali da "from" a "to" (ultime 2 settimane, dopo l'ultimo scarico) */
+function dlSignals(sessions, from, to, plan){
+  const norm = sessions.filter(s => !s.dl && s.date <= to).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0), inWin = s => s.date >= from;
+  const P = planPos(plan), by = new Map();
+  /* per variante e per giorno, come la progressione */
+  norm.forEach(s => s.items.forEach(it => { const k = vkey(it) + "|" + s.day; if (!by.has(k)) by.set(k, []); by.get(k).push({ s, it }); }));
+  const bad = [], drop = [];
+  by.forEach((occ, key) => {
+    const lo = occ[occ.length - 1]; if (!inWin(lo.s)) return;
+    const W = occ.map(o => workOf(o.it)), n = W.length, sig = w => w.load + "|" + w.reps.join(",");
+    if (P.has(lo.it.name) && n >= 2){
+      const stall = n >= 3 && sig(W[n - 1]) === sig(W[n - 2]) && sig(W[n - 2]) === sig(W[n - 3]);
+      if (stall || cmpWork(lo.it, occ[n - 2].it).k === "down") bad.push(keyOf(lo.it.name) + " " + lo.s.day + (stall ? " (stallo)" : " (in calo)"));
+    }
+    if (n >= 3 && W[n - 1].load === W[n - 2].load && W[n - 2].load === W[n - 3].load && repsDiff(W[n - 1], W[n - 2]) < 0 && repsDiff(W[n - 2], W[n - 3]) < 0) drop.push(keyOf(lo.it.name) + " " + lo.s.day);
+  });
+  let tot = 0, lim = 0;
+  norm.filter(inWin).forEach(s => s.items.forEach(it => { tot += (it.reps || []).length; lim += (it.effort || []).filter(v => v === 4).length; }));
+  const out = [];
+  if (bad.length >= 3) out.push({ k: "stall", t: bad.length + " esercizi in scheda in stallo o in calo: " + bad.join(", ") });
+  if (tot && lim * 2 > tot) out.push({ k: "hard", t: lim + " serie su " + tot + " segnate \"al limite\"" });
+  if (drop.length >= 3) out.push({ k: "drop", t: "ripetizioni in calo per 2 sedute di fila su " + drop.length + " esercizi: " + drop.join(", ") });
+  return out;
+}
+/* stato completo: contatore, data della proposta, segnali, proposta sì/no */
+function dlStatus(D, sessions, today, plan){
+  D = Object.assign({}, DL_DEF, D || {});
+  const act = dlActive(D, sessions, today), gym = [...new Set(sessions.filter(s => s.date <= today).map(s => s.date))].sort();
+  let ref = planStart(sessions.filter(s => plan[s.day])), why = "plan", pause = null;
+  const le = dlLastEnd(D, sessions, today);
+  if (le && (!ref || addDays(le, 1) > ref)){ ref = addDays(le, 1); why = "dl"; }
+  for (let i = 1; i < gym.length; i++) if (dayNum(gym[i]) - dayNum(gym[i - 1]) - 1 >= DL_PAUSE && (!ref || gym[i] > ref)){ ref = gym[i]; why = "pause"; pause = { from: addDays(gym[i - 1], 1), to: addDays(gym[i], -1) }; }
+  const lastGym = gym[gym.length - 1];
+  if (lastGym && dayNum(today) - dayNum(lastGym) - 1 >= DL_PAUSE){ ref = today; why = "pause"; pause = { from: addDays(lastGym, 1), to: null }; }
+  if (!ref) return { active: act, ref: null, weeks: 0, due: null, signals: [], propose: false, why, pause, every: D.every };
+  const weeks = Math.max(0, Math.floor((dayNum(today) - dayNum(weekStart(ref))) / 7)), due = addDays(weekStart(ref), 7 * D.every);
+  const signals = act || why === "pause" && !pause.to ? [] : dlSignals(sessions, ref > addDays(today, -13) ? ref : addDays(today, -13), today, plan);
+  const snoozed = !!(D.snooze && today < D.snooze);
+  return { active: act, ref, why, pause, weeks, every: D.every, due, timeUp: today >= due, signals, snoozed, snooze: D.snooze,
+    propose: !act && !(why === "pause" && !pause.to) && !snoozed && (today >= due || signals.length > 0) };
+}
+function dlLine(st){
+  if (!st.ref) return "";
+  return st.weeks + (st.weeks === 1 ? " settimana" : " settimane") + " di carico dal " + fmtDate(st.ref) + (st.why === "plan" ? " (inizio scheda)" : st.why === "dl" ? " (dopo l'ultimo scarico)" : " (pausa conteggiata come scarico)");
+}
+/*DL_END*/
 /* il ciclo continua dalla seduta fatta per ultima (A → B → C → A) */
 function nextDay(){
   const ss = sortedSessions(); if (!ss.length) return DAYS[0];
@@ -1828,7 +1933,7 @@ function renderNav(){
 function daySel(current, onPick, bike){
   const last = lastDates(), sug = nextDay();
   const bk = bike ? h("button", { class: "day bike-day", "aria-pressed": String(!!ui.bikeSel), onclick: () => { ui.bikeSel = true; render(); window.scrollTo(0, 0); } },
-    h("span", { class: "plate", "aria-hidden": "true" }, icon("bike")), h("span", { style: "min-width:0;max-width:100%" }, h("strong", { text: "Bici" }), h("small", { text: monthCount(B.list, todayIso()) + " di " + B.set.goal }))) : null;
+    h("span", { class: "plate", "aria-hidden": "true" }, icon("bike")), h("span", { style: "min-width:0;max-width:100%" }, h("strong", { text: "Bici" }), h("small", { text: weekMins(B.list, B.set, todayIso()).min + "/" + wkGoal(B.set) + " min" }))) : null;
   return h("div", { class: "days", role: "group", "aria-label": "Giorno", style: "grid-template-columns:repeat(" + (DAYS.length + (bike ? 1 : 0)) + ",1fr)" }, DAYS.map(d => h("button", { class: "day", "data-day": d, "aria-pressed": String(d === current), onclick: () => onPick(d) },
     h("span", { class: "plate", text: d }),
     d === sug && state.sessions.length ? h("span", { class: "next", title: "Prossima", "aria-label": "prossima" }) : null,
@@ -1848,7 +1953,7 @@ function groupEl(g, renderItem){
   return el;
 }
 function head(i, nameNode, lab){ lab = lab || String(i + 1); return h("div", { class: "ex-head" }, h("span", { class: "idx" + (lab.length > 2 || /\D/.test(lab) ? " wide" : ""), text: lab }), h("div", { class: "ex-name" }, nameNode)); }
-const PILL = { down: ["dn", "Scendi di carico"], up: ["up", "Sali di carico"], hold: ["hold", "Stesso carico"], complete: ["warn", "Completa le serie"], none: ["plus", "Scegli il carico"], start: ["plus", "Carico di partenza"] };
+const PILL = { down: ["dn", "Scendi di carico"], up: ["up", "Sali di carico"], hold: ["hold", "Stesso carico"], complete: ["warn", "Completa le serie"], none: ["plus", "Scegli il carico"], start: ["plus", "Carico di partenza"], dl: ["hold", "Scarico"] };
 function pill(kind){ return h("span", { class: "pill " + kind }, icon(PILL[kind][0]), PILL[kind][1]); }
 function bigTarget(t){
   if (t.kind === "none") return h("div", { class: "big none", text: "Prima volta" });
@@ -1862,6 +1967,7 @@ function hints(sl, t){
   if (t.kind === "down") out.push(h("div", { class: "hint" }, icon("warn"), "Carico troppo alto: 2 sedute di fila sotto le " + sl.min + " rip. Scendi di " + fmtNum(t.step || sl.step) + " kg e riparti da " + sl.min + "."));
   if (t.low) out.push(h("div", { class: "hint" }, icon("warn"), "Sotto il range " + sl.min + "–" + sl.max + ": se si ripete, scendi di " + fmtNum(t.step || sl.step) + " kg."));
   if (t.tired) out.push(h("div", { class: "hint" }, icon("warn"), "Seduta molto faticosa: tieni il carico, fermati 1 rip prima del cedimento."));
+  if (t.dl && t.kind === "dl") return [h("div", { class: "hint" }, icon("hold"), "Scarico: " + sl.sets + " serie invece di " + sl.dl + ", stesso carico, almeno " + sl.min + " rip.: " + DL_RIR + ".")];
   if (t.last && t.sameDay === false) out.push(h("div", { class: "hint" }, icon("warn"), "Riferimento dalla seduta " + t.last.day + ", schema diverso" + (t.last.scheme ? " (" + t.last.scheme + ")" : "") + ": obiettivo adattato a " + sl.min + "–" + sl.max + " rip."));
   return out;
 }
@@ -1887,17 +1993,19 @@ function viewNext(){
           : h("p", { class: "small", text: "Nessun'altra seduta rispetta il recupero oggi: meglio un giorno di riposo." })));
     } else if (rc.last && day === nextDay()) view.append(h("p", { class: "small rest-ok", text: rc.from > today ? "" : "Recupero rispettato: puoi farla oggi." }));
   }
+  const dla = dlNow();
+  if (!ui.run){ const dc = dlCard(); if (dc) view.append(dc); }
   if (!ui.run && B.set.legWarn !== false){ const br = bikeRecovery(B, day, todayIso()); if (br) view.append(h("p", { class: "small bike-legs" }, icon("bike"), br.t + ".")); }
   const pend = ui.run && ui.run.day === day ? (ui.run.extra || []).map(sl => ({ day: sl.from, sl })) : pendingFor(day);
   if (pend.length){
     const from = [...new Set(pend.map(x => x.day))], lastDay = DAYS[DAYS.length - 1];
     view.append(h("div", { class: "card makeup" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: "Da recuperare: " + pend.length + (pend.length === 1 ? " esercizio" : " esercizi") })),
       h("p", { text: "Saltati nella seduta " + from.join(" e ") + ". Li trovi alla fine dell'allenamento. " + (day === lastDay ? "Oggi è l'ultima occasione: dalla prossima si riparte dalla " + DAYS[0] + "." : "Se li salti ancora, li ritrovi nella seduta dopo, fino alla " + lastDay + ".") }),
-      h("ul", {}, pend.map(x => h("li", {}, h("span", { class: "plate", "data-day": x.day, text: x.day }), nameParts(slotVariant(x.day, x.sl)).label + " · " + x.sl.sets + " serie")))));
+      h("ul", {}, pend.map(x => h("li", {}, h("span", { class: "plate", "data-day": x.day, text: x.day }), nameParts(slotVariant(x.day, x.sl)).label + " · " + (dla || (ui.run && ui.run.dl) ? dlSets(x.sl.sets) : x.sl.sets) + " serie")))));
   }
-  view.append(h("p", { class: "next-note" }, h("b", { text: "Obiettivo: " }), MAXNOTE));
-  groups(p).forEach(g => view.append(groupEl(g, (sl, i, lab) => {
-    const name = slotVariant(day, sl), t = target(sl, day, name);
+  view.append(h("p", { class: "next-note" }, h("b", { text: dla || (ui.run && ui.run.dl) ? "Scarico: " : "Obiettivo: " }), dla || (ui.run && ui.run.dl) ? "stessi carichi, meno serie; fai il minimo del range e " + DL_RIR + "." : MAXNOTE));
+  groups(p).forEach(g => view.append(groupEl(g, (sl0, i, lab) => {
+    const sl = dla || (ui.run && ui.run.dl) ? dlSlot(sl0) : sl0, name = slotVariant(day, sl0), t = target(sl, day, name);
     const foot = h("div", { class: "ex-foot" });
     if (t.last) foot.append(h("div", {}, "Ultima ", h("b", { text: shortDate(t.last.date) }), t.last.day !== day ? " (giorno " + t.last.day + ")" : "", " · " + fmtNum(t.last.load) + " kg  ", repsEl(t.last.work),
       t.last.extra.length ? " + extra " + t.last.extra.map(x => "S" + x.n + " " + fmtNum(x.load) + "×" + x.reps).join(", ") : ""));
@@ -1908,7 +2016,7 @@ function viewNext(){
     if (t.last && t.last.grip) foot.append(h("div", { text: "Presa: " + t.last.grip }));
     if (t.last && t.last.note && !t.last.extra.length) foot.append(h("div", { text: t.last.note }));
     foot.append(...hints(sl, t));
-    foot.append(h("div", { text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rep" + (namesAt(sl, ui.place).length > 1 ? " · in alternativa: " + namesAt(sl, ui.place).filter(n => n !== name).map(n => nameParts(n).label).join(", ") : "") }));
+    foot.append(h("div", { text: sl.sets + " serie" + (sl.dl ? " (in scheda " + sl.dl + ")" : "") + " · " + sl.min + "–" + sl.max + " rep" + (namesAt(sl, ui.place).length > 1 ? " · in alternativa: " + namesAt(sl, ui.place).filter(n => n !== name).map(n => nameParts(n).label).join(", ") : "") }));
     const perEl = t.perSet ? h("div", { class: "per-set", "aria-label": targetTxt(t, sl) }, t.perSet.map((r, k) => h("span", { class: xrefTxt(t, k) ? "xr" : null, title: xrefTxt(t, k) || null }, "S" + (k + 1) + " ", h("b", { text: "almeno " + r }))),
       h("span", { class: "per-max" }, "massimo ", h("b", { text: String(sl.max) })), t.xref ? h("p", { class: "xr-note", text: xrefSum(t) }) : null) : h("p", { class: "per-set none", text: "Punta al massimo del range: " + sl.max + " rip." });
     return h("article", { class: "card" }, head(i, nameEl(name), lab), h("div", { class: "target" }, bigTarget(t), pill(t.kind)), perEl, foot);
@@ -1991,6 +2099,7 @@ function saveSession(){
   const day = ui.logDay, date = ui.date || todayIso();
   const idx = state.sessions.findIndex(s => s.day === day && s.date === date);
   const rec = { date, day, place: ui.place, items };
+  if (dlNow() && date >= DL.start) rec.dl = true;
   if (idx >= 0) state.sessions[idx] = rec; else state.sessions.push(rec);
   persist(); ui.manual = false;
   ui.day = nextDay(); ui.tab = "next";
@@ -1998,12 +2107,28 @@ function saveSession(){
   toast("Seduta salvata. Ecco la prossima.");
 }
 
+/* riquadro dello scarico in Prossima: in corso, consigliato, oppure solo il contatore */
+function dlCard(){
+  const today = todayIso(), st = dlStatus(DL, state.sessions, today, PLAN);
+  if (st.active){ const a = st.active;
+    return h("div", { class: "card dl-card on" }, h("div", { class: "makeup-h" }, icon("hold"), h("b", { text: "Settimana di scarico in corso" })),
+      h("p", { text: "Seduta " + (a.n + 1) + " di " + DL_SESS + " · finisce dopo " + DL_SESS + " sedute o il " + weekDate(a.until) + ". Stessi carichi, serie ridotte (4 → 2, 3 → 2, 2 → 1), obiettivo il minimo del range: " + DL_RIR + "." }),
+      h("button", { type: "button", class: "chip", onclick: () => { if (confirm("Terminare lo scarico adesso? Le prossime sedute tornano normali.")) dlStop(); } }, "Termina scarico")); }
+  if (st.propose)
+    return h("div", { class: "card dl-card" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: "Settimana di scarico consigliata" })),
+      h("p", { text: (st.timeUp ? dlLine(st) + ": è il momento di scaricare." : "Proposta anticipata: segnali di fatica nelle ultime 2 settimane.") }),
+      st.signals.length ? h("ul", { class: "dl-sig" }, st.signals.map(x => h("li", { text: x.t }))) : null,
+      h("p", { class: "small", text: "Dura un ciclo " + DAYS.join("-") + " (" + DL_SESS + " sedute) o 7 giorni. Stessi carichi, serie ridotte, minimo del range con 3 ripetizioni in riserva. Le sedute di scarico non contano per obiettivi ed esiti." }),
+      h("div", { class: "actions" }, h("button", { class: "btn", onclick: dlStart }, icon("play"), "Inizia scarico"), h("button", { class: "btn ghost", onclick: dlSnooze }, "Rimanda di 1 settimana")));
+  if (!st.ref) return null;
+  return h("p", { class: "small dl-count", text: dlLine(st) + (st.why === "pause" && st.pause && st.pause.to ? " · pausa dal " + fmtDate(st.pause.from) + " al " + fmtDate(st.pause.to) : "") + " · scarico consigliato dal " + weekDate(st.due) + (st.snoozed ? " (rimandato al " + fmtDate(st.snooze) + ")" : "") + "." });
+}
 /* ---------- storico: per seduta o per esercizio, con filtri ---------- */
 const OLDDAY = { G: "Vecchio programma: gambe", D: "Vecchio programma: dorso", P: "Vecchio programma: petto" };
 /* lo stesso esercizio puo' avere nomi diversi nei vari giorni: li unisco */
 const keyOf = n => { const p = nameParts(n); return p.label + (p.unit ? " (" + p.unit + ")" : ""); };
 const sumR = r => (r || []).reduce((a, b) => a + (+b || 0), 0);
-const DICON = { up: "up", down: "dn", same: "hold", new: "plus" };
+const DICON = { up: "up", down: "dn", same: "hold", new: "plus", dl: "hold" };
 function deltaEl(c){ return h("span", { class: "delta " + c.k }, icon(DICON[c.k]), c.t); }
 function chipRow(label, opts, cur, set){
   return h("div", { class: "fgroup", role: "group", "aria-label": label }, h("span", { class: "flabel", text: label }),
@@ -2169,15 +2294,15 @@ function viewDash(){
   /* d) costanza */
   const cells = dashHeat(all.filter(s => gym && (F.place === "all" || (s.place || "B") === F.place) && (F.day === "all" || s.day === F.day)), car ? B.list : [], today, 12);
   const nG = cells.filter(c => c.t.some(t => t !== "bici")).length, nB = cells.filter(c => c.t.includes("bici")).length;
-  const colOf = t => t === "bici" ? "var(--bike)" : PLAN[t] ? "var(--" + t.toLowerCase() + ")" : "var(--muted)";
+  const colOf = t => t === "bici" ? "var(--bike)" : t === "dl" ? "var(--dl)" : PLAN[t] ? "var(--" + t.toLowerCase() + ")" : "var(--muted)";
   const grid = h("div", { class: "heat", role: "img", "aria-label": "Ultime 12 settimane: " + nG + " giorni di palestra e " + nB + " di bici" });
   for (let w = 0; w < 12; w++){ const col = h("div", { class: "hcol" });
-    for (let d = 0; d < 7; d++){ const c = cells[w * 7 + d], t = c.t, bg = !t.length ? "" : t.length === 1 ? colOf(t[0]) : "linear-gradient(135deg," + colOf(t[0]) + " 50%," + colOf(t[1]) + " 50%)";
-      col.append(h("i", { class: c.fut ? "fut" : "", style: bg ? "background:" + bg : "", title: shortDate(c.date) + (t.length ? ": " + t.join(" + ") : "") })); }
+    for (let d = 0; d < 7; d++){ const c = cells[w * 7 + d], t = c.t.map(x => c.dl && PLAN[x] ? "dl" : x), bg = !t.length ? "" : t.length === 1 ? colOf(t[0]) : "linear-gradient(135deg," + colOf(t[0]) + " 50%," + colOf(t[1]) + " 50%)";
+      col.append(h("i", { class: c.fut ? "fut" : "", style: bg ? "background:" + bg : "", title: shortDate(c.date) + (c.t.length ? ": " + c.t.join(" + ") + (c.dl ? " [scarico]" : "") : "") })); }
     grid.append(col); }
   view.append(h("div", { class: "card" }, h("h3", { text: "Costanza" }), h("p", { class: "small", text: "Ultime 12 settimane, una colonna per settimana (lunedì in alto)." }),
     h("div", { class: "heat-wrap" }, h("div", { class: "heat-days", "aria-hidden": "true" }, "LMMGVSD".split("").map(x => h("span", { text: x }))), grid),
-    h("p", { class: "z-legend" }, (gym ? DAYS : []).map(d => h("span", {}, h("i", { style: "background:var(--" + d.toLowerCase() + ")" }), d + " · " + shortOf(d))), car ? h("span", {}, h("i", { style: "background:var(--bike)" }), "Bici") : null),
+    h("p", { class: "z-legend" }, (gym ? DAYS : []).map(d => h("span", {}, h("i", { style: "background:var(--" + d.toLowerCase() + ")" }), d + " · " + shortOf(d))), gym && cells.some(c => c.dl) ? h("span", {}, h("i", { style: "background:var(--dl)" }), "Scarico") : null, car ? h("span", {}, h("i", { style: "background:var(--bike)" }), "Bici") : null),
     h("p", { class: "small", text: (gym ? nG + " giorni di palestra" : "") + (gym && car ? " · " : "") + (car ? nB + " di bici" : "") })));
   if (gym){
     /* e) volume per gruppo muscolare */
@@ -2185,7 +2310,7 @@ function viewDash(){
     const pv = planVol(PLAN, pdays, (F.perWeek || 3) / Math.max(1, DAYS.length), F.ex), mv = dashMuscles(rowsP, R, loadBands(), pv), Wk = mv.weeks;
     const mx = Math.max(16, ...mv.map(x => Math.max(x.v, x.plan || 0, x.hi))) * 1.05, pc = v => Math.min(100, v / mx * 100) + "%";
     view.append(h("div", { class: "card" }, h("h3", { text: "Serie a settimana per gruppo" }),
-      h("p", { class: "small mb-sub", text: Wk.n ? "Media su " + Wk.n + (Wk.n === 1 ? " settimana" : " settimane") + " con allenamento (" + Wk.none + " senza)" : "Nessuna seduta nel periodo" }),
+      h("p", { class: "small mb-sub", text: Wk.n ? "Media su " + Wk.n + (Wk.n === 1 ? " settimana" : " settimane") + " con allenamento (" + Wk.none + " senza)" + (Wk.dl ? " · " + Wk.dl + (Wk.dl === 1 ? " settimana di scarico esclusa" : " settimane di scarico escluse") : "") : "Nessuna seduta nel periodo" }),
       h("div", { class: "mb" }, mv.map(x => h("div", { class: "mb-row " + x.st },
         h("span", { class: "mb-l", text: x.label }),
         h("span", { class: "mb-v" }, h("b", { text: fmtNum(x.v) }), h("small", { text: "di cui diretti " + fmtNum(x.direct) + " · scheda " + fmtNum(x.plan) })),
@@ -2203,7 +2328,7 @@ function viewDash(){
     const wk = weekVol(B.list, B.set, today, 8).map(x => Object.assign(x, { label: shortDate(x.from) })), c = effCompare(B.list, B.set, today);
     view.append(h("div", { class: "card" }, h("h3", { text: "Cardio" }),
       h("p", { class: "prog-sum" + (c.ok ? (c.pct >= 5 ? " up" : c.pct <= -5 ? " down" : "") : "") }, h("b", { text: c.ok ? c.t : "–" }), c.ok ? " efficienza bici, ultime 4 settimane sulle 4 prima" : " efficienza bici: dati insufficienti"),
-      stackChart(wk, "min", B.set.wkMin || 120), zLegend(),
+      stackChart(wk, "min", wkGoal(B.set)), zLegend(),
       h("button", { type: "button", class: "chip", onclick: () => { ui.hmode = "bici"; ui.cmode = "prog"; render(); window.scrollTo(0, 0); } }, icon("bike"), "Progressi bici")));
   }
   if (mis){
@@ -2321,7 +2446,7 @@ function viewSedList(){
     card.append(h("button", { type: "button", class: "sess-head", "aria-expanded": String(open), onclick: () => { ui.hopen = open ? null : id; render(); } },
       h("span", { class: "plate", text: s.day, title: OLDDAY[s.day] || "Giorno " + s.day }),
       h("span", { class: "sess-t" }, h("b", { text: weekDate(s.date) + " · " + (PLAN[s.day] ? shortOf(s.day) : OLDDAY[s.day] || "Giorno " + s.day) }),
-        h("small", { text: PLACES[s.place || "B"] + (s.dur ? " · " + s.dur + " min" : "") + " · " + s.items.length + " esercizi" })),
+        h("small", { text: (s.dl ? "Scarico · " : "") + PLACES[s.place || "B"] + (s.dur ? " · " + s.dur + " min" : "") + " · " + s.items.length + " esercizi" })),
       icon("chev")));
     card.append(h("div", { class: "xchips", "aria-label": "Esito per esercizio" }, rows.map(r => h("span", { class: "xchip " + r.c.k + (ui.sOnlyUp && r.c.k !== "up" ? " dim" : ""), title: r.c.t }, icon(DICON[r.c.k]), nameParts(r.it.name).label))));
     if (open) card.append(...sessDetail(s, rows));
@@ -2332,14 +2457,23 @@ function viewSedList(){
 function backupData(){
   const rem = ui.rem || loadRem();
   return { sessions: sortedSessions(), plan: PLAN, setup: SETUP, misure: { list: M.list, set: M.set }, bici: { list: B.list, set: B.set, codes: B.codes, routes: B.routes },
-    prefs: { bands: loadBands(), alts: ALTS, rem: { reminders: rem.reminders }, perWeek: DF.perWeek || 3 } };
+    prefs: { bands: loadBands(), alts: ALTS, rem: { reminders: rem.reminders }, perWeek: DF.perWeek || 3, dl: { every: DL.every, start: DL.start, end: DL.end, snooze: DL.snooze } } };
 }
 function applyPrefs(pr){
   if (pr.bands) saveBands(pr.bands);
   if (pr.alts){ ALTS.meta = pr.alts.meta; ALTS.def = pr.alts.def; ALTS.mg = pr.alts.mg; saveAlts(); }
   if (pr.rem){ ui.rem = ui.rem || loadRem(); ui.rem.reminders = pr.rem; ui.rem.autoSent = ""; saveRemLocal(); ui.remDirty = false; syncAuto(); }
   if (pr.perWeek){ DF.perWeek = pr.perWeek; saveDash(); }
+  if (pr.dl){ DL = Object.assign({}, DL_DEF, pr.dl); saveDL(); }
 }
+const DL_KEY = "registro-palestra-scarico";
+function loadDL(){ try { return Object.assign({}, DL_DEF, JSON.parse(localStorage.getItem(DL_KEY) || "{}")); } catch (e) { return Object.assign({}, DL_DEF); } }
+let DL = loadDL();
+function saveDL(){ try { localStorage.setItem(DL_KEY, JSON.stringify(DL)); } catch (e) {} }
+const dlNow = () => dlActive(DL, state.sessions, todayIso());
+function dlStart(){ DL.start = todayIso(); DL.end = null; DL.snooze = null; saveDL(); render(); toast("Settimana di scarico iniziata"); }
+function dlStop(){ DL.end = todayIso(); saveDL(); render(); toast("Scarico terminato: si riparte dall'ultima seduta normale"); }
+function dlSnooze(){ DL.snooze = addDays(todayIso(), 7); saveDL(); render(); toast("Te lo riproppongo il " + fmtDate(DL.snooze)); }
 const UNDO_KEY = "registro-palestra-annulla-import";
 function snapshot(){ try { localStorage.setItem(UNDO_KEY, JSON.stringify({ at: new Date().toISOString(), data: backupData() })); return true; } catch (e) { return false; } }
 function undoInfo(){ try { const u = JSON.parse(localStorage.getItem(UNDO_KEY) || "null"); return u && u.data && Array.isArray(u.data.sessions) ? u : null; } catch (e) { return null; } }
@@ -2410,6 +2544,10 @@ function viewData(){
       h("button", { class: "btn", onclick: () => { ui.tab = "alt"; render(); window.scrollTo(0, 0); } }, icon("sliders"), "Gestisci alternative")),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Fasce consigliate" }), h("p", { text: "Serie a settimana per gruppo muscolare, usate nello Storico." })),
       h("button", { class: "btn", onclick: () => { ui.bandsBack = "data"; ui.tab = "fasce"; render(); window.scrollTo(0, 0); } }, icon("sliders"), "Modifica fasce")),
+    (() => { const st = dlStatus(DL, state.sessions, todayIso(), PLAN);
+      return h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Settimana di scarico" }), h("p", { text: (st.active ? "In corso, fino al " + fmtDate(st.active.until) + "." : st.ref ? dlLine(st) + "." : "Nessuna seduta della scheda ancora.") + " Proposta ogni " + DL.every + " settimane di carico, o prima con segnali di fatica." })),
+        h("label", { class: "pfield" }, h("span", { text: "Ogni quante settimane" }), h("input", { type: "number", inputmode: "numeric", min: "2", max: "16", value: String(DL.every),
+          onchange: e => { const n = Math.round(Number(e.target.value)); if (n >= 2 && n <= 16){ DL.every = n; saveDL(); } else toast("Scrivi un numero tra 2 e 16"); render(); } }))); })(),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Istruzioni per Claude" }), h("p", { text: "Da incollare una volta nella chat (o nelle istruzioni di un progetto). Contiene regole e scheda attuale: ricopiale quando cambi la scheda." })),
       h("button", { class: "btn", onclick: () => shareText("Istruzioni coach palestra", coachPrompt()) }, icon("share"), "Condividi istruzioni")),
     h("h3", { text: "Backup" }), persistEl(), h("p", { class: "small", text: sessionsCount() }),
@@ -2460,6 +2598,7 @@ function beginRun(day){
   const extra = pendingFor(day).map(({ day: d, sl }) => Object.assign(clone(sl), { id: "x" + d + "-" + sl.id, grp: "", from: d }));
   PLAN[day].slots.concat(extra).forEach(sl => { const dd = sl.from || day, nm = slotVariant(dd, sl, ui.place); ex[sl.id] = { name: nm, sets: [] }; if (GRIPS[nm]) ex[sl.id].grip = defaultGrip(nm, dd, sl); });
   ui.run = { day, place: ui.place, date: todayIso(), g: 0, ex, rest: null, started: Date.now(), extra };
+  if (dlNow()) ui.run.dl = true;
   if (extra.length) toast(extra.length + (extra.length === 1 ? " esercizio da recuperare: lo trovi alla fine" : " esercizi da recuperare: li trovi alla fine"));
   saveRun(); ui.tab = "log"; render(); window.scrollTo(0,0);
 }
@@ -2604,7 +2743,7 @@ function viewRun(){
     if (GRIPS[e.name] && !e.grip) e.grip = defaultGrip(e.name, run.day, sl);
     const c = h("article", { class: "card run-card now-card" }, ss ? h("p", { class: "now-tag", text: "Adesso" }) : null, sl.from ? h("p", { class: "from-tag", text: "Saltato nella seduta " + sl.from + ": recuperalo ora (o salta)" }) : null, head(it.i, nameNode, labOf(it)), gripChips(e.name, e.grip, gg => { e.grip = gg; saveRun(); if (!e.sets.length) render(); }),
       setupEl(run.place || "B", e.name),
-      h("div", { class: "goal" }, t.kind === "none" ? h("b", { text: "Prima volta: scegli il carico, punta al massimo del range (" + sl.max + " rip.)" }) : [h("span", { text: "Obiettivo" }), h("b", { text: targetTxt(t, sl) }), plateInfo(e.name, t.load) ? h("span", { text: "(" + plateInfo(e.name, t.load).main.toLowerCase() + ")" }) : null], h("span", { text: (sl.planned || sl.sets) + " serie · " + sl.min + "–" + sl.max + " rip." })),
+      h("div", { class: "goal" }, t.kind === "none" ? h("b", { text: "Prima volta: scegli il carico, punta al massimo del range (" + sl.max + " rip.)" }) : [h("span", { text: "Obiettivo" }), h("b", { text: targetTxt(t, sl) }), plateInfo(e.name, t.load) ? h("span", { text: "(" + plateInfo(e.name, t.load).main.toLowerCase() + ")" }) : null], h("span", { text: (sl.planned || sl.sets) + " serie · " + sl.min + "–" + sl.max + " rip." }), t.dl && t.kind === "dl" ? h("span", { class: "dl-tag", text: "Scarico: " + DL_RIR }) : null),
       infoEl(MAXNOTE, "Come scegliere le ripetizioni"),
       (t.kind === "none" || t.refDay) && t.ref ? h("p", { class: "loadnote", text: (t.refDay ? "Solo indicativo, dal giorno " + t.refDay + ": " : "Solo indicativo, altra variante: ") + nameParts(t.ref.it.name).label + " · " + fmtNum(workOf(t.ref.it).load) + " kg × " + workOf(t.ref.it).reps.join("·") + " (" + shortDate(t.ref.s.date) + "). I pesi non si convertono: è una variante a parte." }) : null,
       LOADNOTE[e.name] ? h("p", { class: "loadnote", text: LOADNOTE[e.name] }) : null,
@@ -2902,11 +3041,12 @@ function viewSummary(){
     h("input", { id: "rdt", type: "date", value: run.date, onchange: e => { run.date = e.target.value || todayIso(); saveRun(); } })));
   view.append(h("div", { class: "actions" },
     h("button", { class: "btn ghost", onclick: () => { run.g = run.back != null ? run.back : Math.max(0, groups(p).length - 1); saveRun(); render(); window.scrollTo(0,0); } }, "← Torna indietro"),
-    items.length ? h("button", { class: "btn ghost", onclick: () => exportSession({ date: run.date, day: run.day, place: run.place || "B", items, dur: Math.round((Date.now() - run.started) / 60000) }) }, icon("share"), "Esporta") : null,
+    items.length ? h("button", { class: "btn ghost", onclick: () => exportSession(Object.assign({ date: run.date, day: run.day, place: run.place || "B", items, dur: Math.round((Date.now() - run.started) / 60000) }, run.dl ? { dl: true } : {})) }, icon("share"), "Esporta") : null,
     h("button", { class: "btn ghost", onclick: () => { if (!runHasSets() || confirm("Scartare questa seduta? Le serie inserite andranno perse.")){ ui.run = null; saveRun(); ui.tab = "next"; render(); } } }, "Scarta")));
   if (items.length) view.append(h("div", { class: "dock" }, h("div", {},
     h("button", { class: "btn day-btn", onclick: () => {
       const rec = { date: run.date, day: run.day, place: run.place || "B", items, dur: Math.round((Date.now() - run.started) / 60000) };
+      if (run.dl) rec.dl = true;
       const idx = state.sessions.findIndex(s => s.day === rec.day && s.date === rec.date);
       if (idx >= 0) state.sessions[idx] = rec; else state.sessions.push(rec);
       persist();
@@ -3116,7 +3256,7 @@ function autoRemEl(){
   const numIn = (label, obj, key, lo, hi, save, extra) => h("label", { class: "pfield" }, h("span", { text: label }), h("input", { type: "number", inputmode: "numeric", min: String(lo), max: String(hi), value: String(obj[key]),
     onchange: e => { const n = Math.round(Number(e.target.value)); if (n >= lo && n <= hi && (!extra || extra(n))){ obj[key] = n; save(); dirty(); } render(); } }));
   const tIn = (label, obj, key, def, save) => h("label", { class: "pfield" }, h("span", { text: label }), h("input", { type: "time", value: obj[key] || def, onchange: e => { if (e.target.value){ obj[key] = e.target.value; save(); dirty(); render(); } } }));
-  const d = misDueDates(M, today), mid = bikeMid(B, today), dd = x => x <= today ? "oggi" : weekDate(x);
+  const d = misDueDates(M, today), mid = bikeThu(B, today), dd = x => x <= today ? "oggi" : weekDate(x);
   const box = h("div", { class: "auto-rem" }, h("h3", { text: "Misure" }),
     h("article", { class: "card pslot" + (M.set.remOn === false ? " is-off" : "") }, h("div", { class: "pslot-body", style: "padding:16px" },
       chk(M.set.remOn !== false, "Promemoria misure", v => { M.set.remOn = v; saveM(); }),
@@ -3124,9 +3264,9 @@ function autoRemEl(){
       h("p", { class: "small", text: "Dovute: circonferenze " + dd(d.circ) + ", foto " + dd(d.photo) + ". La notifica arriva all'orario scelto ogni giorno in cui una misura è dovuta, finché non la salvi. In app c'è solo un pallino sull'icona Misure." }))),
     h("h3", { text: "Bici" }),
     h("article", { class: "card pslot" + (B.set.remOn === false ? " is-off" : "") }, h("div", { class: "pslot-body", style: "padding:16px" },
-      chk(B.set.remOn !== false, "Avviso a metà mese se sei sotto metà obiettivo", v => { B.set.remOn = v; saveB(); }),
-      h("div", { class: "pgrid" }, numIn("Uscite al mese", B.set, "goal", 1, 31, saveB), tIn("Alle ore", B.set, "remAt", "19:00", saveB)),
-      h("p", { class: "small", text: mid ? "Prossimo controllo il " + fmtDate(mid).slice(0, 5) + ": se le uscite del mese sono meno di " + fmtNum(B.set.goal / 2) + " ti arriva un avviso." : "Questo mese sei già a metà obiettivo: nessun avviso il 15." }),
+      chk(B.set.remOn !== false, "Avviso il giovedì sera se la settimana è sotto metà obiettivo", v => { B.set.remOn = v; saveB(); }),
+      h("div", { class: "pgrid" }, numIn("Minuti a settimana (facile/media)", B.set, "wkMin", WKMIN_LO, 1500, saveB), tIn("Alle ore", B.set, "remAt", "19:00", saveB)),
+      h("p", { class: "small", text: mid ? "Prossimo controllo " + weekDate(mid.date) + ": se sei sotto " + Math.ceil(mid.goal / 2) + " min ti arriva un avviso." : "Questa settimana sei già oltre metà obiettivo: nessun avviso giovedì." }),
       h("div", { class: "pgrid two" }, numIn("FC facile sotto (bpm)", B.set, "z1", 80, 200, saveB, n => n < B.set.z2), numIn("FC intensa sopra (bpm)", B.set, "z2", 90, 220, saveB, n => n > B.set.z1)),
       h("p", { class: "small", text: "Zone: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa." }))),
     h("h3", { text: "Avviso gambe dopo la bici" }),
@@ -3237,6 +3377,7 @@ function pendingFor(day){
 }
 function runPlan(){
   const r = ui.run, p = PLAN[r.day]; let slots = r.extra && r.extra.length ? p.slots.concat(r.extra) : p.slots;
+  if (r.dl) slots = slots.map(dlSlot);
   if (r.more && Object.keys(r.more).length) slots = slots.map(sl => r.more[sl.id] ? Object.assign({}, sl, { sets: Math.max(1, sl.sets + r.more[sl.id]), planned: sl.sets }) : sl);
   if ((r.post && r.post.length) || (r.solo && r.solo.length)){
     const labs = {}; groups({ slots }).forEach(g => g.items.forEach(it => { labs[it.sl.id] = it.lab; }));
@@ -3274,8 +3415,10 @@ function itemTxt(it){
   return t;
 }
 function sessionText(s){
-  const P = PLAN[s.day], out = [];
-  out.push("SEDUTA " + s.day + (P && P.sub ? " – " + P.sub : "") + " · " + fmtDate(s.date) + " · " + PLACES[s.place || "B"] + (s.dur ? " · durata " + s.dur + " min" : ""));
+  const P = PLAN[s.day], out = [], others = state.sessions.filter(x => x !== s && !(x.date === s.date && x.day === s.day)), st = dlStatus(DL, s.dl ? others.concat([s]) : others, s.date, PLAN);
+  if (s.dl) out.push("SETTIMANA DI SCARICO: seduta di scarico (serie ridotte, stessi carichi, minimo del range con 3 ripetizioni in riserva). Non giudicarla come un calo.");
+  else if (st.ref) out.push("Settimane dall'ultimo scarico: " + st.weeks + " (" + dlLine(st) + "; scarico ogni " + st.every + " settimane" + (st.signals.length ? "; segnali di fatica: " + st.signals.map(x => x.t).join("; ") : "") + ")");
+  out.push("SEDUTA " + s.day + (s.dl ? " [scarico]" : "") + (P && P.sub ? " – " + P.sub : "") + " · " + fmtDate(s.date) + " · " + PLACES[s.place || "B"] + (s.dur ? " · durata " + s.dur + " min" : ""));
   out.push("Pesi in kg come registrati (\"per lato\" = un lato della macchina; manubri = peso di un manubrio). Sforzo per serie: facile / medio / duro / al limite. [extra] = serie a un peso diverso dal peso di lavoro; [oltre scheda] = serie in più rispetto a quelle previste: nessuna delle due conta per esito, obiettivo ed e1RM.");
   let up = 0, dn = 0, eq = 0; const list = histBefore(s);
   s.items.forEach((it, i) => {
@@ -3292,7 +3435,7 @@ function sessionText(s){
     const st = setupText(s.place || "B", it.name); if (st) out.push("   Regolazioni: " + st);
   });
   out.push("");
-  out.push("Riepilogo: " + up + " migliorati, " + eq + " uguali, " + dn + " peggiorati, " + (s.items.length - up - eq - dn) + " nuovi.");
+  out.push(s.dl ? "Riepilogo: seduta di scarico, esiti non calcolati." : "Riepilogo: " + up + " migliorati, " + eq + " uguali, " + dn + " peggiorati, " + (s.items.length - up - eq - dn) + " nuovi.");
   const mt = misureText(M, s.date); if (mt) out.push("", mt);
   const bt = biciText(B, s.date); if (bt) out.push("", bt);
   return out.join("\n");
@@ -3331,6 +3474,12 @@ function coachPrompt(){
   L.push("- Il ciclo è " + DAYS.join(" → ") + ", poi si ricomincia. Gli esercizi saltati vengono riproposti nei giorni dopo, fino alla fine del ciclo.");
   L.push("- Macchina occupata: posso rimandare un esercizio (o un superset intero, o farne solo una parte) in fondo alla seduta. Nell'export \"[fatto fuori ordine, dopo X]\" indica un rimandato: recupero e fatica possono essere diversi dal solito.");
   L.push("- Alternative: ogni esercizio ha un elenco di macchine o attrezzi alternativi (unità: totale, per lato, manubrio singolo, pacco pesi). \"(alternativa a X)\" = fatto su un'altra macchina: è una variante a parte, i pesi non si convertono mai; la prima volta scelgo il carico puntando al massimo del range e la variante principale vale solo come indicazione.");
+  L.push("", "SETTIMANA DI SCARICO");
+  L.push("- L'app conta le settimane di carico dall'ultimo scarico (o dall'inizio della scheda). Una pausa di 7 o più giorni senza palestra conta come scarico e azzera il contatore.");
+  L.push("- Propone lo scarico a inizio della settimana numero " + DL.every + ", o prima se nelle ultime 2 settimane: 3 o più esercizi in scheda in stallo o in calo; più di metà delle serie \"al limite\"; ripetizioni in calo nella stessa variante per 2 sedute di fila su 3 o più esercizi. Lo inizio io, mai in automatico; posso rimandarlo di una settimana.");
+  L.push("- Dura un ciclo " + DAYS.join("-") + " (3 sedute) o 7 giorni, quello che finisce prima; posso terminarlo prima. Stessi carichi del peso di lavoro attuale, serie ridotte (4 → 2, 3 → 2, 2 → 1), obiettivo = minimo del range fermandomi con 3 ripetizioni in riserva. Superset, rimandi, alternative e recupero tra le sedute come sempre.");
+  L.push("- Nell'export le sedute di scarico sono marcate [scarico]: NON giudicarle come cali. Non contano per Prima, esito, obiettivo, stallo, \"carico troppo alto\", riferimento da altro giorno e progressi; dopo lo scarico l'obiettivo riparte dall'ultima seduta normale prima dello scarico. In testa all'export trovi le settimane dall'ultimo scarico.");
+  L.push("- Se i segnali di fatica nelle sedute che ti incollo suggeriscono di anticipare lo scarico, dimmelo.");
   L.push("", "LA MIA SCHEDA ATTUALE (al " + fmtDate(todayIso()) + ")");
   DAYS.forEach(d => {
     const p = PLAN[d]; L.push("Giorno " + d + (p.sub ? " – " + p.sub : ""));
@@ -3353,7 +3502,8 @@ function coachPrompt(){
   L.push("- Massa grassa % e massa magra kg solo se c'è un referto BIA del nutrizionista.");
   L.push("- Ricomposizione = vita in calo con braccio e torace stabili o in crescita. Variazioni sotto 0,5 cm sono nel margine d'errore del metro.");
   L.push("", "CARDIO FACOLTATIVO (bici, in fondo all'esportazione quando c'è)");
-  L.push("- Uscite in bici all'aperto o cyclette, fuori dal ciclo " + DAYS.join("/") + ": non spostano le sedute. Obiettivo: " + B.set.goal + " al mese, almeno 1 a settimana.");
+  L.push("- Uscite in bici all'aperto o cyclette, fuori dal ciclo " + DAYS.join("/") + ": non spostano le sedute.");
+  L.push("- Obiettivo cardio: 90–150 minuti a settimana (lunedì–domenica) in zona facile, minimo 60; nell'app è impostato a " + wkGoal(B.set) + " min. Contano i minuti in movimento, non il numero di uscite; due tratte nello stesso giorno si sommano; le uscite in zona intensa contano lo stesso. Il giovedì sera l'app avvisa se la settimana è sotto metà obiettivo.");
   L.push("- Zone FC media: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa. Velocità e passo sono calcolati da km e durata.");
   L.push("- Se il giorno prima di una seduta con leg press / leg extension c'è stata bici lunga (oltre 90 minuti) o intensa e gli esercizi gambe sono calati, dimmi se la bici sta pesando sul recupero e cosa cambiare (giorno, durata, intensità).");
   L.push("- Le uscite possono arrivare dal GPX dell'allenamento: la durata è quella in movimento (senza le pause), tra parentesi la totale. Km e durata possono differire un po' da Samsung Health.");
@@ -3387,7 +3537,8 @@ function viewEdit(){
     h("div", { class: "pgrid two" },
       h("label", { class: "pfield" }, h("span", { text: "Data" }), h("input", { type: "date", value: d.date, onchange: e => { if (e.target.value) d.date = e.target.value; } })),
       h("label", { class: "pfield" }, h("span", { text: "Giorno" }), daySelEl)),
-    h("div", { class: "grips" }, Object.entries(PLACES).map(([k, t]) => h("button", { type: "button", class: "chip" + ((d.place || "B") === k ? " on" : ""), onclick: () => { d.place = k; render(); } }, t)))));
+    h("div", { class: "grips" }, Object.entries(PLACES).map(([k, t]) => h("button", { type: "button", class: "chip" + ((d.place || "B") === k ? " on" : ""), onclick: () => { d.place = k; render(); } }, t))),
+    h("label", { class: "pcheck" }, h("input", { type: "checkbox", checked: !!d.dl, onchange: e => { if (e.target.checked) d.dl = true; else delete d.dl; } }), h("span", { text: "Seduta di scarico (non conta per obiettivi ed esiti)" }))));
   const known = [...new Set([...allNames(), ...Object.values(PLAN).flatMap(x => x.slots.flatMap(s => s.names))])].sort((a, b) => a.localeCompare(b, "it"));
   d.items.forEach((it, i) => {
     const nameSel = h("select", { "aria-label": "Esercizio", onchange: e => { it.name = e.target.value; render(); } }, [...new Set([it.name, ...known])].map(n => h("option", { value: n, text: nameParts(n).label + (nameParts(n).unit ? " (" + nameParts(n).unit + ")" : "") })));
@@ -3676,10 +3827,12 @@ function viewBikeDay(){
   if (ui.bimpMsg) view.append(h("div", { class: "card bike-msg" }, h("p", { text: ui.bimpMsg }), h("button", { type: "button", class: "chip", onclick: () => { ui.bimpMsg = null; render(); } }, "Ok")));
   if (ui.bimpErr) view.append(h("div", { class: "card rest-warn" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: "Importazione non riuscita" })), h("p", { text: ui.bimpErr.msg }),
     h("button", { type: "button", class: "chip", onclick: () => { ui.bimpErr = null; render(); } }, "Chiudi")));
-  const wk = weekCount(B.list, today), mc = monthCount(B.list, today);
-  view.append(h("div", { class: "card" }, h("p", { class: "bike-month" }, h("b", { text: mc + " di " + B.set.goal }), " uscite questo mese"),
-    h("div", { class: "bike-prog", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(B.set.goal), "aria-valuenow": String(mc) }, h("span", { style: "width:" + Math.min(100, Math.round(mc / Math.max(1, B.set.goal) * 100)) + "%" })),
-    h("p", { class: "small", text: (wk ? "Questa settimana: " + wk + (wk === 1 ? " uscita" : " uscite") : "Questa settimana ancora nessuna (obiettivo: almeno 1)") + "." })));
+  const w = weekMins(B.list, B.set, today), mc = monthCount(B.list, today), mv = volume(B.list, B.set, today.slice(0, 7) + "-01", today), pc = v => Math.min(100, Math.round(v / w.goal * 1000) / 10) + "%";
+  view.append(h("div", { class: "card" }, h("p", { class: "bike-month" }, "Questa settimana: ", h("b", { text: w.min + " di " + w.goal + " min" })),
+    h("div", { class: "bike-prog", role: "progressbar", "aria-label": "Minuti questa settimana", "aria-valuemin": "0", "aria-valuemax": String(w.goal), "aria-valuenow": String(w.min) },
+      h("span", { style: "width:" + pc(w.min - w.hard) }), w.hard ? h("span", { class: "hard", style: "width:" + pc(w.hard) }) : null),
+    w.hard ? h("p", { class: "small", text: w.hard + " min in zona intensa (in grigio): contano lo stesso." }) : null,
+    h("p", { class: "small", text: "Questo mese: " + mv.min + " min in " + mc + (mc === 1 ? " uscita" : " uscite") + ". Obiettivo: minuti in movimento a settimana (lun–dom) in zona facile o media." })));
   view.append(h("div", { class: "actions bike-act" }, h("button", { class: "btn", onclick: () => { ui.bback = "next"; openBici(); } }, icon("plus"), "Nuova uscita"), gpxImportEl("next")));
   const l = ridesSorted(B.list).reverse().slice(0, 5);
   if (l.length){
@@ -3823,7 +3976,7 @@ function saveRide(){
   r.id = Fm.id || "m" + Date.now().toString(36);
   B.list = B.list.filter(x => x.id !== r.id).concat(r); saveB();
   bikeBack(); render(); window.scrollTo(0, 0);
-  toast("Uscita salvata · " + monthCount(B.list, todayIso()) + " di " + B.set.goal + " questo mese");
+  { const w = weekMins(B.list, B.set, todayIso()); toast("Uscita salvata · " + w.min + " di " + w.goal + " min questa settimana"); }
 }
 /* grafico nel tempo con più serie: punti e/o linea */
 function tChart(series, label){
@@ -3916,13 +4069,13 @@ function viewBikeProg(today){
       h("ul", {}, g.rides.slice().reverse().map(r => h("li", {}, h("span", { text: weekDate(r.date) }), h("span", { class: "small", text: fmtHMS(r.dur) + (r.rpm ? " · " + r.rpm + " rpm" : "") }), h("b", { text: "FC " + r.hr })))))),
     !cw.length && !cg.length ? h("p", { class: "small", text: nCyc ? "Per confrontare le cyclette aggiungi i watt medi, oppure il livello e la FC media: senza watt si confrontano solo uscite con lo stesso livello e durata simile (±10%)." : "Nessuna cyclette registrata." }) : null));
   /* 4. volume */
-  const wk = weekVol(B.list, S, today, 8).map(x => Object.assign(x, { label: shortDate(x.from) })), goal = S.wkMin || 120, cur = wk[wk.length - 1];
+  const wk = weekVol(B.list, S, today, 8).map(x => Object.assign(x, { label: shortDate(x.from) })), goal = wkGoal(S), cur = wk[wk.length - 1];
   const mv = monthVol(B.list, S, today, 6).map(x => Object.assign(x, { label: MESI[Number(x.key.slice(5, 7)) - 1] }));
   view.append(h("div", { class: "card prog-card" }, h("h3", { text: "Volume" }),
     h("p", { class: "prog-sum" + (cur.min >= goal ? " up" : "") }, h("b", { text: cur.min + " di " + goal + " min" }), " questa settimana"),
     h("p", { class: "pfield-l", text: "Minuti a settimana, per zona" }), stackChart(wk, "min", goal), zLegend(),
-    h("label", { class: "pfield wk-goal" }, h("span", { text: "Obiettivo minuti a settimana" }), h("input", { type: "number", inputmode: "numeric", min: "10", max: "1500", value: String(goal),
-      onchange: e => { const n = Math.round(Number(e.target.value)); if (n >= 10 && n <= 1500){ S.wkMin = n; saveB(); } else toast("Scrivi un numero tra 10 e 1500"); render(); } })),
+    h("label", { class: "pfield wk-goal" }, h("span", { text: "Obiettivo minuti a settimana" }), h("input", { type: "number", inputmode: "numeric", min: String(WKMIN_LO), max: "1500", value: String(goal),
+      onchange: e => { const n = Math.round(Number(e.target.value)); if (n >= WKMIN_LO && n <= 1500){ S.wkMin = n; saveB(); } else toast("Scrivi un numero tra " + WKMIN_LO + " e 1500"); render(); } })),
     h("p", { class: "pfield-l", text: "Minuti al mese, per zona" }), stackChart(mv, "min"),
     h("table", { class: "rt-tab vol-tab" }, h("thead", {}, h("tr", {}, h("th", { text: "" }), ...ZK.map(k => h("th", { scope: "col", text: ZLAB[k] })), h("th", { scope: "col", text: "km" }))),
       h("tbody", {}, mv.slice().reverse().map(x => h("tr", {}, h("th", { scope: "row", text: x.label }), ...ZK.map(k => h("td", { text: x[k].min ? String(x[k].min) : "–" })), h("td", { text: x.km ? fmtNum(x.km) : "–" })))))
