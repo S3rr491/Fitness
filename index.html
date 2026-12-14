@@ -876,6 +876,10 @@ nav .badge{right:10px}
 .fbig{font:600 26px var(--fd);margin:4px 0}
 .fgt{flex:1;font-weight:600}
 .fsel{margin-top:8px}
+.ftag.tbc{background:var(--st-stall-bg);color:var(--st-stall);margin:0 0 0 6px}
+.fg-n .ftag{margin:0 0 0 6px;vertical-align:1px}
+.fg-r{color:var(--muted);font-size:12px}
+.fest{margin:6px 0 0}
 .fscan{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px}
 .fscan-in{background:var(--surface);border-radius:var(--radius);padding:16px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px}
 .fscan-v{width:100%;border-radius:12px;background:#000;aspect-ratio:4/3;object-fit:cover}
@@ -1620,13 +1624,14 @@ function bikeThu(Bx, today){
   if (today <= thu){ const m = weekMins(Bx.list, Bx.set, today).min; return m * 2 < g ? { date: thu, min: m, goal: g } : null; }
   return { date: addDays(thu, 7), min: 0, goal: g };
 }
-function autoRems(Mx, Bx, today){
+function autoRems(Mx, Bx, today, Sx){
   const out = [], ms = Mx.set || {}, bs = Bx.set || {};
   if (ms.remOn !== false){ const d = misDueDates(Mx, today), at = ms.remAt || "08:00";
     out.push({ id: "mis-c", type: "due", at, from: d.circ, text: "Misure: circonferenze e peso (a digiuno)" });
     out.push({ id: "mis-f", type: "due", at, from: d.photo, text: "Misure: foto" }); }
   if (bs.remOn !== false){ const m = bikeThu(Bx, today);
     if (m) out.push({ id: "bici-w", type: "due", at: bs.remAt || "19:00", from: m.date, until: m.date, text: "Bici: " + m.min + " di " + m.goal + " min questa settimana" }); }
+  if (Sx && Sx.dose > 0 && Sx.rem !== false) out.push({ id: "creatina", type: "at", at: Sx.at || "08:00", text: "Creatina: " + String(Sx.dose).replace(".", ",") + " g", off: false });
   return out;
 }
 /*BICI_END*/
@@ -1966,30 +1971,66 @@ const FOOD_DB = [
   ["ciocc", "Cioccolato fondente", "", 598, 7.8, 35.0, 42.6, 10.9, "USDA (fondente 70–85%)"],
   ["salm", "Salmone affumicato", "", 117, 18.3, 0, 4.3, 0, "USDA"],
   ["feta", "Feta", "", 264, 14.2, 3.9, 21.3, 0, "USDA"],
-  ["burro", "Burro di frutta secca", "", 588, 25.1, 13.6, 50.4, 6.0, "USDA (burro di arachidi; mandorle simile)"]
+  ["burro", "Burro di frutta secca", "", 588, 25.1, 13.6, 50.4, 6.0, "USDA (burro di arachidi; mandorle simile)"],
+  ["mela", "Mela", "", 52, 0.3, 11.4, 0.2, 2.4, "USDA", 0, 180],
+  ["banana", "Banana", "", 89, 1.1, 20.2, 0.3, 2.6, "USDA (senza buccia)", 0, 120],
+  ["pera", "Pera", "", 57, 0.4, 12.1, 0.1, 3.1, "USDA", 0, 170],
+  ["prozb", "Whey Prozis Hydro Isolate Zero Ultimate · Biscotto", "", 378, 91.0, 0.6, 1.3, 0, "Open Food Facts 5607780086184 (stessa linea, gusto non indicato): DA VERIFICARE con l'etichetta"],
+  ["prozc", "Whey Prozis Hydro Isolate Zero Ultimate · Cioccolato e nocciola", "", 378, 91.0, 0.6, 1.3, 0, "Open Food Facts 5607780086184 (stessa linea, gusto non indicato): DA VERIFICARE con l'etichetta"],
+  ["lindt", "Cioccolato fondente Lindt Excellence 90%", "", 592, 10.0, 14.0, 55.0, 0, "etichetta (Open Food Facts 3046920445870); fibre non indicate", 0, 10],
+  ["ricotta", "Ricotta", "", 146, 8.8, 3.5, 10.9, 0, "CREA (ricotta di vacca)"],
+  ["mozz", "Mozzarella", "", 253, 18.7, 0.7, 19.5, 0, "CREA (mozzarella di vacca)", 0, 125],
+  ["latte", "Latte parzialmente scremato", "", 46, 3.5, 5.0, 1.5, 0, "CREA (100 ml ≈ 100 g)"]
 ];
+/* unità: un pezzo = u grammi (modificabile correggendo l'alimento); olio a cucchiai */
+const FOOD_UNIT = { uova: ["uovo", "uova"], mela: ["mela", "mele"], banana: ["banana", "banane"], pera: ["pera", "pere"], lindt: ["quadratino", "quadratini"], mozz: ["mozzarella", "mozzarelle"] };
+const SPOONS = [["1 cucchiaino", 4], ["1 cucchiaio", 10], ["1½ cucchiai", 15], ["2 cucchiai", 20]];
+function unitsOf(f){
+  if (!f) return [];
+  if (f.id === "olio") return SPOONS;
+  const un = f.un || FOOD_UNIT[f.id]; if (!f.u || !un) return [];
+  return [1, 2, 3, 4].map(n => [n + " " + (n === 1 ? un[0] : un[1]), n * f.u]);
+}
+/* "a occhio": olio e proteine animali non pesati, segnati come stimati */
+const EYE = new Set(["olio", "pesce", "bres", "manzo", "pollo", "tacch", "salm"]);
+const canEye = f => !!f && EYE.has(f.id);
+/* regola del piano: niente formaggi vaccini insieme ai carboidrati */
+const VACC = new Set(["grana", "mozz", "ricotta"]), CARBS = new Set(["pasta", "riso", "risoi", "pane", "patate", "legs", "legc"]);
+const CHEESE_TXT = "Formaggio vaccino insieme ai carboidrati: il piano li tiene separati.";
+const cheeseCarb = items => items.some(it => VACC.has(it.f)) && items.some(it => CARBS.has(it.f));
 const NUTK = ["k", "p", "c", "f", "fi"];
-const foodRow = r => ({ id: r[0], n: r[1], st: r[2], v: { k: r[3], p: r[4], c: r[5], f: r[6], fi: r[7] }, src: r[8], ck: r[9] || 0, u: r[10] || 0 });
+const foodRow = r => ({ id: r[0], n: r[1], st: r[2], v: { k: r[3], p: r[4], c: r[5], f: r[6], fi: r[7] }, src: r[8], ck: r[9] || 0, u: r[10] || 0, un: FOOD_UNIT[r[0]] || null });
 const FOODS = FOOD_DB.map(foodRow);
 const MEALS = [["col", "Colazione"], ["spu", "Spuntino"], ["pra", "Pranzo"], ["mer", "Merenda"], ["cen", "Cena"], ["ext", "Extra"]];
 const MEALN = Object.fromEntries(MEALS);
 const MAIN_MEALS = ["col", "pra", "cen"], MEAL_PMIN = 25;
 /* piano: per pasto, gruppi con alternative [alimento, grammi, stato in cui sono scritti i grammi]; modificabile nell'app */
+/* piano: per pasto, gruppi con alternative [alimento, grammi, stato dei grammi, { lo, hi = intervallo, l = nome, tbc = da confermare }] */
+const PLAN_V = 2, R2030 = { lo: 20, hi: 30 }, UOVA = { lo: 150, hi: 200, l: "Uova (3–4)" };
 const MEALPLAN_DEF = {
-  col: [{ t: "Proteine", o: [["yog", 250], ["uova", 150], ["whey", 30]] }, { t: "Frutta", o: [["frutta", 150]] },
-    { t: "Frutta secca", o: [["mand", 20], ["anac", 20], ["pist", 20], ["noci", 20], ["burro", 20]] }],
-  spu: [{ t: "Proteine", o: [["whey", 30], ["yog", 170], ["bres", 60]] }],
-  pra: [{ t: "Proteina", o: [["pollo", 150], ["tacch", 150], ["manzo", 150], ["pesce", 200], ["salm", 100], ["uova", 150], ["tempeh", 150], ["tofu", 200]] },
-    { t: "Verdure", o: [["verd", 250]] }, { t: "Olio", o: [["olio", 20]] },
-    { t: "Carboidrato", o: [["riso", 80, "crudo"], ["risoi", 80, "crudo"], ["pasta", 80, "crudo"], ["pane", 100], ["patate", 350, "crudo"], ["legc", 140], ["pis", 140], ["legs", 55, "crudo"]] }],
-  mer: [{ t: "A scelta", o: [["frutta", 150], ["grana", 30], ["ciocc", 20], ["yog", 170]] }],
-  cen: [{ t: "Proteina", o: [["pesce", 200], ["pollo", 150], ["tacch", 150], ["manzo", 150], ["uova", 150], ["bres", 100], ["salm", 100], ["feta", 100], ["capr", 100], ["tofu", 200], ["tempeh", 150]] },
-    { t: "Verdure", o: [["verd", 250]] }, { t: "Olio", o: [["olio", 20]] }],
+  col: [{ t: "Proteina", o: [["yog", 150, "", { l: "Yogurt greco intero (1 vasetto)" }], ["uova", 150, "", UOVA]] },
+    { t: "Frutta fresca", o: [["frutta", 150, "", { l: "Frutti piccoli" }], ["mela", 180], ["banana", 120], ["pera", 170]] },
+    { t: "Frutta secca", o: [["anac", 25, "", R2030], ["mand", 25, "", R2030], ["pist", 25, "", R2030], ["noci", 25, "", R2030]] }],
+  spu: [{ t: "Proteine whey", o: [["prozb", 30, "", { l: "Whey Prozis · Biscotto" }], ["prozc", 30, "", { l: "Whey Prozis · Cioccolato e nocciola" }]] }],
+  pra: [{ t: "Proteina", o: [["pesce", 250], ["bres", 70, "", { lo: 60, hi: 80 }], ["uova", 150, "", UOVA], ["capr", 150], ["manzo", 150], ["pollo", 150], ["tacch", 150], ["tempeh", 175, "", { lo: 150, hi: 200 }], ["tofu", 175, "", { lo: 150, hi: 200 }]] },
+    { t: "Verdure", o: [["verd", 250, "", { l: "Verdure (aceto libero)" }]] }, { t: "Olio", o: [["olio", 15]] },
+    { t: "Carboidrato", o: [["pasta", 80, "crudo"], ["riso", 80, "crudo"], ["pane", 80], ["patate", 300, "crudo"], ["legs", 60, "crudo"]] }],
+  mer: [{ t: "Proteine", o: [["grana", 50], ["prozb", 30, "", { l: "Whey Prozis · Biscotto" }], ["prozc", 30, "", { l: "Whey Prozis · Cioccolato e nocciola" }]] },
+    { t: "Grassi", o: [["anac", 25, "", R2030], ["mand", 25, "", R2030], ["pist", 25, "", R2030], ["noci", 25, "", R2030], ["lindt", 20, "", { l: "Lindt 90% (2 quadratini)" }]] }],
+  cen: [{ t: "Proteina", o: [["pesce", 250], ["salm", 150], ["uova", 150, "", UOVA], ["capr", 150], ["feta", 190, "", { lo: 180, hi: 200 }], ["manzo", 150, "", { l: "Carne manzo/vitello" }], ["pollo", 150],
+      ["ricotta", 200, "", { tbc: true }], ["mozz", 125, "", { tbc: true, l: "Mozzarella (1 pezzo)" }], ["grana", 50, "", { tbc: true }]] },
+    { t: "Verdure", o: [["verd", 250]] },
+    { t: "Grassi", o: [["anac", 25, "", R2030], ["mand", 25, "", R2030], ["pist", 25, "", R2030], ["noci", 25, "", R2030], ["burro", 25, "", R2030]] },
+    { t: "Olio", o: [["olio", 10]] }],
   ext: []
 };
+const optName = (o, f) => (o[3] && o[3].l) || (f ? f.n.replace(/ \(.*\)$/, "") : o[0]);
+/* grammi "a occhio": quelli del piano per quel pasto, altrimenti 10 g d'olio o 150 g di proteina */
+function eyeDef(FDx, m, id){ for (const g of (FDx.plan && FDx.plan[m]) || []) for (const o of g.o) if (o[0] === id) return o[1]; return id === "olio" ? 10 : 150; }
 /* obiettivi: kcal ±5%, carboidrati e grassi ±10% ("circa"), proteine in fascia, fibre almeno */
 const GOALS_DEF = { k: 1850, pLo: 150, pHi: 170, c: 110, f: 100, fi: 25, train: false, plus: 50, bikeMin: 90 };
-const FOOD_DEF = () => ({ log: {}, my: [], fav: [], plan: JSON.parse(JSON.stringify(MEALPLAN_DEF)), goals: Object.assign({}, GOALS_DEF) });
+const SUP_DEF = { dose: 0, at: "08:00", rem: true };
+const FOOD_DEF = () => ({ log: {}, my: [], fav: [], plan: JSON.parse(JSON.stringify(MEALPLAN_DEF)), planV: PLAN_V, goals: Object.assign({}, GOALS_DEF), sup: Object.assign({}, SUP_DEF), sl: {} });
 const r0 = x => Math.round(x), r5 = x => Math.round(x / 5) * 5;
 function allFoods(FDx){ const my = (FDx && FDx.my) || [], ids = new Set(my.map(f => f.id)); return my.concat(FOODS.filter(f => !ids.has(f.id))); }
 function foodOf(FDx, id){ return allFoods(FDx).find(f => f.id === id) || null; }
@@ -2001,10 +2042,11 @@ function toBase(food, g, st){
   return st === "cotto" ? g / food.ck : g * food.ck;
 }
 function itemNut(it){ return it.free ? { k: it.kcal || 0, p: 0, c: 0, f: 0, fi: 0 } : nutOf(it.v, it.g); }
-function mkItem(food, g, st, m){
+function mkItem(food, g, st, m, est){
   const base = round1(toBase(food, g, st)), it = { id: Math.random().toString(36).slice(2, 9), m, f: food.id, n: food.n, g: base, v: Object.assign({}, food.v) };
   if (st && food.ck && st !== food.st) it.x = { g, st };
   if (food.st) it.st = food.st;
+  if (est) it.est = true;
   return it;
 }
 /* "39 g crudi ≈ 110 g cotti" (cotto arrotondato a 5 g) */
@@ -2012,7 +2054,7 @@ function gramTxt(food, base){
   if (food && food.ck && food.ck !== 1 && food.st === "crudo") return r0(base) + " g crudi ≈ " + r5(base * food.ck) + " g cotti";
   return r0(base) + " g" + (food && food.st ? " " + (food.st === "crudo" ? "crudi" : "cotti") : "");
 }
-function itemGramTxt(it){ return it.free ? "stima" : it.x ? r0(it.x.g) + " g " + (it.x.st === "cotto" ? "cotti" : "crudi") + " = " + r0(it.g) + " g " + (it.st === "crudo" ? "crudi" : "cotti") : r0(it.g) + " g" + (it.st ? " " + (it.st === "crudo" ? "crudi" : "cotti") : ""); }
+function itemGramTxt(it){ return it.free ? "stima" : (it.est ? "a occhio · " : "") + (it.x ? r0(it.x.g) + " g " + (it.x.st === "cotto" ? "cotti" : "crudi") + " = " + r0(it.g) + " g " + (it.st === "crudo" ? "crudi" : "cotti") : r0(it.g) + " g" + (it.st ? " " + (it.st === "crudo" ? "crudi" : "cotti") : "")); }
 /* equivalenze in un gruppo del piano: quanto della porzione è già coperto, e quanto serve di un'altra alternativa per completarla */
 function optBase(FDx, o){ const f = foodOf(FDx, o[0]); return f ? toBase(f, o[1], o[2] || f.st) : 0; }
 function groupFill(FDx, grp, items){
@@ -2052,12 +2094,14 @@ function mealNut(FDx, date, m){ return sumNut(dayItems(FDx, date).filter(it => i
 /* pasti principali con meno di 25 g di proteine (solo se il pasto ha qualcosa) */
 function lowProtein(FDx, date){ return MAIN_MEALS.filter(m => dayItems(FDx, date).some(it => it.m === m && !it.free) && mealNut(FDx, date, m).p < MEAL_PMIN); }
 const isFree = (FDx, date) => dayItems(FDx, date).some(it => it.free);
+const estKcal = (FDx, date) => dayItems(FDx, date).filter(it => it.est).reduce((a, it) => a + itemNut(it).k, 0);
 /* riepilogo della settimana (lun–dom) */
 function weekFood(FDx, wk, sessions, rides){
   const days = []; for (let i = 0; i < 7; i++){ const d = addDays(wk, i), n = dayItems(FDx, d).length, t = dayNut(FDx, d), g = goalsFor(FDx.goals, d, sessions, rides);
     days.push({ date: d, n, nut: t, free: isFree(FDx, d), g, ok: n > 0 && bandOf("k", t.k, g).st === "ok" && t.p >= g.p[0] }); }
   const L = days.filter(x => x.n), avg = {}; NUTK.forEach(k => { avg[k] = L.length ? L.reduce((a, x) => a + x.nut[k], 0) / L.length : 0; });
-  return { wk, days, logged: L.length, avg, inBand: L.filter(x => x.ok).length };
+  const est = L.reduce((a, x) => a + estKcal(FDx, x.date), 0), tot = L.reduce((a, x) => a + x.nut.k, 0);
+  return { wk, days, logged: L.length, avg, inBand: L.filter(x => x.ok).length, estPct: tot > 0 ? r0(est / tot * 100) : 0 };
 }
 /* fabbisogno reale stimato: ultime 4 settimane complete con almeno 5 giorni registrati (servono almeno 3) e la media settimanale del peso.
    mantenimento = kcal medie − variazione del peso (kg a settimana) × 7700 / 7 */
@@ -2095,6 +2139,10 @@ function nutriText(FDx, today, mlist, sessions, rides, detail){
   L.push("Giorni in fascia (kcal ±5% e proteine almeno " + G.pLo + " g): " + inB + " su " + ds.length);
   const pm = MEALS.filter(([m]) => m !== "ext").map(([m, l]) => { const dd = ds.filter(d => dayItems(FDx, d).some(it => it.m === m && !it.free)); return dd.length ? l + " " + r0(dd.reduce((a, d) => a + mealNut(FDx, d, m).p, 0) / dd.length) + " g" : null; }).filter(Boolean);
   if (pm.length) L.push("Proteine medie per pasto: " + pm.join(" · "));
+  const ek = ds.reduce((a, d) => a + estKcal(FDx, d), 0), tk = t.reduce((a, x) => a + x.k, 0);
+  if (ek > 0) L.push("Kcal stimate a occhio (olio, carne o pesce non pesati): " + r0(ek / tk * 100) + "% del totale");
+  const cc = ds.filter(d => MEALS.some(([m]) => cheeseCarb(dayItems(FDx, d).filter(it => it.m === m)))).length;
+  if (cc) L.push("Pasti con formaggio vaccino e carboidrati insieme (fuori piano): " + cc + (cc === 1 ? " giorno" : " giorni"));
   const mt = maintenance(FDx, mlist, today);
   L.push(mt.ok ? "Fabbisogno stimato (ultime " + mt.weeks + " settimane: kcal medie " + mt.intake + ", peso " + sgn(mt.slope) + " kg a settimana): circa " + mt.lo + "–" + mt.hi + " kcal" : "Fabbisogno stimato: dati insufficienti (servono " + MAINT_MIN_WEEKS + " settimane con almeno " + MAINT_MIN_DAYS + " giorni registrati e il peso).");
   if (detail) ds.forEach(d => { L.push("", weekDate(d) + ": " + nutTxt(dayNut(FDx, d)));
@@ -2108,16 +2156,19 @@ function normFD(x){
   if (obj(x.log)) for (const k in x.log) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(x.log[k])){ const l = x.log[k].filter(it => obj(it) && (it.free ? it.kcal > 0 : obj(it.v) && it.g > 0)); if (l.length) d.log[k] = l; }
   if (Array.isArray(x.my)) d.my = x.my.filter(f => obj(f) && typeof f.id === "string" && typeof f.n === "string" && obj(f.v));
   if (Array.isArray(x.fav)) d.fav = x.fav.filter(s => typeof s === "string");
-  if (obj(x.plan)) MEALS.forEach(([m]) => { if (Array.isArray(x.plan[m])) d.plan[m] = x.plan[m].filter(g => obj(g) && Array.isArray(g.o)).map(g => ({ t: String(g.t || "Gruppo"), o: g.o.filter(o => Array.isArray(o) && typeof o[0] === "string" && o[1] > 0) })); });
+  if (obj(x.plan) && x.planV === PLAN_V) MEALS.forEach(([m]) => { if (Array.isArray(x.plan[m])) d.plan[m] = x.plan[m].filter(g => obj(g) && Array.isArray(g.o)).map(g => ({ t: String(g.t || "Gruppo"), o: g.o.filter(o => Array.isArray(o) && typeof o[0] === "string" && o[1] > 0) })); });
   if (obj(x.goals)) for (const k in GOALS_DEF) if (typeof x.goals[k] === typeof GOALS_DEF[k]) d.goals[k] = x.goals[k];
+  if (obj(x.sup)) for (const k in SUP_DEF) if (typeof x.sup[k] === typeof SUP_DEF[k]) d.sup[k] = x.sup[k];
+  if (obj(x.sl)) for (const k in x.sl) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && obj(x.sl[k])) d.sl[k] = { am: !!x.sl[k].am, post: !!x.sl[k].post };
   return d;
 }
 /* unisci da backup: giorni che qui mancano, alimenti personali nuovi */
 function mergeFood(cur, inc){
-  const x = normFD(inc), days = {}, foods = []; let dup = 0;
+  const x = normFD(inc), days = {}, foods = [], sl = {}; let dup = 0;
   for (const d in x.log){ if (cur.log[d] && cur.log[d].length) dup++; else days[d] = x.log[d]; }
   x.my.forEach(f => { if (!cur.my.some(y => y.id === f.id)) foods.push(f); });
-  return { days, foods, dup };
+  for (const d in x.sl) if (!(cur.sl || {})[d]) sl[d] = x.sl[d];
+  return { days, foods, dup, sl };
 }
 /*FOOD_END*/
 
@@ -2402,7 +2453,7 @@ function saveSession(){
   persist(); ui.manual = false;
   ui.day = nextDay(); ui.tab = "next";
   render(); window.scrollTo(0,0);
-  toast("Seduta salvata. Ecco la prossima.");
+  toast("Seduta salvata. Ecco la prossima." + (FD.sup.dose > 0 ? " Ricorda la creatina (" + fmtNum(FD.sup.dose) + " g)." : ""));
 }
 
 /* riquadro dello scarico in Prossima: in corso, consigliato, oppure solo il contatore */
@@ -2796,6 +2847,7 @@ function doImport(mode){
     if (m.sessions.length){ state.sessions = state.sessions.concat(m.sessions); persist(); }
     if (m.rides.length){ B.list = B.list.concat(m.rides); saveB(); }
     if (m.mis.length){ M.list = M.list.concat(m.mis); saveM(); }
+    if (m.food.sl) Object.assign(FD.sl, m.food.sl);
     if (Object.keys(m.food.days).length || m.food.foods.length){ Object.assign(FD.log, m.food.days); FD.my = FD.my.concat(m.food.foods); saveFD(); }
     ui.impMsg = mergeTxt(m);
   }
@@ -3360,7 +3412,7 @@ function viewSummary(){
         const e = run.ex[sl.id], yes = confirm("Oggi hai usato " + nameParts(e.name).label + " al posto di " + nameParts(e.orig).label + ". Renderla la scelta predefinita a " + PLACES[pl] + "?");
         ALTS.def[sl.id] = Object.assign({}, ALTS.def[sl.id], { [pl]: yes ? e.name : e.orig }); saveAlts(); });
       ui.run = null; saveRun(); ui.day = nextDay(); ui.tab = "next"; render(); window.scrollTo(0,0);
-      toast("Seduta salvata. Ecco la prossima.");
+      toast("Seduta salvata. Ecco la prossima." + (FD.sup.dose > 0 ? " Ricorda la creatina (" + fmtNum(FD.sup.dose) + " g)." : ""));
     } }, icon("check"), "Salva seduta"))));
 }
 
@@ -3525,7 +3577,7 @@ async function pushCall(path, body){
   const r = await fetch(PUSH_URL + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "server"); return d;
 }
-const allRems = () => ui.rem.reminders.concat(autoRems(M, B, todayIso()));
+const allRems = () => ui.rem.reminders.concat(autoRems(M, B, todayIso(), FD.sup));
 /* quando cambiano misure o uscite aggiorna in silenzio le date dei promemoria automatici sul servizio */
 let syncT = null;
 function syncSoon(){ clearTimeout(syncT); syncT = setTimeout(syncAuto, 1500); }
@@ -3533,7 +3585,7 @@ async function syncAuto(){
   try {
     if (!ui.rem) ui.rem = loadRem(); const R = ui.rem;
     if (!R.active || ui.remDirty || !pushSupported() || Notification.permission !== "granted") return;
-    const key = JSON.stringify(autoRems(M, B, todayIso())); if (key === R.autoSent) return;
+    const key = JSON.stringify(autoRems(M, B, todayIso(), FD.sup)); if (key === R.autoSent) return;
     const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (!sub) return;
     await pushCall("/save", { id: R.id, sub: sub.toJSON(), reminders: allRems() }); R.autoSent = key; saveRemLocal();
   } catch (e) {}
@@ -3546,7 +3598,7 @@ async function activateRem(){
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC) }));
     const d = await pushCall("/save", { id: ui.rem.id, sub: sub.toJSON(), reminders: allRems() });
-    ui.rem.active = true; ui.rem.autoSent = JSON.stringify(autoRems(M, B, todayIso())); saveRemLocal(); render();
+    ui.rem.active = true; ui.rem.autoSent = JSON.stringify(autoRems(M, B, todayIso(), FD.sup)); saveRemLocal(); render();
     toast("Promemoria attivi: " + ui.rem.reminders.filter(r => !r.off).length);
   } catch (e){ toast("Non riesco a raggiungere il server dei promemoria"); }
 }
@@ -4615,6 +4667,7 @@ function foodDay(){
     h("button", { type: "button", class: "chip sq", "aria-label": "Giorno dopo", disabled: d >= today, onclick: () => { ui.fdate = addDays(d, 1); render(); } }, "›")));
   const sum = h("div", { class: "card fsum" }, nutBars(t, g));
   if (g.train) sum.prepend(h("p", { class: "ftag", text: "Giorno con " + g.train + ": carboidrati +" + g.plus + " g" }));
+  const ek = estKcal(FD, d); if (ek > 0) sum.append(h("p", { class: "small fest", text: "Stimato a occhio: " + r0(ek) + " kcal, il " + r0(ek / t.k * 100) + "% della giornata." }));
   view.append(sum);
   const prev = addDays(d, -1);
   if (!its.length && dayItems(FD, prev).length) view.append(h("div", { class: "run-links" }, h("button", { type: "button", class: "chip", onclick: () => { addItems(d, dayItems(FD, prev).map(it => copyIt(it))); render(); toast("Copiata la giornata di ieri"); } }, icon("copy"), "Ripeti ieri (tutta la giornata)")));
@@ -4622,6 +4675,7 @@ function foodDay(){
   MEALS.forEach(([m, label]) => {
     const mi = its.filter(it => it.m === m), n = sumNut(mi.map(itemNut)), plan = (FD.plan[m] || []).filter(gr => gr.o.length);
     const card = h("section", { class: "card fmeal" }, h("div", { class: "fmeal-h" }, h("h3", { text: label }), mi.length ? h("span", { class: "small", text: r0(n.k) + " kcal · P " + r0(n.p) + " g" }) : null));
+    if (cheeseCarb(mi)) card.append(h("p", { class: "hint" }, icon("warn"), CHEESE_TXT));
     if (low.includes(m)) card.append(h("p", { class: "hint" }, icon("warn"), "Proteine " + r0(n.p) + " g: sotto " + MEAL_PMIN + " g per un pasto principale."));
     mi.forEach(it => { const ni = itemNut(it);
       card.append(h("button", { type: "button", class: "fitem", onclick: () => openItem(d, it) },
@@ -4638,7 +4692,15 @@ function foodDay(){
     if (mi.length && d !== today) acts.append(h("button", { type: "button", class: "chip", onclick: () => { addItems(today, mi.map(it => copyIt(it))); toast(label + " copiato in oggi"); } }, icon("copy"), "Ripeti oggi"));
     card.append(acts); view.append(card);
   });
+  view.append(supCard(d));
   view.append(h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: () => shareText("Alimentazione", nutriText(FD, todayIso(), M.list, state.sessions, B.list)) }, icon("share"), "Esporta per Claude")));
+}
+/* integratori: solo promemoria e spunte, nessun macro */
+function supCard(d){
+  const S = FD.sup, L = FD.sl[d] || {}, tog = k => { const x = FD.sl[d] = Object.assign({}, FD.sl[d]); x[k] = !x[k]; if (!x.am && !x.post) delete FD.sl[d]; saveFD(); render(); };
+  return h("section", { class: "card fmeal" }, h("div", { class: "fmeal-h" }, h("h3", { text: "Integratori" }), h("span", { class: "small", text: S.dose > 0 ? "Creatina " + fmtNum(S.dose) + " g" : "" })),
+    S.dose > 0 ? h("div", { class: "fbtns" }, [["am", "Mattino"], ["post", "Dopo l'allenamento"]].map(([k, l]) => h("button", { type: "button", class: "chip", "aria-pressed": String(!!L[k]), onclick: () => tog(k) }, L[k] ? icon("check") : null, "Creatina · " + l)))
+      : h("div", { class: "fbtns" }, h("button", { type: "button", class: "chip", onclick: () => fdGo({ ftab: "set" }) }, icon("sliders"), "Imposta la dose di creatina")));
 }
 function openItem(date, it){
   if (it.free){
@@ -4648,7 +4710,7 @@ function openItem(date, it){
     saveFD(); render(); return;
   }
   const f = foodOf(FD, it.f) || { id: it.f, n: it.n, st: it.st || "", v: it.v, ck: 0 };
-  fdGo({ fadd: { m: it.m, date, edit: it.id, food: f, g: String(r0(it.x ? it.x.g : it.g)), st: it.x ? it.x.st : f.st } });
+  fdGo({ fadd: { m: it.m, date, edit: it.id, food: f, g: String(r0(it.x ? it.x.g : it.g)), st: it.x ? it.x.st : f.st, est: !!it.est } });
 }
 /* ---- aggiungi: ricerca nel database del telefono, online (Open Food Facts) o col codice a barre ---- */
 function recentFoods(){ const seen = new Set(), out = []; Object.keys(FD.log).sort().reverse().forEach(d => FD.log[d].slice().reverse().forEach(it => { if (!it.free && !seen.has(it.f)){ seen.add(it.f); const f = foodOf(FD, it.f); if (f) out.push(f); } })); return out.slice(0, 8); }
@@ -4700,7 +4762,9 @@ function foodAmount(A, back){
   if (conv) card.append(h("div", { class: "seg", role: "radiogroup", "aria-label": "Come l'hai pesato" }, [["crudo", "Pesato crudo"], ["cotto", "Pesato cotto"]].map(([v, t]) =>
     h("button", { type: "button", role: "radio", "aria-checked": String(A.st === v), class: A.st === v ? "on" : "", onclick: () => { A.st = v; render(); } }, t))));
   card.append(h("label", { class: "fgram-row" }, inp, h("span", { text: "g" + (f.st || conv ? " " + (A.st === "cotto" ? "cotti" : "crudi") : "") })));
-  if (f.u) card.append(h("div", { class: "fbtns" }, [1, 2, 3, 4].map(n => h("button", { type: "button", class: "chip", onclick: () => { A.g = String(n * f.u); inp.value = A.g; calc(); } }, n + (n === 1 ? " uovo" : " uova")))));
+  const us = unitsOf(f); if (us.length) card.append(h("div", { class: "fbtns" }, us.map(([l, g]) => h("button", { type: "button", class: "chip", onclick: () => { A.g = String(g); inp.value = A.g; calc(); } }, l + " (" + g + " g)"))));
+  if (canEye(f) && !A.rec) card.append(h("div", { class: "fbtns" }, h("button", { type: "button", class: "chip", "aria-pressed": String(!!A.est), onclick: () => { A.est = !A.est; if (A.est) A.g = String(eyeDef(FD, A.m, f.id)); render(); } }, A.est ? icon("check") : null, "A occhio (stimato)")),
+    A.est ? h("p", { class: "small", text: "Peso non misurato: resta segnato come stimato nei riepiloghi." }) : null);
   if (conv) card.append(h("p", { class: "small", text: "Resa: 100 g crudi ≈ " + r0(100 * f.ck) + " g cotti. Inserisci il peso come lo misuri, l'app converte." }));
   card.append(out);
   const fav = FD.fav.includes(f.id);
@@ -4709,7 +4773,7 @@ function foodAmount(A, back){
   const save = () => {
     const base = calc(); if (base == null) return toast("Scrivi i grammi");
     if (A.rec){ A.rec.items.push({ f: f.id, n: f.n, g: round1(base), v: Object.assign({}, f.v) }); ui.fadd = null; ui.frec = A.rec; render(); return; }
-    const it = mkItem(f, num(A.g), A.st, A.m);
+    const it = mkItem(f, num(A.g), A.st, A.m, !!A.est && canEye(f));
     if (A.edit){ const l = dayItems(FD, A.date), i = l.findIndex(x => x.id === A.edit); if (i >= 0){ it.id = A.edit; l[i] = it; } saveFD(); }
     else addItems(A.date, [it]);
     ui.fadd = null; ui.fdate = A.date; ui.ftab = "day"; render(); window.scrollTo(0, 0); toast(A.edit ? "Modificato" : "Aggiunto a " + MEALN[A.m]);
@@ -4793,33 +4857,40 @@ function openPlan(date, m){
   fdGo({ fplan: { m, date, sel, g } });
 }
 function planPick(){
-  const P = ui.fplan, plan = FD.plan[P.m] || [];
+  const P = ui.fplan, plan = FD.plan[P.m] || []; P.est = P.est || {};
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Dal piano · " + (P.date === todayIso() ? "oggi" : weekDate(P.date)) }), h("h2", { text: MEALN[P.m] })));
-  const tot = h("p", { class: "fprev", "aria-live": "polite" });
-  const chosen = () => { const out = []; plan.forEach((gr, gi) => (P.sel[gi] || []).forEach(oi => { const o = gr.o[oi], f = foodOf(FD, o[0]), v = num(P.g[gi + "-" + oi]); if (f && v > 0) out.push(mkItem(f, v, o[2] || f.st, P.m)); })); return out; };
-  const upd = () => { const c = chosen(); tot.textContent = c.length ? "Totale: " + nutTxt(sumNut(c.map(itemNut))) : "Scegli almeno un alimento."; eqs.forEach(fn => fn()); };
-  const eqs = [];
+  const tot = h("p", { class: "fprev", "aria-live": "polite" }), warn = h("div", { "aria-live": "polite" }), eqs = [];
+  const itemOf = (gi, oi) => { const o = plan[gi].o[oi], f = foodOf(FD, o[0]), v = num(P.g[gi + "-" + oi]); return f && v > 0 ? mkItem(f, v, o[2] || f.st, P.m, !!P.est[gi + "-" + oi] && canEye(f)) : null; };
+  const chosen = () => { const out = []; plan.forEach((gr, gi) => (P.sel[gi] || []).forEach(oi => { const it = itemOf(gi, oi); if (it) out.push(it); })); return out; };
+  const upd = () => { const c = chosen(); tot.textContent = c.length ? "Totale: " + nutTxt(sumNut(c.map(itemNut))) : "Scegli almeno un alimento."; warn.textContent = ""; if (cheeseCarb(c)) warn.append(h("p", { class: "hint" }, icon("warn"), CHEESE_TXT)); eqs.forEach(fn => fn()); };
   plan.forEach((gr, gi) => {
     const card = h("div", { class: "card fplan" }, h("h3", { text: gr.t }));
     card.append(h("div", { class: "fbtns" }, gr.o.map((o, oi) => { const f = foodOf(FD, o[0]); if (!f) return null; const on = (P.sel[gi] || []).includes(oi);
       return h("button", { type: "button", class: "chip opt", "aria-pressed": String(on), onclick: () => { P.sel[gi] = on ? P.sel[gi].filter(x => x !== oi) : (P.sel[gi] || []).length && !(P.multi || {})[gi] ? [oi] : (P.sel[gi] || []).concat(oi); render(); } },
-        on ? icon("check") : null, f.n.replace(/ \(.*\)$/, "")); })));
-    (P.sel[gi] || []).forEach(oi => { const o = gr.o[oi], f = foodOf(FD, o[0]); if (!f) return; const k = gi + "-" + oi, st = o[2] || f.st;
-      card.append(h("label", { class: "fgram-row" }, h("span", { class: "fg-n", text: f.n.replace(/ \(.*\)$/, "") }),
-        h("input", { type: "text", inputmode: "numeric", class: "fgram sm", value: P.g[k], "aria-label": "Grammi di " + f.n, oninput: e => { P.g[k] = e.target.value; upd(); } }),
-        h("span", { text: "g" + (st ? " " + (st === "crudo" ? "crudi" : "cotti") : "") }))); });
+        on ? icon("check") : null, optName(o, f)); })));
+    (P.sel[gi] || []).forEach(oi => { const o = gr.o[oi], f = foodOf(FD, o[0]); if (!f) return; const k = gi + "-" + oi, st = o[2] || f.st, meta = o[3] || {}, est = !!P.est[k];
+      const inp = h("input", { type: "text", inputmode: "numeric", class: "fgram sm", value: P.g[k], "aria-label": "Grammi di " + f.n, oninput: e => { P.g[k] = e.target.value; upd(); } });
+      card.append(h("label", { class: "fgram-row" }, h("span", { class: "fg-n" }, optName(o, f), meta.tbc ? h("span", { class: "ftag tbc", text: "da confermare" }) : null, est ? h("span", { class: "ftag", text: "stimato" }) : null), inp,
+        h("span", { text: "g" + (st ? " " + (st === "crudo" ? "crudi" : "cotti") : "") })));
+      const us = unitsOf(f), tips = [];
+      if (meta.lo) tips.push("Da " + meta.lo + " a " + meta.hi + " g" + (f.u && FOOD_UNIT[f.id] ? " (" + r0(meta.lo / f.u) + "–" + r0(meta.hi / f.u) + " " + FOOD_UNIT[f.id][1] + ")" : ""));
+      if (meta.tbc) tips.push("Quantità provvisoria, da confermare.");
+      if (tips.length) card.append(h("p", { class: "small", text: tips.join(" ") }));
+      if (us.length || canEye(f)) card.append(h("div", { class: "fbtns" }, us.map(([l, g]) => h("button", { type: "button", class: "chip", onclick: () => { P.g[k] = String(g); inp.value = P.g[k]; upd(); } }, l)),
+        canEye(f) ? h("button", { type: "button", class: "chip", "aria-pressed": String(est), onclick: () => { P.est[k] = !est; if (!est) P.g[k] = String(o[1]); render(); } }, est ? icon("check") : null, "A occhio") : null)); });
     const eb = h("div", { class: "fequiv" }); card.append(eb);
-    eqs.push(() => { eb.textContent = ""; const items = (P.sel[gi] || []).map(oi => { const o = gr.o[oi], f = foodOf(FD, o[0]), v = num(P.g[gi + "-" + oi]); return f && v > 0 ? mkItem(f, v, o[2] || f.st, P.m) : null; }).filter(Boolean);
+    eqs.push(() => { eb.textContent = ""; const items = (P.sel[gi] || []).map(oi => itemOf(gi, oi)).filter(Boolean);
       const e = gr.o.length > 1 ? equiv(FD, gr, items) : null; if (!e || !e.props.length) return;
       eb.append(h("p", { class: "small", text: "Coperto il " + r0(e.frac * 100) + "% della porzione. Per completarla:" }), h("div", { class: "fbtns" }, e.props.slice(0, 4).map(p => h("button", { type: "button", class: "chip", onclick: () => {
-        const oi = gr.o.findIndex(o => o[0] === p.f), o = gr.o[oi], f = foodOf(FD, p.f); P.sel[gi] = (P.sel[gi] || []).concat(oi); P.g[gi + "-" + oi] = String(r0(o[2] && o[2] !== f.st ? (o[2] === "cotto" ? p.g * f.ck : p.g / f.ck) : p.g)); (P.multi = P.multi || {})[gi] = true; render(); } }, icon("plus"), p.n.replace(/ \(.*\)$/, "") + " " + p.txt)))); });
+        const oi = gr.o.findIndex(o => o[0] === p.f), o = gr.o[oi], f = foodOf(FD, p.f); P.sel[gi] = (P.sel[gi] || []).concat(oi); P.g[gi + "-" + oi] = String(r0(o[2] && o[2] !== f.st ? (o[2] === "cotto" ? p.g * f.ck : p.g / f.ck) : p.g)); (P.multi = P.multi || {})[gi] = true; render(); } }, icon("plus"), optName(o0(gr, p.f), foodOf(FD, p.f)) + " " + p.txt)))); });
     view.append(card);
   });
-  view.append(tot); upd();
+  view.append(warn, tot); upd();
   view.append(h("div", { class: "run-links set-link" }, h("button", { type: "button", class: "chip", onclick: () => fdGo({ fplan: null, fpe: { m: P.m }, ftab: "set" }) }, icon("sliders"), "Modifica il piano")));
   view.append(h("div", { class: "dock" }, h("div", { class: "dock-two" }, h("button", { class: "btn ghost", onclick: () => fdGo({ fplan: null }) }, "Annulla"),
     h("button", { class: "btn day-btn", onclick: () => { const c = chosen(); if (!c.length) return toast("Scegli almeno un alimento"); addItems(P.date, c); ui.fdate = P.date; fdGo({ fplan: null }); toast(MEALN[P.m] + ": " + c.length + (c.length === 1 ? " alimento" : " alimenti")); } }, icon("check"), "Aggiungi"))));
 }
+const o0 = (gr, id) => gr.o.find(o => o[0] === id) || [id];
 /* ---- settimana ---- */
 function foodWeek(){
   const today = todayIso(), wk = ui.fwk || weekStart(today), W = weekFood(FD, wk, state.sessions, B.list), g = goalsFor(FD.goals, today, [], []);
@@ -4828,7 +4899,7 @@ function foodWeek(){
     h("span", { class: "fnav-d" }, h("b", { text: (wk === weekStart(today) ? "Questa settimana" : "Settimana") }), h("small", { text: fmtDate(wk).slice(0, 5) + " – " + fmtDate(addDays(wk, 6)).slice(0, 5) })),
     h("button", { type: "button", class: "chip sq", "aria-label": "Settimana dopo", disabled: wk >= weekStart(today), onclick: () => { ui.fwk = addDays(wk, 7); render(); } }, "›")));
   if (!W.logged) view.append(h("div", { class: "empty" }, h("b", { text: "Nessun giorno registrato" }), h("p", { text: "Le medie compaiono appena inserisci i pasti." })));
-  else view.append(h("div", { class: "card fsum" }, h("h3", { text: "Media al giorno" }), h("p", { class: "small", text: W.logged + (W.logged === 1 ? " giorno registrato" : " giorni registrati") + " su 7 · in fascia " + W.inBand + " (kcal ±5% e proteine almeno " + g.p[0] + " g)" }), nutBars(W.avg, g)));
+  else view.append(h("div", { class: "card fsum" }, h("h3", { text: "Media al giorno" }), h("p", { class: "small", text: W.logged + (W.logged === 1 ? " giorno registrato" : " giorni registrati") + " su 7 · in fascia " + W.inBand + " (kcal ±5% e proteine almeno " + g.p[0] + " g)" + (W.estPct ? " · stimato a occhio " + W.estPct + "% delle kcal" : "") }), nutBars(W.avg, g)));
   const tb = h("div", { class: "card" }, h("h3", { text: "Giorno per giorno" }));
   W.days.forEach(x => { const b = bandOf("k", x.nut.k, x.g);
     tb.append(h("button", { type: "button", class: "fwrow" + (x.n ? " " + b.st : " none") + (x.free ? " free" : ""), onclick: () => fdGo({ ftab: "day", fdate: x.date <= today ? x.date : today }) },
@@ -4852,6 +4923,13 @@ function foodSet(){
       h("span", { text: "Più carboidrati nei giorni con palestra o bici lunga (riconosciuti dalle sedute e dalle uscite registrate)" })),
     G.train ? h("div", { class: "fgoals" }, gf("Carboidrati in più (g)", "plus", [0, 150]), gf("Bici lunga da (min)", "bikeMin", [30, 300])) : null,
     h("p", { class: "small", text: "Fasce: calorie ±5%, carboidrati e grassi ±10%. In fascia verde, sotto grigio, sopra giallo." + (G.train ? " Nei giorni di allenamento anche le calorie salgono di " + G.plus * 4 + " kcal (i carboidrati in più)." : "") })));
+  const S = FD.sup;
+  view.append(h("div", { class: "card" }, h("h3", { text: "Integratori" }), h("p", { class: "small", text: "Creatina monoidrato al mattino e dopo l'allenamento. Solo promemoria: nessun valore nutrizionale." }),
+    h("div", { class: "fgoals" },
+      h("label", { class: "pfield" }, h("span", { text: "Dose (g)" }), h("input", { type: "text", inputmode: "decimal", value: S.dose ? fmtNum(S.dose) : "", placeholder: "es. 5", onchange: e => { const n = num(e.target.value); if (n == null || (n >= 0 && n <= 30)){ S.dose = n || 0; saveFD(); syncSoon(); } else toast("Dose tra 0 e 30 g"); render(); } })),
+      h("label", { class: "pfield" }, h("span", { text: "Promemoria alle" }), h("input", { type: "time", value: S.at, onchange: e => { if (e.target.value){ S.at = e.target.value; saveFD(); syncSoon(); } } }))),
+    h("label", { class: "fcheck" }, h("input", { type: "checkbox", checked: S.rem !== false, onchange: e => { S.rem = e.target.checked; saveFD(); syncSoon(); } }),
+      h("span", { text: "Notifica ogni mattina (con i promemoria attivi in Dati → Promemoria). Dopo l'allenamento lo ricorda il salvataggio della seduta." }))));
   view.append(h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Piano alimentare" }), h("p", { text: MEALS.filter(([m]) => (FD.plan[m] || []).length).map(([m, l]) => l + " (" + FD.plan[m].length + ")").join(" · ") + ". Gruppi con le alternative e i grammi, usati da «Dal piano»." })),
     h("button", { class: "btn", onclick: () => fdGo({ fpe: { m: "pra" } }) }, icon("log"), "Modifica piano")));
   const my = FD.my.filter(f => !FOODS.some(x => x.id === f.id));
@@ -4876,6 +4954,7 @@ function foodEdit(){
   view.append(h("div", { class: "card" },
     h("label", { class: "pfield wide" }, h("span", { text: "Nome" }), h("input", { type: "text", maxlength: "80", value: E.n || "", disabled: !!E.db, oninput: e => { E.n = e.target.value; } })),
     E.code ? h("p", { class: "small", text: "Codice a barre " + E.code }) : null,
+    E.db && E.u && FOOD_UNIT[E.id] ? h("label", { class: "pfield wide" }, h("span", { text: "Peso di 1 " + FOOD_UNIT[E.id][0] + " (g)" }), h("input", { type: "text", inputmode: "numeric", value: String(E.u), oninput: e => { E.u = num(e.target.value); } })) : null,
     h("p", { class: "small", text: "Valori per 100 g, come sull'etichetta." }),
     h("div", { class: "fgoals" }, nf("Calorie (kcal)", "k"), nf("Proteine (g)", "p"), nf("Carboidrati (g)", "c"), nf("Grassi (g)", "f"), nf("Fibre (g)", "fi")),
     E.db ? null : h("div", { class: "seg three", role: "radiogroup", "aria-label": "Stato" }, [["", "Pronto"], ["crudo", "Crudo"], ["cotto", "Cotto"]].map(([s, t]) =>
@@ -4888,7 +4967,7 @@ function foodEdit(){
     h("button", { class: "btn day-btn", onclick: () => {
       if (!(E.n || "").trim()) return toast("Scrivi il nome"); if (!(v.k >= 0 && v.k <= 900)) return toast("Calorie per 100 g tra 0 e 900");
       const f = { id: E.id || "my:" + Math.random().toString(36).slice(2, 9), n: E.n.trim(), st: E.st || "", v: { k: v.k, p: v.p || 0, c: v.c || 0, f: v.f || 0, fi: v.fi || 0 }, src: E.db ? (E.src || "") + " · corretto a mano" : E.code ? "etichetta (" + E.code + ")" : "inserito a mano" };
-      if (E.db){ const o = FOODS.find(x => x.id === E.id); f.ck = o.ck; f.u = o.u; f.st = o.st; f.src = o.src + " · corretto a mano"; }
+      if (E.db){ const o = FOODS.find(x => x.id === E.id); f.ck = o.ck; f.u = E.u > 0 && E.u < 1000 ? E.u : o.u; f.st = o.st; f.src = o.src + " · corretto a mano"; }
       if (E.code) f.code = E.code;
       FD.my = FD.my.filter(x => x.id !== f.id).concat(f); saveFD();
       const b = E.back; ui.ffood = null;
@@ -4926,7 +5005,7 @@ function planEdit(){
     view.append(h("div", { class: "card fplan" },
       h("div", { class: "fmeal-h" }, h("input", { type: "text", class: "fgt", value: gr.t, "aria-label": "Nome del gruppo", onchange: e => { gr.t = e.target.value.trim() || "Gruppo"; saveFD(); } }),
         h("button", { type: "button", class: "chip sq danger", "aria-label": "Elimina il gruppo " + gr.t, onclick: () => { if (!confirm("Eliminare il gruppo " + gr.t + "?")) return; plan.splice(gi, 1); saveFD(); render(); } }, icon("trash"))),
-      gr.o.map((o, oi) => { const f = foodOf(FD, o[0]); return h("div", { class: "fgram-row" }, h("span", { class: "fg-n", text: f ? f.n.replace(/ \(.*\)$/, "") : o[0] }),
+      gr.o.map((o, oi) => { const f = foodOf(FD, o[0]), mt = o[3] || {}; return h("div", { class: "fgram-row" }, h("span", { class: "fg-n" }, optName(o, f), mt.lo ? h("small", { class: "fg-r", text: " " + mt.lo + "–" + mt.hi + " g" }) : null, mt.tbc ? h("span", { class: "ftag tbc", text: "da confermare" }) : null),
         h("input", { type: "text", inputmode: "numeric", class: "fgram sm", value: String(o[1]), "aria-label": "Grammi", onchange: e => { const n = num(e.target.value); if (n > 0){ o[1] = n; saveFD(); } else toast("Scrivi i grammi"); } }),
         h("span", { text: "g" + (f && f.st ? " " + ((o[2] || f.st) === "crudo" ? "crudi" : "cotti") : "") }),
         h("button", { type: "button", class: "chip sq", "aria-label": "Togli", onclick: () => { gr.o.splice(oi, 1); saveFD(); render(); } }, icon("x"))); }),
