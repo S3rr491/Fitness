@@ -460,6 +460,8 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 .tool-box{display:flex;flex-direction:column;gap:8px;margin:12px 0 0;padding:12px;border-radius:12px;background:var(--surface-2)}
 .tool-box p{margin:0}
 .tool-acts{display:flex;flex-wrap:wrap;gap:8px}
+.exp-box{margin:12px 0}
+.exp-ctx{padding:8px 10px;border-radius:8px;background:var(--surface-3)}
 .alt-list{display:flex;flex-direction:column;gap:6px}
 .alt-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:48px;padding:8px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);font:inherit;color:var(--ink);text-align:left}
 .alt-btn small{color:var(--muted);font-size:12px}
@@ -1351,10 +1353,11 @@ function recomp(list, since){
   return { k: "same", t: "Stabile", d: "Nessuna variazione chiara della vita." };
 }
 /* testo per Claude: solo numeri, mai foto */
-function misureText(Mx, today){
+function misureText(Mx, today, nCirc, nWk){
+  nCirc = nCirc || 3; nWk = nWk || 4;
   const l = mSorted(Mx.list); if (!l.length) return "";
   const L = ["MISURE CORPOREE (peso in kg, circonferenze in cm, lato destro)"];
-  const circ = l.filter(m => CIRC.some(k => Number.isFinite(m[k])) || Number.isFinite(m.bf) || Number.isFinite(m.lm)).slice(-3);
+  const circ = l.filter(m => CIRC.some(k => Number.isFinite(m[k])) || Number.isFinite(m.bf) || Number.isFinite(m.lm)).slice(-nCirc);
   if (circ.length){
     L.push("Ultime circonferenze (tra parentesi la variazione sulla misura precedente):");
     circ.forEach(m => {
@@ -1362,9 +1365,9 @@ function misureText(Mx, today){
       L.push("- " + fmtDate(m.date) + ": " + parts.join(" · ") + (m.note ? " · nota: " + m.note : ""));
     });
   }
-  const since = addDays(weekStart(today), -21), wk = weekAvgs(Mx.list).filter(x => x.wk >= since);
+  const since = addDays(weekStart(today), -7 * (nWk - 1)), wk = weekAvgs(Mx.list).filter(x => x.wk >= since);
   if (wk.length){
-    L.push("Peso, media settimanale (lun–dom), ultime 4 settimane:");
+    L.push("Peso, media settimanale (lun–dom), " + (nWk > 99 ? "dall'inizio:" : "ultime " + nWk + " settimane:"));
     wk.forEach(x => L.push("- settimana dal " + fmtDate(x.wk) + ": " + fmtNum(round1(x.avg)) + " kg (" + x.n + (x.n === 1 ? " pesata" : " pesate") + ")" + (x.delta != null ? ", " + sgn(round1(x.delta)) + " kg sulla settimana prima" : "")));
   }
   const s = mSummary(Mx.list, null); if (s.length) L.push("Dall'inizio: " + s.map(x => x.label + " " + sgn(round1(x.d)) + " " + x.unit).join(" · "));
@@ -1521,11 +1524,11 @@ function rideTxt(r, set){
     r.watt ? r.watt + " W medi" : null, r.lvl ? "livello " + r.lvl : null, r.rpm ? r.rpm + " rpm" : null, r.feel ? "percepita " + FEEL[r.feel] : null, r.note || null].filter(Boolean).join(" · ");
 }
 /* per l'export a Claude: uscite degli ultimi 14 giorni e conteggio del mese */
-function biciText(B, today){
+function biciText(B, today, days){
   if (!B.list.length) return "";
-  const from = addDays(today, -13), l = ridesSorted(B.list.filter(r => r.date >= from && r.date <= today));
-  const L = ["CARDIO FACOLTATIVO (bici, ultimi 14 giorni)"];
-  if (l.length) l.forEach(r => L.push("- " + rideTxt(r, B.set))); else L.push("- Nessuna uscita negli ultimi 14 giorni.");
+  days = days || 14; const from = addDays(today, 1 - days), l = ridesSorted(B.list.filter(r => r.date >= from && r.date <= today));
+  const L = ["CARDIO FACOLTATIVO (bici, ultimi " + days + " giorni)"];
+  if (l.length) l.forEach(r => L.push("- " + rideTxt(r, B.set))); else L.push("- Nessuna uscita negli ultimi " + days + " giorni.");
   const w = weekMins(B.list, B.set, today), mv = volume(B.list, B.set, today.slice(0, 7) + "-01", today);
   L.push("Bici questa settimana: " + w.min + " di " + w.goal + " min" + (w.hard ? " (di cui " + w.hard + " in zona intensa)" : "") + "; questo mese " + mv.min + " min in " + monthCount(B.list, today) + " uscite. Obiettivo cardio: 90–150 min a settimana in zona facile, minimo 60 (impostato " + w.goal + "): contano i minuti in movimento, non il numero di uscite. Zone FC: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa.");
   L.push("", progText(B, today));
@@ -2245,12 +2248,12 @@ function foodPeriod(FDx, from, to){
 }
 const nutTxt = n => r0(n.k) + " kcal · P " + r0(n.p) + " g · C " + r0(n.c) + " g · G " + r0(n.f) + " g · fibre " + r0(n.fi) + " g";
 /* testo per Claude: medie degli ultimi 7 giorni, niente elenco alimenti salvo richiesta */
-function nutriText(FDx, today, mlist, sessions, rides, detail){
-  const from = addDays(today, -6), ds = []; for (let i = 0; i < 7; i++){ const d = addDays(from, i); if (dayItems(FDx, d).length) ds.push(d); }
+function nutriText(FDx, today, mlist, sessions, rides, detail, days){
+  days = days || 7; const from = addDays(today, 1 - days), ds = []; for (let i = 0; i < days; i++){ const d = addDays(from, i); if (dayItems(FDx, d).length) ds.push(d); }
   if (!ds.length) return "";
-  const G = Object.assign({}, GOALS_DEF, FDx.goals || {}), L = ["ALIMENTAZIONE (ultimi 7 giorni, " + fmtDate(from) + " – " + fmtDate(today) + ")"];
+  const G = Object.assign({}, GOALS_DEF, FDx.goals || {}), L = ["ALIMENTAZIONE (ultimi " + days + " giorni, " + fmtDate(from) + " – " + fmtDate(today) + ")"];
   const t = ds.map(d => dayNut(FDx, d)), avg = {}; NUTK.forEach(k => { avg[k] = t.reduce((a, x) => a + x[k], 0) / ds.length; });
-  L.push("Giorni registrati: " + ds.length + " su 7" + (ds.some(d => isFree(FDx, d)) ? " (pasto libero inserito come stima: " + ds.filter(d => isFree(FDx, d)).map(d => weekDate(d)).join(", ") + ")" : ""));
+  L.push("Giorni registrati: " + ds.length + " su " + days + (ds.some(d => isFree(FDx, d)) ? " (pasto libero inserito come stima: " + ds.filter(d => isFree(FDx, d)).map(d => weekDate(d)).join(", ") + ")" : ""));
   L.push("Media giornaliera: " + nutTxt(avg));
   L.push("Obiettivi: " + G.k + " kcal · proteine " + G.pLo + "–" + G.pHi + " g · carboidrati ~" + G.c + " g · grassi ~" + G.f + " g · fibre almeno " + G.fi + " g" + (G.train ? " (giorni con palestra o bici lunga: carboidrati +" + G.plus + " g)" : ""));
   const inB = ds.filter(d => { const g = goalsFor(G, d, sessions, rides), n = dayNut(FDx, d); return bandOf("k", n.k, g).st === "ok" && n.p >= g.p[0]; }).length;
@@ -3285,8 +3288,8 @@ function sessDetail(s, rows){
       h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(w.load), h("span", { text: "kg" })), deltaEl(c))));
   });
   return [list, h("div", { class: "sess-foot" }, h("span", { class: "small", text: "Tocca un esercizio per il grafico." }),
-    h("div", { class: "set-adj", style: "margin:0" }, h("button", { type: "button", class: "chip", onclick: () => exportSession(s) }, icon("share"), "Esporta"),
-      h("button", { type: "button", class: "chip", onclick: () => openEdit(s) }, icon("log"), "Modifica")))];
+    h("div", { class: "set-adj", style: "margin:0" }, h("button", { type: "button", class: "chip", "aria-expanded": String(sessExpOn(s)), onclick: () => sessExpToggle(s) }, icon("share"), "Esporta"),
+      h("button", { type: "button", class: "chip", onclick: () => openEdit(s) }, icon("log"), "Modifica"))), sessExpBox(s)];
 }
 function viewSedList(){
   view.append(dashBar(false));
@@ -3415,6 +3418,7 @@ function viewData(){
           onchange: e => { const n = Math.round(Number(e.target.value)); if (n >= 2 && n <= 16){ DL.every = n; saveDL(); } else toast("Scrivi un numero tra 2 e 16"); render(); } }))); })(),
     h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Istruzioni per Claude" }), h("p", { text: "Da incollare una volta nella chat (o nelle istruzioni di un progetto). Contiene regole e scheda attuale: ricopiale quando cambi la scheda." })),
       h("button", { class: "btn", onclick: () => shareText("Istruzioni coach palestra", coachPrompt()) }, icon("share"), "Condividi istruzioni")),
+    h("div", { class: "card plan-entry" }, h("div", {}, h("b", { text: "Esporta tutto" }), h("p", { text: "Sedute, misure, bici e alimentazione insieme, per i controlli periodici. Per il resto usa l'export di ogni sezione." })), expEl("tutto", "Esporta tutto")),
     h("h3", { text: "Backup" }), persistEl(), h("p", { class: "small", text: sessionsCount() }),
     h("p", { class: "small", text: "I dati restano solo su questo telefono. Salva un backup ogni tanto: se cancelli i dati del browser, lo storico si perde." }),
     h("div", { class: "actions" },
@@ -3969,6 +3973,13 @@ function runItems(){
   items.forEach((it, k) => { if (post.includes(it._id)){ it.late = true; if (k > 0) it.after = items[k - 1].name; } delete it._seq; delete it._id; });
   return items;
 }
+/* seduta da salvare; l'ora di inizio serve alla riga Contesto (bici nelle 48 h prima) */
+function runRec(run, items){
+  const rec = { date: run.date, day: run.day, place: run.place || "B", items, dur: Math.round((Date.now() - run.started) / 60000) }, d = new Date(run.started), p2 = n => String(n).padStart(2, "0");
+  if (d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) === run.date) rec.start = p2(d.getHours()) + ":" + p2(d.getMinutes());
+  if (run.dl) rec.dl = true;
+  return rec;
+}
 function viewSummary(){
   const run = ui.run, p = runPlan(), items = runItems(); keepAwake(false);
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow" }, h("span", { class: "dot" }), "Fine allenamento"),
@@ -3994,12 +4005,12 @@ function viewSummary(){
     h("input", { id: "rdt", type: "date", value: run.date, onchange: e => { run.date = e.target.value || todayIso(); saveRun(); } })));
   view.append(h("div", { class: "actions" },
     h("button", { class: "btn ghost", onclick: () => { run.g = run.back != null ? run.back : Math.max(0, groups(p).length - 1); saveRun(); render(); window.scrollTo(0,0); } }, "← Torna indietro"),
-    items.length ? h("button", { class: "btn ghost", onclick: () => exportSession(Object.assign({ date: run.date, day: run.day, place: run.place || "B", items, dur: Math.round((Date.now() - run.started) / 60000) }, run.dl ? { dl: true } : {})) }, icon("share"), "Esporta") : null,
+    items.length ? h("button", { class: "btn ghost", "aria-expanded": String(sessExpOn(run)), onclick: () => sessExpToggle(run) }, icon("share"), "Esporta") : null,
     h("button", { class: "btn ghost", onclick: () => { if (!runHasSets() || confirm("Scartare questa seduta? Le serie inserite andranno perse.")){ ui.run = null; saveRun(); ui.tab = "next"; render(); } } }, "Scarta")));
+  if (items.length && sessExpOn(run)) view.append(sessExpBox(runRec(run, items)));
   if (items.length) view.append(h("div", { class: "dock" }, h("div", {},
     h("button", { class: "btn day-btn", onclick: () => {
-      const rec = { date: run.date, day: run.day, place: run.place || "B", items, dur: Math.round((Date.now() - run.started) / 60000) };
-      if (run.dl) rec.dl = true;
+      const rec = runRec(run, items); ui.exp = null;
       const idx = state.sessions.findIndex(s => s.day === rec.day && s.date === rec.date);
       if (idx >= 0) state.sessions[idx] = rec; else state.sessions.push(rec);
       persist();
@@ -4383,15 +4394,87 @@ function sessionText(s){
   });
   out.push("");
   out.push(s.dl ? "Riepilogo: seduta di scarico, esiti non calcolati." : "Riepilogo: " + up + " migliorati, " + eq + " uguali, " + dn + " peggiorati, " + (s.items.length - up - eq - dn) + " nuovi.");
-  const mt = misureText(M, s.date); if (mt) out.push("", mt);
-  const bt = biciText(B, s.date); if (bt) out.push("", bt);
-  const nt = nutriText(FD, s.date, M.list, state.sessions, B.list); if (nt) out.push("", nt);
   return out.join("\n");
+}
+/*EXP_START*/
+/* uscite nelle 48 ore prima della seduta. Senza l'ora (sedute vecchie, uscite a mano) vale il giorno: dai due giorni prima al giorno stesso */
+function ridesBefore(list, s){
+  const T = (d, t) => dayNum(d) * 1440 + Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)), hm = t => /^\d{2}:\d{2}/.test(t || ""), from = addDays(s.date, -2);
+  return (list || []).filter(r => { if (r.date < from || r.date > s.date) return false; if (!hm(r.start) || !hm(s.start)) return true; const g = T(s.date, s.start) - T(r.date, r.start); return g > 0 && g - r.dur / 60 <= 2880; })
+    .sort((a, b) => (a.date + (a.start || "")) < (b.date + (b.start || "")) ? -1 : 1);
+}
+/* una riga sola, in fondo alla seduta: dice cosa c'è, i dettagli stanno negli altri export */
+function contextLine(s, Bx, FDx, Mx){
+  const rs = ridesBefore(Bx.list, s); let n = 0; for (let i = 0; i < 7; i++) if (dayItems(FDx, addDays(s.date, -i)).length) n++;
+  const lm = mSorted(Mx.list).filter(m => m.date <= s.date).pop();
+  return "Contesto: bici nelle 48 h prima: " + (rs.length ? "sì (" + rs.map(r => { const z = zoneOf(r.hr, Bx.set); return weekDate(r.date) + ", " + Math.round(r.dur / 60) + " min, " + (z ? "zona " + z.t.replace(" (zona 2)", "") : "zona non nota"); }).join("; ") + ")" : "no")
+    + " · alimentazione registrata: " + n + " giorni su 7 · ultima misura: " + (lm ? fmtDate(lm.date) : "nessuna");
+}
+/* periodi: il primo è quello predefinito */
+const EXP = {
+  cibo: { t: "Alimentazione", per: [["7", "7 giorni"], ["14", "14 giorni"], ["28", "4 settimane"]] },
+  bici: { t: "Bici", per: [["14", "14 giorni"], ["28", "4 settimane"], ["90", "3 mesi"]] },
+  misure: { t: "Misure", per: [["3", "Ultime 3"], ["6", "Ultime 6"], ["all", "Tutte"]] },
+  tutto: { t: "Completo", per: [["std", "Ultima seduta"], ["14", "14 giorni"], ["28", "4 settimane"]] } };
+function expPeriod(kind, per, today){
+  const d = n => "ultimi " + n + " giorni (" + fmtDate(addDays(today, 1 - n)) + " – " + fmtDate(today) + ")";
+  if (kind === "misure") return per === "all" ? "tutte le misure" : "ultime " + per + " circonferenze, peso delle ultime " + (per === "6" ? 12 : 4) + " settimane (al " + fmtDate(today) + ")";
+  if (kind === "tutto") return per === "std" ? "ultima seduta, misure ultime 3, bici 14 giorni, alimentazione 7 giorni (al " + fmtDate(today) + ")" : "sedute, bici e alimentazione " + d(+per) + ", misure ultime 3";
+  return d(+per);
+}
+/* tutte le sezioni insieme: con una seduta e i periodi predefiniti è l'export completo di prima */
+function fullText(ss, today, days, detail){
+  return ss.map(s => sessionText(s)).concat(misureText(M, today), biciText(B, today, days), nutriText(FD, today, M.list, state.sessions, B.list, detail, days)).filter(Boolean).join("\n\n");
+}
+/* testo di una sezione, con il periodo nell'intestazione; "" se non c'è niente */
+function expText(kind, per, today, detail){
+  per = per || EXP[kind].per[0][0]; let t = "";
+  if (kind === "cibo") t = nutriText(FD, today, M.list, state.sessions, B.list, detail, +per);
+  if (kind === "bici") t = biciText(B, today, +per);
+  if (kind === "misure") t = misureText(M, today, per === "all" ? 999 : +per, per === "all" ? 999 : per === "6" ? 12 : 4);
+  if (kind === "tutto"){ const all = sortedSessions(), ss = per === "std" ? all.slice(-1) : all.filter(s => s.date > addDays(today, -per) && s.date <= today); t = fullText(ss, today, per === "std" ? 0 : +per, detail); }
+  return t ? "EXPORT " + EXP[kind].t.toUpperCase() + " · periodo: " + expPeriod(kind, per, today) + "\n\n" + t : "";
+}
+/*EXP_END*/
+const EXP_KEY = "registro-palestra-export";
+const expCtx = () => { try { return localStorage.getItem(EXP_KEY) !== "no-ctx"; } catch (e) { return true; } };
+function setExpCtx(v){ try { if (v) localStorage.removeItem(EXP_KEY); else localStorage.setItem(EXP_KEY, "no-ctx"); } catch (e) {} }
+const sessExport = s => sessionText(s) + (expCtx() ? "\n\n" + contextLine(s, B, FD, M) : "");
+/* riquadro di export: periodo, opzioni, poi condividi o copia */
+function expBox(title, sub, body, text){
+  const empty = !text(), send = f => () => { const t = text(); if (t) f(t); };
+  return h("div", { class: "tool-box exp-box" }, h("b", { text: title }), sub ? h("p", { class: "small", text: sub }) : null, body,
+    empty ? h("p", { class: "small", text: "Niente da esportare in questo periodo." }) : h("div", { class: "tool-acts" },
+      h("button", { type: "button", class: "chip strong", onclick: send(t => shareText(title, t)) }, icon("share"), "Condividi"), h("button", { type: "button", class: "chip", onclick: send(copyText) }, icon("copy"), "Copia")),
+    h("div", { class: "run-links" }, h("button", { type: "button", class: "chip", onclick: () => { ui.exp = null; render(); } }, "Chiudi")));
+}
+function expEl(kind, label){
+  const E = ui.exp && ui.exp.kind === kind ? ui.exp : null, K = EXP[kind];
+  if (!E) return h("div", { class: "actions" }, h("button", { type: "button", class: "btn ghost", onclick: () => { ui.exp = { kind, per: K.per[0][0], detail: false }; render(); } }, icon("share"), label || "Esporta per Claude"));
+  const p = expPeriod(kind, E.per, todayIso());
+  return expBox(kind === "tutto" ? "Esporta tutto" : "Esporta " + K.t.toLowerCase(), p[0].toUpperCase() + p.slice(1) + ".", [
+    h("div", { class: "grips", style: "margin:0", role: "group", "aria-label": "Periodo" }, K.per.map(([k, t]) => h("button", { type: "button", class: "chip" + (E.per === k ? " on" : ""), "aria-pressed": String(E.per === k), onclick: () => { E.per = k; render(); } }, t))),
+    kind === "cibo" || kind === "tutto" ? h("label", { class: "pcheck" }, h("input", { type: "checkbox", checked: E.detail, onchange: e => { E.detail = e.target.checked; } }), h("span", {}, "Dettaglio", h("small", { text: "Aggiunge l'elenco degli alimenti di ogni giorno." }))) : null],
+    () => expText(kind, E.per, todayIso(), E.detail));
+}
+const sessExpOn = s => !!ui.exp && ui.exp.kind === "seduta" && ui.exp.k === s.date + s.day;
+const sessExpToggle = s => { ui.exp = sessExpOn(s) ? null : { kind: "seduta", k: s.date + s.day }; render(); };
+function sessExpBox(s){
+  if (!sessExpOn(s)) return null;
+  const pre = h("p", { class: "small exp-ctx", text: contextLine(s, B, FD, M), hidden: !expCtx() });
+  return expBox("Seduta " + s.day + " " + fmtDate(s.date), "Solo questa seduta. Misure, bici e alimentazione hanno il loro export.", [
+    h("label", { class: "pcheck" }, h("input", { type: "checkbox", checked: expCtx(), onchange: e => { setExpCtx(e.target.checked); pre.hidden = !e.target.checked; } }), h("span", {}, "Riga Contesto", h("small", { text: "In fondo, una riga senza dettagli." }))), pre],
+    () => sessExport(s));
 }
 /* istruzioni per la chat di Claude: regole dell'app + scheda attuale */
 function coachPrompt(){
   const L = [];
-  L.push("Sei il mio coach di palestra. Segno gli allenamenti in una mia app e da lì ti incollo le sedute esportate. Leggile con queste regole.");
+  L.push("Sei il mio coach di palestra. Segno gli allenamenti in una mia app e da lì ti incollo le esportazioni (sedute, alimentazione, bici, misure). Leggile con queste regole.");
+  L.push("", "EXPORT SEPARATI");
+  L.push("- Ogni sezione ha il suo export: SEDUTA (una seduta sola), ALIMENTAZIONE, BICI, MISURE, MENU SETTIMANALE. Il periodo è nell'intestazione. L'export COMPLETO le contiene tutte e lo uso solo per i controlli periodici.");
+  L.push("- In fondo alla seduta può esserci la riga \"Contesto\": bici nelle 48 ore prima (giorno, durata, zona), giorni di alimentazione registrati negli ultimi 7, data dell'ultima misura. Dice solo quali dati esistono, non com'erano: non dedurne calorie, proteine o andamento del peso. Se l'ora della seduta o dell'uscita non è nota, valgono le uscite dai due giorni prima al giorno stesso.");
+  L.push("- Se per giudicare una seduta ti servono altri dati, chiedimi l'export della sezione giusta invece di supporre. Esempi: seduta in calo dopo una bici lunga o intensa → export Bici; forza in calo, possibili proteine o calorie basse → export Alimentazione; carichi fermi da settimane, peso o vita da controllare → export Misure. Chiedi solo quello che serve e intanto dimmi cosa vedi già dalla seduta.");
+  L.push("- Se una sezione manca vuol dire che non te l'ho mandata, non che i dati non ci sono.");
   L.push("", "COME SONO REGISTRATI I DATI");
   L.push("- Pesi in kg. \"(totale)\" = peso complessivo (macchine Pure: i due lati sommati; bilanciere: barra + dischi). \"(kg per lato)\" = un solo lato della macchina.");
   L.push("- Manubri (\"manubrio singolo\"): peso di un singolo manubrio (l'estensione sopra la testa è un manubrio solo tenuto a due mani). Macchine a pacco pesi (\"pacco pesi\"): il valore del pacco.");
@@ -4445,14 +4528,14 @@ function coachPrompt(){
   L.push("2. Segnali di stallo (stesso peso e ripetizioni per 2-3 volte) o di troppa fatica (tante serie \"al limite\", ripetizioni che crollano nelle ultime serie).");
   L.push("3. Cosa fare la prossima volta, con peso e ripetizioni concreti, coerente con le regole dell'app. Se proponi di cambiare serie, range o passo, dimmelo chiaramente così lo cambio nella scheda.");
   L.push("4. Se qualcosa nei dati non torna (unità, peso doppio o dimezzato, errori di battitura), segnalamelo.");
-  L.push("5. Commenta l'andamento delle misure corporee insieme ai carichi: se la vita cala e i carichi salgono o tengono è ricomposizione; se cala anche il braccio o il torace, dimmelo.");
-  L.push("6. Commenta l'alimentazione (medie della settimana, proteine per pasto) insieme a peso, misure e carichi.");
-  L.push("", "MISURE CORPOREE (in fondo all'esportazione, quando ci sono)");
+  L.push("5. Quando ti mando le misure, commentale insieme ai carichi: se la vita cala e i carichi salgono o tengono è ricomposizione; se cala anche il braccio o il torace, dimmelo.");
+  L.push("6. Quando ti mando l'alimentazione, commenta medie del periodo e proteine per pasto, insieme a peso, misure e carichi che hai già visto.");
+  L.push("", "MISURE CORPOREE (export Misure)");
   L.push("- Peso in kg al mattino a digiuno: conta la media settimanale (lunedì–domenica), non il singolo giorno.");
   L.push("- Circonferenze in cm, ogni " + M.set.circ + " giorni circa, al mattino, sempre lato destro: vita all'ombelico, vita nel punto più stretto, fianchi (punto più largo dei glutei), torace (sotto le ascelle), braccio contratto e rilassato, coscia (metà coscia), polpaccio, collo.");
   L.push("- Massa grassa % e massa magra kg solo se c'è un referto BIA del nutrizionista.");
   L.push("- Ricomposizione = vita in calo con braccio e torace stabili o in crescita. Variazioni sotto 0,5 cm sono nel margine d'errore del metro.");
-  L.push("", "CARDIO FACOLTATIVO (bici, in fondo all'esportazione quando c'è)");
+  L.push("", "CARDIO FACOLTATIVO (export Bici)");
   L.push("- Uscite in bici all'aperto o cyclette, fuori dal ciclo " + DAYS.join("/") + ": non spostano le sedute.");
   L.push("- Obiettivo cardio: 90–150 minuti a settimana (lunedì–domenica) in zona facile, minimo 60; nell'app è impostato a " + wkGoal(B.set) + " min. Contano i minuti in movimento, non il numero di uscite; due tratte nello stesso giorno si sommano; le uscite in zona intensa contano lo stesso. Il giovedì sera l'app avvisa se la settimana è sotto metà obiettivo.");
   L.push("- Zone FC media: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa. Velocità e passo sono calcolati da km e durata.");
@@ -4462,7 +4545,7 @@ function coachPrompt(){
   L.push("- PROGRESSI BICI: il dato di progresso del cardio è l'efficienza = velocità in movimento corretta per il dislivello × 100 / FC media (uscite all'aperto di almeno 20 minuti, solo zona facile/media). La cyclette ha la sua (watt / FC) e non si mischia con l'aperto.");
   L.push("- Variazioni di efficienza sotto il 5% sono rumore (vento, temperatura, traffico): commenta solo tendenze su 4–8 settimane, mai una singola uscita. Sui percorsi ripetuti confronta tempo, velocità e FC media della stessa tratta (andata e ritorno sono percorsi diversi).");
   { const G = Object.assign({}, GOALS_DEF, FD.goals);
-  L.push("", "ALIMENTAZIONE (in fondo all'esportazione, quando c'è)");
+  L.push("", "ALIMENTAZIONE (export Alimentazione)");
   L.push("- Obiettivi giornalieri: " + G.k + " kcal, proteine " + G.pLo + "–" + G.pHi + " g, carboidrati circa " + G.c + " g, grassi circa " + G.f + " g, fibre almeno " + G.fi + " g." + (G.train ? " Nei giorni con palestra o bici lunga (da " + G.bikeMin + " minuti) carboidrati +" + G.plus + " g (e " + G.plus * 4 + " kcal in più)." : ""));
   L.push("- Fasce dell'app: calorie ±5%, carboidrati e grassi ±10%. \"Giorni in fascia\" = calorie in fascia e proteine almeno al minimo. Proteine per pasto: colazione almeno 20 g, pranzo e cena almeno 25 g.");
   L.push("- Valori per 100 g da tabelle CREA/USDA, etichette o Open Food Facts. Pasta, riso, legumi secchi e patate sono convertiti a peso crudo (cotto = crudo × 2,2 pasta, × 2,8 riso bianco, × 2,5 riso integrale, × 2,3 legumi secchi, × 2,5 cereali, × 4,8 polenta istantanea; con la funzione Cottura vale la resa reale pesata). Il pasto libero è una stima in kcal.");
@@ -4471,16 +4554,11 @@ function coachPrompt(){
   menuRulesTxt(mrOf(FD)).forEach(x => L.push("  " + x));
   L.push("- Fabbisogno stimato: dalle ultime 3–4 settimane con almeno 5 giorni registrati, kcal medie confrontate con la media settimanale del peso (7700 kcal ≈ 1 kg). È un intervallo indicativo.");
   L.push("- Commenta l'alimentazione insieme a peso, misure e carichi: proteine sotto obiettivo con carichi in calo, calorie troppo basse con peso che scende in fretta (oltre 0,5–1% a settimana), oppure peso fermo con vita in calo (ricomposizione). Non chiedermi l'elenco degli alimenti se non serve."); }
-  L.push("Rispondi in italiano, semplice e conciso. Se per giudicare ti servono sedute precedenti, chiedimele.");
+  L.push("Rispondi in italiano, semplice e conciso. Se per giudicare ti servono sedute precedenti o un'altra sezione, chiedimele.");
   return L.join("\n");
 }
 async function shareText(title, text){
   if (navigator.share){ try { await navigator.share({ title, text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
-  copyText(text);
-}
-async function exportSession(s){
-  const text = sessionText(s);
-  if (navigator.share){ try { await navigator.share({ title: "Seduta " + s.day + " " + fmtDate(s.date), text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
   copyText(text);
 }
 
@@ -4622,7 +4700,7 @@ function misHist(){
         h("button", { type: "button", class: "chip danger", "aria-label": "Elimina la misura del " + fmtDate(m.date), onclick: () => { if (!confirm("Eliminare la misura del " + fmtDate(m.date) + "?")) return; M.list = M.list.filter(x => x !== m); saveM(); render(); } }, icon("trash")))),
       h("p", { class: "small", text: vals.join(" · ") + (m.note ? " · " + m.note : "") })));
   });
-  if (l.length) view.append(h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: () => shareText("Misure", misureText(M, todayIso())) }, icon("share"), "Esporta per Claude")));
+  if (l.length) view.append(expEl("misure"));
   view.append(h("div", { class: "run-links set-link" }, h("button", { type: "button", class: "chip", onclick: () => { ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("sliders"), "Intervalli e promemoria")),
     h("p", { class: "small", text: "Circonferenze ogni " + M.set.circ + " giorni, foto ogni " + M.set.photo + ". Quando una misura è dovuta compare un pallino sull'icona Misure." }));
 }
@@ -4805,6 +4883,7 @@ function viewBikeDay(){
   } else view.append(h("div", { class: "empty" }, h("b", { text: "Nessuna uscita ancora" }), h("p", { text: "Aggiungila a mano o importa il GPX dell'allenamento." })));
   view.append(h("div", { class: "run-links" }, h("button", { type: "button", class: "chip", onclick: () => { ui.bikeSel = false; ui.tab = "hist"; ui.hmode = "bici"; render(); window.scrollTo(0, 0); } }, icon("hist"), "Storico → Cardio"),
     h("button", { type: "button", class: "chip", onclick: () => { ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("bell"), "Obiettivo e promemoria")));
+  if (B.list.length) view.append(expEl("bici"));
 }
 /* GPX: uno o più file, letti qui e basta; anteprima modificabile prima di salvare */
 function gpxImportEl(from){
@@ -5088,6 +5167,7 @@ function viewCardio(){
         h("p", { class: "small", text: [BIKE_TYPES[r.type] || "Bici", r.hr ? "FC " + r.hr + (r.hrMax ? "/" + r.hrMax : "") : null, st.pace, r.elev ? r.elev + " m D+" : null, r.kcal ? r.kcal + " kcal" : null, r.feel ? FEEL[r.feel] : null, r.src === "shealth" ? "da Samsung Health" : null, r.note || null].filter(Boolean).join(" · ") })));
     });
   }
+  if (B.list.length) view.append(expEl("bici"));
   view.append(h("div", { class: "run-links set-link" }, h("button", { type: "button", class: "chip", onclick: () => { ui.tab = "rem"; render(); window.scrollTo(0, 0); } }, icon("sliders"), "Obiettivo, zone FC e promemoria")),
     h("p", { class: "small", text: "Zone FC: sotto " + B.set.z1 + " facile (zona 2), " + B.set.z1 + "–" + B.set.z2 + " media, sopra " + B.set.z2 + " intensa. Le calorie dell'orologio sono indicative (di solito sovrastimate)." }));
 }
@@ -5249,7 +5329,7 @@ function viewAlt(){
 }
 
 function render(){
-  view.textContent = ""; renderNav(); if (ui.tab !== "cibo") ui.mday = null; if (ui.tab !== "alt"){ ui.exUndo = null; ui.mrg = null; } if (ui.tab !== "plan") ui.pick = null; if (ui.pk && ui.pk.tab !== ui.tab) ui.pk = null;
+  view.textContent = ""; renderNav(); if (ui.exp){ if (ui.exp.tab && ui.exp.tab !== ui.tab) ui.exp = null; else ui.exp.tab = ui.tab; } if (ui.tab !== "cibo") ui.mday = null; if (ui.tab !== "alt"){ ui.exUndo = null; ui.mrg = null; } if (ui.tab !== "plan") ui.pick = null; if (ui.pk && ui.pk.tab !== ui.tab) ui.pk = null;
   if (ui.tab === "next") viewNext();
   else if (ui.tab === "log") { if (ui.run) viewRun(); else viewLog(); }
   else if (ui.tab === "hist") viewHist();
@@ -5339,7 +5419,7 @@ function foodDay(){
     card.append(acts); view.append(card);
   });
   view.append(supCard(d));
-  view.append(h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: () => shareText("Alimentazione", nutriText(FD, todayIso(), M.list, state.sessions, B.list)) }, icon("share"), "Esporta per Claude")));
+  view.append(expEl("cibo"));
 }
 /* integratori: solo promemoria e spunte, nessun macro */
 function supCard(d){
@@ -5605,7 +5685,7 @@ function foodWeek(){
   view.append(h("div", { class: "card" }, h("h3", { text: "Fabbisogno reale stimato" }),
     mt.ok ? [h("p", { class: "fbig", text: "circa " + mt.lo + "–" + mt.hi + " kcal" }), h("p", { class: "small", text: "Ultime " + mt.weeks + " settimane: hai mangiato in media " + mt.intake + " kcal al giorno e il peso medio è cambiato di " + sgn(mt.slope) + " kg a settimana (7700 kcal ≈ 1 kg). È una stima: migliora con più settimane complete." })]
       : h("p", { class: "small", text: "Compare quando nelle ultime 4 settimane ce ne sono almeno " + MAINT_MIN_WEEKS + " con " + MAINT_MIN_DAYS + " o più giorni registrati e il peso della settimana. Ora: " + mt.weeks + " su " + MAINT_MIN_WEEKS + "." })));
-  view.append(h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: () => shareText("Alimentazione", nutriText(FD, today, M.list, state.sessions, B.list)) }, icon("share"), "Esporta per Claude")));
+  view.append(expEl("cibo"));
 }
 /* ---- menu settimanale ---- */
 function foodMenu(){
@@ -5795,9 +5875,8 @@ function foodSet(){
     h("p", { class: "small", text: "Valori per 100 g da tabelle standard (CREA, USDA) o etichetta; carboidrati senza fibra. Tocca un alimento per correggere i valori." }),
     FOODS.map(f0 => { const f = foodOf(FD, f0.id); return foodRowEl(f, x => fdGo({ ffood: Object.assign(JSON.parse(JSON.stringify(x)), { db: true, back: null }) }), (f !== f0 ? "modificato · " : "") + (f.src || "")); })));
   view.append(h("div", { class: "card" }, h("h3", { text: "Export per Claude" }),
-    h("p", { class: "small", text: "Medie degli ultimi 7 giorni, giorni registrati, proteine per pasto e fabbisogno stimato. L'elenco degli alimenti solo se lo chiedi." }),
-    h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: () => shareText("Alimentazione", nutriText(FD, todayIso(), M.list, state.sessions, B.list)) }, icon("share"), "Medie"),
-      h("button", { class: "btn ghost", onclick: () => shareText("Alimentazione dettagliata", nutriText(FD, todayIso(), M.list, state.sessions, B.list, true)) }, icon("share"), "Dettaglio"))));
+    h("p", { class: "small", text: "Medie, giorni registrati, proteine per pasto, creatina e fabbisogno stimato. L'elenco degli alimenti solo se lo chiedi." }),
+    expEl("cibo")));
   view.append(h("p", { class: "small", text: "I dati dei pasti restano solo su questo telefono e nel backup. Le ricerche online mandano a Open Food Facts solo il testo cercato o il codice a barre." }));
 }
 function foodEdit(){
