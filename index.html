@@ -610,6 +610,16 @@ nav .badge{position:absolute;top:4px;right:16px;width:9px;height:9px;border-radi
 .hero{position:relative}
 .hero-edit{position:absolute;top:0;right:0}
 .pslot.is-off{opacity:.6}
+.card.prep{padding:0}
+.prep-row{display:flex;align-items:flex-start}
+.dock .btn.prep-done{flex:0 0 auto;width:auto;padding-left:24px;padding-right:24px}
+.prep-row .pslot-head{flex:1;min-width:0;padding-right:8px}
+.prep-mv{display:flex;flex-direction:column;gap:4px;padding:8px 12px 8px 0;flex:none}
+.prep-mv .chip.sq{width:44px;min-width:44px;height:44px;padding:0}
+.prep-mv .chip:disabled{opacity:.35}
+.prep-x{margin:0 16px 14px}
+.prep .prep-goal{color:var(--ink)}
+.sess-x{margin:8px 0 0}
 input[type="time"]{font-size:18px;text-align:center}
 /* ===== v39: stile unico per card, titoli, numeri, stati ===== */
 html,body{overflow-x:clip}
@@ -1206,7 +1216,8 @@ function compareIn(it, s, list){
   const p = prevFor(it.name, it.grip, s.day, list);
   if (s.dl) return { p, c: { k: "dl", t: "Scarico: non si confronta" } };
   if (p) return { p, c: cmpWork(it, p.it) };
-  const ref = otherVariant(it.name, it.grip, list);
+  let ref = otherVariant(it.name, it.grip, list);
+  if (!ref && it.altOf) for (let i = list.length - 1; i >= 0 && !ref; i--){ const o = list[i].items.find(x => x.name === it.altOf); if (o) ref = { s: list[i], it: o }; }
   return { p: null, ref, c: { k: "new", t: ref ? "Nuova variante" : "Prima volta" } };
 }
 /* voci passate a una nuova variante principale: finché non la fai in quel giorno, le sedute di altri giorni sono solo indicative */
@@ -1831,7 +1842,7 @@ function dashWatch(all, F, R, place){
   days.forEach(d => { const ss = all.filter(s => !s.dl && s.day === d && s.date >= R.from && s.date <= R.to && (F.place === "all" || (s.place || "B") === F.place)).slice(-4);
     if (ss.length < 3) return;
     PLAN[d].slots.forEach(sl => { if (F.ex && !sl.names.some(n => exMatch({ name: n }, F.ex))) return;
-      const miss = ss.filter(s => !(sl.since && s.date <= sl.since) && !s.items.some(it => sl.names.includes(it.name))).length;
+      const miss = ss.filter(s => !(sl.since && s.date <= sl.since) && !s.items.some(it => sl.names.includes(it.name) || sl.names.includes(it.altOf))).length;
       if (miss >= 2) push({ k: "skip", key: vkeyOf(sl.names[0]), t: keyOf(sl.names[0]), days: dOf(sl.names[0]), d: "Saltato " + miss + " volte nelle ultime " + ss.length + " sedute " + d }); }); });
   return out;
 }
@@ -2718,6 +2729,7 @@ function renSessions(list, ren){
   let n = 0; if (!ren || !Object.keys(ren).length) return n;
   (list || []).forEach(x => { let hit = false;
     x.items.forEach(it => { if (ren[it.name]){ it.name = ren[it.name]; if (!GRIPS[it.name]) delete it.grip; n++; hit = true; } ["altOf", "after"].forEach(k => { if (ren[it[k]]) it[k] = ren[it[k]]; }); if (it.altOf === it.name) delete it.altOf; });
+    (x.skip || []).forEach(k => { if (ren[k.n]) k.n = ren[k.n]; }); if (x.order) x.order = x.order.map(b => b.map(n => ren[n] || n));
     if (hit){ const out = []; x.items.forEach(it => { const j = out.findIndex(y => vkey(y) === vkey(it)); if (j < 0) out.push(it); else out[j] = joinItems(out[j], it); }); x.items = out; } });
   return n;
 }
@@ -2746,9 +2758,9 @@ function mergeEx(from, to, setup){
 }
 /*EXLIB_END*/
 function sheetText(day){
-  const p = PLAN[day]; const lines = [p.title + " - " + p.sub];
-  p.slots.forEach(sl => {
-    const name = slotVariant(day, sl); const t = target(sl, day, name);
+  const p = PLAN[day], P = prepGet(day); const lines = [p.title + " - " + p.sub];
+  (P ? prepSlots(day, P) : p.slots).forEach(sl => {
+    const name = prepName(day, P, sl); const t = target(sl, sl.from || day, name);
     let g = t.kind === "none" ? "prima volta, scegli il carico (punta a " + sl.max + " rip.)" : targetTxt(t, sl);
     lines.push("- " + name + ": " + g);
   });
@@ -2889,14 +2901,16 @@ function hints(sl, t){
 function viewNext(){
   if (ui.bikeSel) return viewBikeDay();
   const day = ui.day || nextDay(); const p = PLAN[day]; setDay(day);
-  view.append(daySel(day, d => { ui.day = d; ui.bikeSel = false; render(); }, true), placeSel());
+  if (ui.prep && !ui.run) return viewPrep(day);
+  const PR = prepGet(day), slots = PR ? prepSlots(day, PR) : p.slots;
+  view.append(daySel(day, d => { ui.day = d; ui.bikeSel = false; ui.prepNote = null; render(); }, true), PR && !ui.run ? prepPlaceSel(day) : placeSel());
   if (!state.sessions.length) view.append(h("div", { class: "empty" }, h("b", { text: "Nessuna seduta registrata" }), h("p", { text: "Hai un backup? Importalo dalla scheda Dati. Altrimenti inizia la prima seduta: i carichi li scegli tu." })));
   const last = lastDates()[day];
   view.append(h("section", { class: "hero" },
     h("p", { class: "eyebrow" }, h("span", { class: "dot" }), day === nextDay() ? "Prossima seduta" : "Scheda"),
     h("h2", { text: p.title }),
     h("button", { type: "button", class: "chip hero-edit", onclick: () => { ui.editDay = day; openPlanEditor(); } }, icon("log"), "Modifica scheda"),
-    h("p", {}, h("b", { text: p.sub }), h("br"), p.slots.length + (p.slots.length === 1 ? " esercizio" : " esercizi") + (last ? " · ultima volta " + shortDate(last) + ", " + ago(last) : ""))));
+    h("p", {}, h("b", { text: p.sub }), h("br"), slots.length + (slots.length === 1 ? " esercizio" : " esercizi") + (last ? " · ultima volta " + shortDate(last) + ", " + ago(last) : ""))));
   if (!ui.run){
     const today = todayIso(), rc = restCheck(day, today);
     if (rc.last && !rc.ok){
@@ -2910,7 +2924,7 @@ function viewNext(){
   const dla = dlNow();
   if (!ui.run){ const dc = dlCard(); if (dc) view.append(dc); }
   if (!ui.run && B.set.legWarn !== false){ const br = bikeRecovery(B, day, todayIso()); if (br) view.append(h("p", { class: "small bike-legs" }, icon("bike"), br.t + ".")); }
-  const pend = ui.run && ui.run.day === day ? (ui.run.extra || []).filter(sl => sl.from).map(sl => ({ day: sl.from, sl })) : pendingFor(day);
+  const pend = PR ? [] : ui.run && ui.run.day === day ? (ui.run.extra || []).filter(sl => sl.from).map(sl => ({ day: sl.from, sl })) : pendingFor(day);
   if (pend.length){
     const from = [...new Set(pend.map(x => x.day))], lastDay = DAYS[DAYS.length - 1];
     view.append(h("div", { class: "card makeup" }, h("div", { class: "makeup-h" }, icon("warn"), h("b", { text: "Da recuperare: " + pend.length + (pend.length === 1 ? " esercizio" : " esercizi") })),
@@ -2918,8 +2932,11 @@ function viewNext(){
       h("ul", {}, pend.map(x => h("li", {}, h("span", { class: "plate", "data-day": x.day, text: x.day }), nameParts(slotVariant(x.day, x.sl)).label + " · " + (dla || (ui.run && ui.run.dl) ? dlSets(x.sl.sets) : x.sl.sets) + " serie")))));
   }
   view.append(h("p", { class: "next-note" }, h("b", { text: dla || (ui.run && ui.run.dl) ? "Scarico: " : "Obiettivo: " }), dla || (ui.run && ui.run.dl) ? "stessi carichi, meno serie; fai il minimo del range e " + DL_RIR + "." : MAXNOTE));
-  groups(p).forEach(g => view.append(groupEl(g, (sl0, i, lab) => {
-    const sl = dla || (ui.run && ui.run.dl) ? dlSlot(sl0) : sl0, name = slotVariant(day, sl0), t = target(sl, day, name);
+  if (!ui.run) view.append(prepNoteEl(), PR ? h("div", { class: "card prep-on" }, h("p", { class: "hint ok", style: "margin:0" }, icon("check"), h("span", { text: prepSum(day, PR) })),
+      h("div", { class: "run-links" }, h("button", { type: "button", class: "chip strong", onclick: () => openPrep() }, icon("sliders"), "Modifica ancora"), h("button", { type: "button", class: "chip", onclick: () => prepReset(day) }, "Ripristina scheda")))
+    : h("button", { type: "button", class: "btn ghost full", style: "margin:0 0 12px", onclick: () => openPrep() }, icon("sliders"), "Modifica seduta di oggi"));
+  groups({ slots }).forEach(g => view.append(groupEl(g, (sl0, i, lab) => {
+    const sl = dla || (ui.run && ui.run.dl) ? dlSlot(sl0) : sl0, name = prepName(day, PR, sl0), orig = prepOrig(PR, sl0), t = targetFor(sl, sl0.from || day, name, null, orig);
     const foot = h("div", { class: "ex-foot" });
     if (t.last) foot.append(h("div", {}, "Ultima ", h("b", { text: shortDate(t.last.date) }), t.last.day !== day ? " (giorno " + t.last.day + ")" : "", " · " + fmtNum(t.last.load) + " kg  ", repsEl(t.last.work),
       t.last.extra.length ? " + extra " + t.last.extra.map(x => "S" + x.n + " " + fmtNum(x.load) + "×" + x.reps).join(", ") : ""));
@@ -2933,7 +2950,7 @@ function viewNext(){
     foot.append(h("div", { text: sl.sets + " serie" + (sl.dl ? " (in scheda " + sl.dl + ")" : "") + " · " + sl.min + "–" + sl.max + " rep" + (namesAt(sl, ui.place).length > 1 ? " · in alternativa: " + namesAt(sl, ui.place).filter(n => n !== name).map(n => nameParts(n).label).join(", ") : "") }));
     const perEl = t.perSet ? h("div", { class: "per-set", "aria-label": targetTxt(t, sl) }, t.perSet.map((r, k) => h("span", { class: xrefTxt(t, k) ? "xr" : null, title: xrefTxt(t, k) || null }, "S" + (k + 1) + " ", h("b", { text: "almeno " + r }))),
       h("span", { class: "per-max" }, "massimo ", h("b", { text: String(sl.max) })), t.xref ? h("p", { class: "xr-note", text: xrefSum(t) }) : null) : h("p", { class: "per-set none", text: "Punta al massimo del range: " + sl.max + " rip." });
-    return h("article", { class: "card" }, head(i, nameEl(name), lab), h("div", { class: "target" }, bigTarget(t), pill(t.kind)), perEl, foot);
+    return h("article", { class: "card" }, head(i, [...nameEl(name), prepTag(sl0, orig)], lab), h("div", { class: "target" }, bigTarget(t), pill(t.kind)), perEl, foot);
   })));
   view.append(h("div", { class: "dock" }, h("div", {},
     h("button", { class: "btn ghost sq", "aria-label": "Copia scheda", title: "Copia scheda", onclick: () => copyText(sheetText(day)) }, icon("copy")),
@@ -2942,6 +2959,59 @@ function viewNext(){
 }
 
 let fields = [];
+/* ---------- "Modifica seduta di oggi" ---------- */
+function openPrep(){ ui.prep = {}; render(); window.scrollTo(0, 0); }
+const prepTag = (sl, orig) => { const t = [orig ? "alternativa a " + nameParts(orig).label : "", sl.from ? "da recuperare, seduta " + sl.from : "", sl.add ? "aggiunto oggi" : ""].filter(Boolean).join(" · "); return t ? h("small", { class: "alt-of", text: t }) : null; };
+function prepSum(day, P){
+  const c = Object.values(P.ex).length, k = Object.keys(P.skip).length, a = P.add.length;
+  return "Modificata solo per oggi: " + [c ? c + (c === 1 ? " esercizio cambiato" : " esercizi cambiati") : "", k ? k + (k === 1 ? " saltato" : " saltati") : "", a ? a + (a === 1 ? " aggiunto" : " aggiunti") : "", prepMoved(day, P) ? "ordine o superset cambiati" : ""].filter(Boolean).join(", ") + ".";
+}
+const prepNoteEl = () => ui.prepNote && ui.prepNote.length ? h("div", { class: "card" }, ui.prepNote.map(t => h("p", { class: "hint" }, icon("warn"), h("span", { text: t })))) : "";
+function prepPlaceSel(day){ const from = ui.place; return placeSel(() => { const to = ui.place; if (to === from) return; let N = []; prepDo(day, P => { N = prepPlace(day, P, from, to); ui.prepNote = N; }); }); }
+function viewPrep(day){
+  const X = ui.prep, P = prepGet(day), slots = prepSlots(day, P), dl = dlNow(), act = fn => prepDo(day, fn), one = id => L => L.find(x => x.id === id), top = () => window.scrollTo(0, 0);
+  const avail = n => { if (!placesOf(n).includes(ui.place)){ const was = placesOf(n).map(p => PLACES[p]).join(", "); ALTS.meta[n] = Object.assign({}, ALTS.meta[n], { places: placesOf(n).concat(ui.place) }); saveAlts(); toast("Finora era solo a " + was + ": lo segno anche a " + PLACES[ui.place]); } };
+  if (X.pick){ const K = X.pick; return exPickPage({ eyebrow: "Seduta di oggi · giorno " + day, title: K.id ? "Cambia esercizio" : "Aggiungi esercizio", text: K.id ? "Prende il posto di " + nameParts(prepName(day, P, slots.find(x => x.id === K.id) || slots[0])).label + ", con le stesse serie e ripetizioni." : "Solo per oggi, in fondo alla seduta: poi lo sposti dove vuoi.", sl: slots.find(x => x.id === K.id), skip: slots.map(x => prepName(day, P, x)),
+    onBack: () => { X.pick = null; }, onPick: n => { X.pick = null; const id = K.id || "n" + Date.now().toString(36); act(Q => { const e = K.id ? prepSwap(day, Q, id, n) : prepAdd(day, Q, n, id); if (!e) avail(n); return e; }); X.open = id; render(); showPrep(); } }); }
+  view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow" }, h("span", { class: "dot" }), PLAN[day].title + " · " + fmtDate(todayIso()).slice(0, 5)), h("h2", { text: "Seduta di oggi" }),
+    h("p", { text: P ? prepSum(day, P) : "Cambia, salta, sposta o aggiungi esercizi. Vale solo per oggi: la scheda resta com'è." })), prepPlaceSel(day), prepNoteEl());
+  const B = slots.length ? groups({ slots }) : [];
+  const goal = (sl0, name, orig) => { const sl = dl ? dlSlot(sl0) : sl0, t = targetFor(sl, sl0.from || day, name, null, orig), ref = (t.kind === "none" || t.refDay) && t.ref;
+    return [h("small", { class: "prep-goal", text: sl.sets + " serie · " + sl.min + "–" + sl.max + " rip. · " + (t.kind === "none" ? "prima volta: scegli il carico, punta al massimo del range (" + sl.max + " rip.)" : fmtNum(t.load) + " kg · almeno " + t.perSet.join("·") + ", massimo " + sl.max + (t.dl ? " · scarico" : "")) }),
+      ref ? h("small", { text: "Solo indicativo, " + (t.refDay ? "dal giorno " + t.refDay : nameParts(ref.it.name).label) + ": " + fmtNum(workOf(ref.it).load) + " kg × " + workOf(ref.it).reps.join("·") + " (" + shortDate(ref.s.date) + ")" }) : null]; };
+  B.forEach((g, bi) => view.append(groupEl(g, (sl, i, lab) => {
+    const name = prepName(day, P, sl), orig = prepOrig(P, sl), open = X.open === sl.id, lb = nameParts(name).label, miss = !placesOf(name).includes(ui.place), ss = g.items.length > 1;
+    const mv = d => act(Q => { prepOp(day, Q, L => moveBlock(L, one(sl.id)(L), bi + d)); });
+    const c = h("article", { class: "card pslot prep" + (open ? " open" : ""), "data-id": sl.id }, h("div", { class: "prep-row" },
+      h("button", { type: "button", class: "pslot-head", "aria-expanded": String(open), onclick: () => { X.open = open ? null : sl.id; render(); } }, h("span", { class: "idx" + (lab.length > 1 && /\D/.test(lab) ? " wide" : ""), text: lab }),
+        h("span", { class: "pslot-t" }, h("b", { text: exTxt(name) }), prepTag(sl, orig), goal(sl, name, orig)), icon("chev")),
+      h("div", { class: "prep-mv" }, h("button", { type: "button", class: "chip sq", disabled: bi === 0, "aria-label": "Sposta su " + (ss ? "il superset con " : "") + lb, onclick: () => mv(-1) }, icon("up")),
+        h("button", { type: "button", class: "chip sq", disabled: bi === B.length - 1, "aria-label": "Sposta giù " + (ss ? "il superset con " : "") + lb, onclick: () => mv(1) }, icon("dn")))));
+    if (miss) c.append(h("p", { class: "hint prep-x" }, icon("warn"), "Non c'è a " + PLACES[ui.place] + ": cambialo o saltalo."));
+    if (orig && !sl.from) c.append(h("label", { class: "pcheck prep-x" }, h("input", { type: "checkbox", checked: !!P.def[sl.id], onchange: e => { const on = e.target.checked; act(Q => on ? prepDef(day, Q, sl.id) : prepUndef(Q, sl.id)); } }),
+      h("span", {}, "Rendilo predefinito per il giorno " + day, h("small", { text: P.def[sl.id] ? "In scheda dalla prossima volta; " + nameParts(orig).label + " resta tra le alternative." : "Altrimenti vale solo oggi." }))));
+    if (open){
+      const alts = sl.add ? [] : altsFor(sl, ui.place, name), B2 = slots.filter(x => x.id !== sl.id), mate = ss ? g.items.find(x => x.sl.id !== sl.id).sl.id : "";
+      const sel = h("select", { "aria-label": "Superset di " + lb, onchange: e => { const v = e.target.value; act(Q => { prepOp(day, Q, L => supersetWith(L, one(sl.id)(L), v || null)); }); } }, h("option", { value: "", text: "Nessuno, da solo" }), B2.map(x => h("option", { value: x.id, text: "Con " + nameParts(prepName(day, P, x)).label }))); sel.value = mate;
+      const back = orig && !alts.some(a => a.name === orig) ? h("button", { type: "button", class: "chip", onclick: () => act(Q => prepSwap(day, Q, sl.id, orig)) }, "Torna a " + nameParts(orig).label) : null;
+      c.append(h("div", { class: "pslot-body" },
+        h("div", {}, h("p", { class: "pfield-l", text: "Cambia con" }), alts.length ? h("div", { class: "alt-list" }, alts.map(a => h("button", { type: "button", class: "alt-btn", onclick: () => act(Q => prepSwap(day, Q, sl.id, a.name)) }, h("b", { text: a.label }), h("small", { text: a.last + (altMeta(a.name).tool ? " · " + altMeta(a.name).tool : "") }))))
+          : sl.add ? null : h("p", { class: "small", text: "Nessun'altra alternativa a " + PLACES[ui.place] + "." }),
+          h("div", { class: "run-links", style: "margin-top:8px" }, back, h("button", { type: "button", class: "chip", onclick: () => { X.pick = { id: sl.id }; ui.pk = null; render(); top(); } }, icon("plus"), "Altro esercizio"))),
+        sl.add ? (() => { const a = P.add.find(x => x.id === sl.id), keep = () => { if (exWhere(name) === "fuori scheda"){ ALTS.meta[name] = Object.assign({}, ALTS.meta[name], { own: true, sets: a.sets, min: a.min, max: a.max }); saveAlts(); } savePrep(); }; return rangeGrid(a, () => { keep(); render(); }); })() : null,
+        h("label", { class: "pfield wide" }, h("span", { text: "Superset (una serie per esercizio, poi il recupero)" }), sel),
+        h("div", { class: "run-links" }, ss ? h("button", { type: "button", class: "chip", onclick: () => act(Q => { prepOp(day, Q, L => swapInBlock(L, one(sl.id)(L))); }) }, icon("swap"), "Scambia nel superset") : null,
+          h("button", { type: "button", class: "chip danger", onclick: () => { X.open = null; act(Q => { prepSkip(day, Q, sl.id); }); toast(sl.add ? "Tolto dalla seduta" : lb + ": saltato oggi"); } }, icon(sl.add ? "trash" : "x"), sl.add ? "Togli" : "Salta oggi"))));
+    }
+    return c;
+  })));
+  const sk = P ? Object.entries(P.skip) : [];
+  if (sk.length) view.append(h("div", { class: "card" }, h("b", { text: "Saltati oggi" }), h("p", { class: "small", text: "Restano in scheda e te li ripropongo nelle prossime sedute." }), sk.map(([id, k]) => h("div", { class: "post-row" }, h("span", { text: skipTxt(k) }), h("button", { type: "button", class: "chip", onclick: () => act(Q => { prepBack(day, Q, id); }) }, "Rimetti")))));
+  view.append(h("button", { type: "button", class: "btn ghost full", onclick: () => { X.pick = {}; ui.pk = null; render(); top(); } }, icon("plus"), "Aggiungi esercizio"),
+    P ? h("div", { class: "run-links", style: "margin-top:12px" }, h("button", { type: "button", class: "chip danger", onclick: () => prepReset(day) }, "Ripristina scheda")) : "",
+    h("div", { class: "dock" }, h("div", {}, h("button", { class: "btn ghost prep-done", onclick: () => { ui.prep = null; render(); top(); } }, "Fatto"), h("button", { class: "btn day-btn", onclick: () => beginRun(day) }, icon("play"), "Inizia giorno " + day))));
+}
+function showPrep(){ setTimeout(() => { const c = view.querySelector(".pslot.open"); if (c) c.scrollIntoView({ block: "center" }); }, 0); }
 function viewLog(){
   const day = ui.logDay || ui.day || nextDay(); ui.logDay = day; setDay(day);
   const p = PLAN[day]; fields = [];
@@ -3342,7 +3412,8 @@ function sessDetail(s, rows){
         c.e1 && c.e1p && c.e1 !== c.e1p ? " · e1RM " + fmtNum(c.e1p) + " → " + fmtNum(c.e1) : "", extraTxt(it))),
       h("div", { class: "kg-col" }, h("div", { class: "kg" }, fmtNum(w.load), h("span", { text: "kg" })), deltaEl(c))));
   });
-  return [list, h("div", { class: "sess-foot" }, h("span", { class: "small", text: "Tocca un esercizio per il grafico." }),
+  const ex = [s.order ? "Ordine e superset cambiati: " + orderTxt(s.order) : "", s.skip && s.skip.length ? "Saltati: " + s.skip.map(skipTxt).join(", ") : ""].filter(Boolean);
+  return [list, ...ex.map(t => h("p", { class: "small sess-x", text: t })), h("div", { class: "sess-foot" }, h("span", { class: "small", text: "Tocca un esercizio per il grafico." }),
     h("div", { class: "set-adj", style: "margin:0" }, h("button", { type: "button", class: "chip", "aria-expanded": String(sessExpOn(s)), onclick: () => sessExpToggle(s) }, icon("share"), "Esporta"),
       h("button", { type: "button", class: "chip", onclick: () => openEdit(s) }, icon("log"), "Modifica"))), sessExpBox(s)];
 }
@@ -3420,6 +3491,7 @@ function doImport(mode){
 }
 /* sostituisci tutto; old = backup di prima della v42 (senza impostazioni): aggiorno la scheda come all'avvio */
 function replaceAll(d, old){
+  PREP.days = {}; savePrep();
   migrateNames(d.sessions);
   const plan = validPlan(d.plan) ? fixPlanNames(d.plan) : null;
   if (!d.prefs){ renSessions(d.sessions, ALTS.ren); if (plan) renPlan(plan, ALTS.ren); }
@@ -3512,20 +3584,31 @@ const RUN_KEY = "registro-palestra-run";
 function syncRun(){ const r = ui.run; if (!r) return; if (!PLAN[r.day]){ ui.run = null; saveRun(); return; } runPlan().slots.forEach(sl => { if (!r.ex[sl.id]) r.ex[sl.id] = { name: slotVariant(sl.from || r.day, sl, r.place || "B"), sets: [] }; }); r.g = Math.min(r.g, groups(runPlan()).length); }
 function loadRun(){ try { const r = JSON.parse(localStorage.getItem(RUN_KEY) || "null"); if (r && PLAN[r.day] && r.ex){ Object.values(r.ex).forEach(e => { if (OLDGRIP[e.name] && !e.grip) e.grip = OLDGRIP[e.name]; if (RENAME[e.name]) e.name = RENAME[e.name]; if (RENAME[e.orig]) e.orig = RENAME[e.orig]; if (e.orig === e.name) delete e.orig; if (CONV[e.name]){ const [to, f] = CONV[e.name]; e.name = to; (e.sets || []).concat(e.warm || []).forEach(s => { s.load = round2(s.load * f); }); } }); (r.extra || []).forEach(sl => { sl.names = [...new Set(sl.names.map(n => RENAME[n] || n))]; }); ui.run = r; } } catch (e) {} }
 function saveRun(){ try { if (ui.run) localStorage.setItem(RUN_KEY, JSON.stringify(ui.run)); else localStorage.removeItem(RUN_KEY); } catch (e) {} }
-function restFor(g){ return g.items.length === 1 && g.items[0].i < 2 ? 150 : 90; }
+function restFor(g){ const r = ui.run, it = g.items[0], i = r && r.ord ? PLAN[r.day].slots.findIndex(x => x.id === it.sl.id) : it.i; return g.items.length === 1 && i >= 0 && i < 2 ? 150 : 90; }
 function fmtClock(s){ s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 
 function beginRun(day){
   if (ui.run && ui.run.day === day){ ui.tab = "log"; render(); window.scrollTo(0,0); return; }
   if (ui.run && runHasSets() && !confirm("C'è una seduta in corso del giorno " + ui.run.day + ". Vuoi scartarla e iniziare il giorno " + day + "?")) return;
-  const ex = {};
-  const extra = pendingFor(day).map(({ day: d, sl }) => Object.assign(clone(sl), { id: "x" + d + "-" + sl.id, grp: "", from: d }));
-  PLAN[day].slots.concat(extra).forEach(sl => { const dd = sl.from || day, nm = slotVariant(dd, sl, ui.place); ex[sl.id] = { name: nm, sets: [] }; if (GRIPS[nm]) ex[sl.id].grip = defaultGrip(nm, dd, sl); });
-  ui.run = { day, place: ui.place, date: todayIso(), g: 0, ex, rest: null, started: Date.now(), extra };
+  const P = prepGet(day), run = prepRun(day, P), extra = run.extra.filter(x => x.from && !P);
+  if (!Object.keys(run.ex).length) return toast("Hai saltato tutti gli esercizi: rimettine almeno uno");
+  ui.run = Object.assign(run, { date: todayIso(), started: Date.now() }); ui.prep = null;
   if (dlNow()) ui.run.dl = true;
   if (extra.length) toast(extra.length + (extra.length === 1 ? " esercizio da recuperare: lo trovi alla fine" : " esercizi da recuperare: li trovi alla fine"));
   saveRun(); ui.tab = "log"; render(); window.scrollTo(0,0);
 }
+const PREP_KEY = "registro-palestra-prep";
+let PREP = (() => { try { const p = JSON.parse(localStorage.getItem(PREP_KEY) || "null"); if (p && p.days && typeof p.date === "string") return p; } catch (e) {} return { date: todayIso(), days: {} }; })();
+function savePrep(){ try { if (Object.keys(PREP.days).length) localStorage.setItem(PREP_KEY, JSON.stringify(PREP)); else localStorage.removeItem(PREP_KEY); } catch (e) {} }
+/* le modifiche valgono per oggi: il giorno dopo si riparte dalla scheda (la seduta già iniziata resta com'è) */
+function prepGet(day){ if (PREP.date !== todayIso()){ PREP = { date: todayIso(), days: {} }; savePrep(); } return PREP.days[day] || null; }
+function prepDo(day, fn){
+  const P = prepGet(day) || prepNew(day), plan = JSON.stringify([PLAN, ALTS]), err = fn(P); if (err) toast(err);
+  if (prepDirty(day, P)) PREP.days[day] = P; else delete PREP.days[day];
+  if (JSON.stringify([PLAN, ALTS]) !== plan){ savePlan(PLAN); saveAlts(); } savePrep(); render(); return !err;
+}
+function prepReset(day){ if (!confirm("Ripristinare la seduta della scheda? Si annullano tutte le modifiche di oggi, anche «Rendilo predefinito».")) return;
+  const P = prepGet(day); if (P) Object.keys(P.def).forEach(id => prepUndef(P, id)); delete PREP.days[day]; savePlan(PLAN); saveAlts(); savePrep(); ui.prepNote = null; if (ui.prep) ui.prep = {}; render(); toast("Seduta della scheda ripristinata"); }
 function runHasSets(){ return !!ui.run && Object.values(ui.run.ex).some(e => e.sets.length); }
 function slotDone(sl){ return ui.run.ex[sl.id].sets.length >= sl.sets; }
 
@@ -3654,7 +3737,7 @@ function viewRun(){
     return ol;
   };
   const card = it => {
-    const { sl } = it, e = run.ex[sl.id], t = target(sl, sl.from || run.day, e.name, e.grip), isDone = slotDone(sl), isCur = it === cur;
+    const { sl } = it, e = run.ex[sl.id], t = targetFor(sl, sl.from || run.day, e.name, e.grip, e.orig), isDone = slotDone(sl), isCur = it === cur;
     if (!isCur){
       // esercizio in attesa (o finito) del superset: compatto
       const nextNo = e.sets.length + 1;
@@ -3771,7 +3854,7 @@ function altsFor(sl, place, current){
 function switchAlt(sl, e, name){
   if (e.sets.length){ toast("Hai già registrato serie su questa macchina: finisci qui o annulla le serie"); return; }
   if (inRun(name, sl.id)){ toast(nameParts(name).label + " è già nella seduta di oggi"); return; }
-  if (!e.orig) e.orig = e.name; e.name = name; if (e.orig === e.name) delete e.orig;
+  if (!e.orig) e.orig = e.name; e.name = name; if (e.orig === e.name) delete e.orig; delete e.prep;
   e.grip = GRIPS[name] ? defaultGrip(name, sl.from || ui.run.day, sl) : undefined;
   ui.busy = null; ui.altSel = null; saveRun(); render(); toast("Ora: " + nameParts(name).label);
 }
@@ -3892,7 +3975,7 @@ function runAdd(name, c, ora){
 function viewAddEx(){
   const A = ui.addEx, r = ui.run, place = r.place || "B", base = runPlan().slots.filter(x => !x.add), close = () => { ui.addEx = null; ui.pk = null; };
   if (!A.name) return exPickPage({ eyebrow: "Seduta " + r.day + " · " + PLACES[place], title: "Aggiungi esercizio", sl: base.find(x => x.id === A.sl), onBack: close, onPick: n => {
-    Object.assign(A, exDef(n, r.day), { name: n, mode: A.sl ? "alt" : "today", alt: A.sl || base[0].id, day: r.day, pos: 99, also: true }); render(); window.scrollTo(0, 0); } });
+    Object.assign(A, exDef(n, r.day), { name: n, mode: A.sl ? "alt" : "today", alt: A.sl || (base[0] || {}).id, day: r.day, pos: 99, also: true }); render(); window.scrollTo(0, 0); } });
   const n = A.name, tgt = base.find(x => x.id === A.alt) || base[0], out = !placesOf(n).includes(place), done = msg => { close(); render(); window.scrollTo(0, 0); toast(msg); };
   const mark = () => { if (out){ ALTS.meta[n] = Object.assign({}, ALTS.meta[n], { places: placesOf(n).concat(place) }); saveAlts(); } };
   const cfg = () => { if (A.step !== exDef(n, r.day).step && ownStep(n)) ALTS.meta[n] = Object.assign({}, ALTS.meta[n], { step: A.step }); if (exWhere(n) === "fuori scheda") ALTS.meta[n] = Object.assign({}, ALTS.meta[n], { own: true, sets: A.sets, min: A.min, max: A.max, step: A.step }); saveAlts(); return A; };
@@ -3902,7 +3985,7 @@ function viewAddEx(){
   const inPlan = () => { const c = cfg(), sl = planInsert(PLAN, A.day, n, c, A.pos, newSlotId(PLAN, A.day), r.date); if (!sl) return toast("È già nel giorno " + A.day); mark(); savePlan(PLAN); if (A.day === r.day) r.hide = (r.hide || []).concat(sl.id);
     if (A.also && !inRun(n)) runAdd(n, c, false); saveRun(); done("In scheda, giorno " + A.day + ": dalla prossima seduta"); };
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Aggiungi esercizio" }), h("h2", { text: nameParts(n).label }), h("p", { text: [nameParts(n).unit, exWhere(n)].filter(Boolean).join(" · ") })));
-  view.append(h("div", { class: "seg three", role: "radiogroup", "aria-label": "Come lo usi" }, [["today", "Solo oggi"], ["alt", "Alternativa"], ["plan", "In scheda"]].map(([k, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(A.mode === k), class: A.mode === k ? "on" : "", onclick: () => { A.mode = k; render(); } }, t))));
+  view.append(h("div", { class: "seg three", role: "radiogroup", "aria-label": "Come lo usi" }, [["today", "Solo oggi"], ["alt", "Alternativa"], ["plan", "In scheda"]].filter(x => base.length || x[0] !== "alt").map(([k, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(A.mode === k), class: A.mode === k ? "on" : "", onclick: () => { A.mode = k; render(); } }, t))));
   const card = h("div", { class: "card alt-form" }), pickSel = (label, opts, val, on) => { const e = h("select", { "aria-label": label, onchange: ev => { on(ev.target.value); render(); } }, opts.map(([v, t]) => h("option", { value: String(v), text: t }))); e.value = String(val); return h("label", { class: "pfield wide" }, h("span", { text: label }), e); };
   card.append(h("p", { class: "small", style: "margin:0", text: A.mode === "today" ? "Esercizio in più di questa seduta, con storico e progressione suoi. La scheda non cambia." : A.mode === "alt" ? "Entra tra le alternative dell'esercizio scelto; se puoi ancora cambiare, lo usi subito al suo posto." : "Resta nella scheda dalla prossima seduta del giorno scelto." }));
   if (A.mode === "alt") card.append(pickSel("Alternativa di", base.map(x => [x.id, exTxt(x.names[0])]), tgt.id, v => { A.alt = v; }));
@@ -4033,6 +4116,7 @@ function runRec(run, items){
   const rec = { date: run.date, day: run.day, place: run.place || "B", items, dur: Math.round((Date.now() - run.started) / 60000) }, d = new Date(run.started), p2 = n => String(n).padStart(2, "0");
   if (d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) === run.date) rec.start = p2(d.getHours()) + ":" + p2(d.getMinutes());
   if (run.dl) rec.dl = true;
+  const sk = runSkipped(run), od = runOrder(run); if (sk.length) rec.skip = sk; if (od) rec.order = od;
   return rec;
 }
 function viewSummary(){
@@ -4071,8 +4155,10 @@ function viewSummary(){
       persist();
       const pl = run.place || "B";
       runPlan().slots.filter(sl => { const e = run.ex[sl.id]; return !sl.from && !sl.add && e && e.sets.length && e.orig && e.orig !== e.name; }).forEach(sl => {
-        const e = run.ex[sl.id], yes = confirm("Oggi hai usato " + nameParts(e.name).label + " al posto di " + nameParts(e.orig).label + ". Renderla la scelta predefinita a " + PLACES[pl] + "?");
+        const e = run.ex[sl.id]; if (e.prep === "def") return; /* già predefinita */
+        const yes = e.prep ? false : confirm("Oggi hai usato " + nameParts(e.name).label + " al posto di " + nameParts(e.orig).label + ". Renderla la scelta predefinita a " + PLACES[pl] + "?");
         ALTS.def[sl.id] = Object.assign({}, ALTS.def[sl.id], { [pl]: yes ? e.name : e.orig }); saveAlts(); });
+      delete PREP.days[run.day]; savePrep(); ui.prepNote = null;
       ui.run = null; saveRun(); ui.day = nextDay(); ui.tab = "next"; render(); window.scrollTo(0,0);
       toast("Seduta salvata. Ecco la prossima." + (FD.sup.post && FD.sup.dose > 0 ? " Ricorda la creatina (" + fmtNum(FD.sup.dose) + " g)." : ""));
     } }, icon("check"), "Salva seduta"))));
@@ -4367,17 +4453,22 @@ function extraTxt(it){
 
 /* ---------- esercizi saltati: si recuperano nelle sedute dopo, fino all'ultima del giro ---------- */
 function pendingFor(day){
-  const pos = DAYS.indexOf(day); if (pos <= 0) return [];
-  const ss = sortedSessions().filter(s => DAYS.includes(s.day));
+  const pos = DAYS.indexOf(day); if (pos < 0) return [];
+  const ss = sortedSessions().filter(s => DAYS.includes(s.day)), today = new Set(PLAN[day].slots.flatMap(sl => sl.names)), out = [];
+  const did = (L, sl) => L.some(s => s.items.some(it => sl.names.includes(it.name) || sl.names.includes(it.altOf)));
   let k = -1; ss.forEach((s, i) => { if (s.day === DAYS[0]) k = i; });
-  if (k < 0) return [];
-  const cyc = ss.slice(k), today = new Set(PLAN[day].slots.flatMap(sl => sl.names)), out = [];
+  /* "Salta oggi" nell'ultima seduta del giro: si recupera nel giro dopo */
+  const lastD = DAYS[DAYS.length - 1], pi = pos ? k - 1 : ss.length - 1, pv = ss[pi];
+  if (pv && pv.day === lastD && day !== lastD) (pv.skip || []).filter(x => x.pre && !x.from).forEach(x => { const sl = PLAN[lastD].slots.find(y => y.id === x.id);
+    if (sl && !sl.names.some(n => today.has(n)) && !did(ss.slice(pi), sl)) out.push({ day: lastD, sl }); });
+  if (k < 0 || !pos) return out;
+  const cyc = ss.slice(k);
   DAYS.slice(0, pos).forEach(d => {
     const si = cyc.findIndex(s => s.day === d); if (si < 0) return;
     PLAN[d].slots.forEach(sl => {
       if (sl.since && cyc[si].date <= sl.since) return; // messo in scheda dopo quella seduta
       if (sl.names.some(n => today.has(n))) return; // c'e' gia' oggi
-      if (!cyc.slice(si).some(s => s.items.some(it => sl.names.includes(it.name)))) out.push({ day: d, sl });
+      if (!did(cyc.slice(si), sl)) out.push({ day: d, sl });
     });
   });
   return out;
@@ -4386,6 +4477,10 @@ function runPlan(){
   const r = ui.run, p = PLAN[r.day]; let slots = p.slots;
   if (r.hide && r.hide.length) slots = slots.filter(x => !r.hide.includes(x.id)); /* messi in scheda oggi: dalla prossima seduta */
   if (r.extra && r.extra.length) slots = slots.concat(r.extra);
+  if (r.ord){ /* ordine, superset e saltati scelti prima di iniziare */
+    const all = slots, seen = new Set(r.ord.map(o => o.id)), off = r.off || {};
+    slots = r.ord.map(o => { const x = all.find(y => y.id === o.id); return x ? Object.assign({}, x, { grp: o.g }) : null; }).filter(Boolean).concat(all.filter(x => !seen.has(x.id) && !off[x.id]));
+  }
   if (r.dl) slots = slots.map(dlSlot);
   if (r.more && Object.keys(r.more).length) slots = slots.map(sl => r.more[sl.id] ? Object.assign({}, sl, { sets: Math.max(1, sl.sets + r.more[sl.id]), planned: sl.sets }) : sl);
   if ((r.post && r.post.length) || (r.solo && r.solo.length)){
@@ -4413,6 +4508,105 @@ function setAdj(sl, e){
     sl.sets !== planned ? h("small", { text: "Oggi " + sl.sets + " serie (in scheda " + planned + ")" }) : null);
 }
 
+/*PREP_START*/
+/* ---------- preparazione della seduta di oggi: vale solo per la data in cui la faccio, la scheda non cambia ----------
+   ord = ordine e superset { id, g }; ex = esercizi cambiati { name, orig }; skip = saltati oggi; add = esercizi in più; def = scheda com'era prima di "Rendilo predefinito" */
+const prepCp = o => JSON.parse(JSON.stringify(o));
+const prepNew = day => ({ ord: prepBase(day).map(x => ({ id: x.id, g: x.grp || "" })), ex: {}, skip: {}, add: [], def: {} });
+/* voci della seduta senza modifiche: scheda del giorno + esercizi da recuperare */
+function prepBase(day){ return PLAN[day].slots.concat(pendingFor(day).map(({ day: d, sl }) => Object.assign(prepCp(sl), { id: "x" + d + "-" + sl.id, grp: "", from: d }))); }
+/* stesso superset = voci di fila con lo stesso gruppo; un gruppo rimasto con una voce sola torna singolo */
+function prepSolo(L){ return L.map((x, i) => x.grp && !(L[i - 1] && L[i - 1].grp === x.grp) && !(L[i + 1] && L[i + 1].grp === x.grp) ? Object.assign({}, x, { grp: "" }) : x); }
+function prepSlots(day, P){
+  const base = prepBase(day); if (!P) return base;
+  const all = base.concat(P.add), seen = new Set(P.ord.map(o => o.id));
+  return prepSolo(P.ord.map(o => { const x = all.find(y => y.id === o.id); return x && !P.skip[o.id] ? Object.assign({}, x, { grp: o.g }) : null; }).filter(Boolean).concat(all.filter(x => !seen.has(x.id) && !P.skip[x.id])));
+}
+/* sposta, abbina, separa: usa le funzioni dell'editor della scheda (link = superset col successivo) */
+function prepOp(day, P, fn){
+  const L = prepSlots(day, P).map(x => Object.assign({}, x)); L.forEach((x, i) => { x.link = !!(x.grp && L[i + 1] && L[i + 1].grp === x.grp); });
+  P.ord = slotBlocks(fn(L) || L).flatMap((b, k) => b.map(x => ({ id: x.id, g: b.length > 1 ? "P" + (k + 1) : "" })));
+}
+function prepName(day, P, sl){ const o = P && P.ex[sl.id]; return o ? o.name : slotVariant(sl.from || day, sl, ui.place); }
+const prepOrig = (P, sl) => P && P.ex[sl.id] ? P.ex[sl.id].orig : null;
+function prepHas(day, P, name, but){ return prepSlots(day, P).some(x => x.id !== but && prepName(day, P, x) === name); }
+/* cambia esercizio: "" = fatto, altrimenti il motivo */
+function prepSwap(day, P, id, name){
+  const sl = prepSlots(day, P).find(x => x.id === id), now = prepName(day, P, sl), orig = prepOrig(P, sl) || now;
+  if (name === now) return ""; if (prepHas(day, P, name, id)) return nameParts(name).label + " è già nella seduta di oggi";
+  if (sl.add){ const a = P.add.find(x => x.id === id); a.names = [name]; return ""; }
+  prepUndef(P, id); delete P.ex[id]; if (name !== orig) P.ex[id] = { name, orig };
+  return "";
+}
+function prepSkip(day, P, id){
+  const L = prepSlots(day, P), i = L.findIndex(x => x.id === id), sl = L[i], mates = L.filter(x => x.id !== id && sl.grp && x.grp === sl.grp).map(x => x.id), g = groups({ slots: L });
+  if (sl.add){ P.add = P.add.filter(x => x.id !== id); prepOp(day, P, x => dropSlot(x, x.find(y => y.id === id) || {})); P.ord = P.ord.filter(o => o.id !== id); return; }
+  const n = prepOrig(P, sl) || prepName(day, P, sl), at = g.findIndex(b => b.items.some(x => x.sl.id === id));
+  prepUndef(P, id); delete P.ex[id];
+  prepOp(day, P, x => dropSlot(x, x.find(y => y.id === id))); P.skip[id] = { n, at, mate: mates[0] || "", first: !!mates.length && L.findIndex(x => x.id === mates[0]) > i };
+  if (sl.from) P.skip[id].from = sl.from;
+}
+function prepBack(day, P, id){
+  const k = P.skip[id]; delete P.skip[id]; P.ord = P.ord.filter(o => o.id !== id).concat({ id, g: "" });
+  prepOp(day, P, L => { const f = x => x.find(y => y.id === id); let R = moveBlock(L, f(L), k.at);
+    if (k.mate && R.some(x => x.id === k.mate)){ R = supersetWith(R, f(R), k.mate); if (k.first) while (R.findIndex(x => x.id === id) > R.findIndex(x => x.id === k.mate)) R = swapBack(R, f(R)); } return R; });
+}
+/* un posto indietro dentro il superset */
+function swapBack(L, sl){ const B = slotBlocks(L), b = B[blockOf(B, sl)], i = b.indexOf(sl); if (i > 0) [b[i - 1], b[i]] = [b[i], b[i - 1]]; return fromBlocks(B); }
+function prepAdd(day, P, name, id){ if (prepHas(day, P, name)) return nameParts(name).label + " è già nella seduta di oggi"; const c = exDef(name, day), sl = { id, names: [name], sets: c.sets, min: c.min, max: c.max, step: c.step, grp: "", add: true };
+  const L = prepSlots(day, P); P.add.push(sl); P.ord = L.map(x => ({ id: x.id, g: x.grp || "" })).concat({ id, g: "" }); return ""; }
+/* "Rendilo predefinito": principale della voce in scheda, e proposto in ogni palestra dove c'è; si annulla con prepUndef */
+function prepDef(day, P, id){
+  const o = P.ex[id], sl = PLAN[day].slots.find(x => x.id === id); if (!o || !sl) return "Non è una voce della scheda";
+  if (PLAN[day].slots.some(x => x !== sl && x.names[0] === o.name)) return "È già un'altra voce del giorno " + day;
+  P.def[id] = { day, name: o.name, names: sl.names.slice(), def: ALTS.def[id] ? prepCp(ALTS.def[id]) : null };
+  sl.names = [o.name].concat(sl.names.filter(n => n !== o.name)); ALTS.def[id] = Object.assign({}, ALTS.def[id]); placesOf(o.name).forEach(p => { ALTS.def[id][p] = o.name; });
+  return "";
+}
+function prepUndef(P, id){
+  const u = P.def[id]; if (!u) return; delete P.def[id]; const sl = PLAN[u.day] && PLAN[u.day].slots.find(x => x.id === id);
+  if (!sl || sl.names[0] !== u.name) return; /* la scheda è stata cambiata dopo */
+  sl.names = u.names; if (u.def) ALTS.def[id] = u.def; else delete ALTS.def[id];
+}
+/* ordine o superset diversi da quelli proposti (senza contare saltati e aggiunti) */
+function prepMoved(day, P){
+  if (!P) return false; const L = prepSlots(day, P).filter(x => !x.add), ids = new Set(L.map(x => x.id)), sig = S => groups({ slots: prepSolo(S) }).map(g => g.items.map(x => x.sl.id).join("+")).join(",");
+  return sig(L) !== sig(prepBase(day).filter(x => ids.has(x.id)));
+}
+const prepDirty = (day, P) => !!P && (Object.keys(P.ex).length > 0 || Object.keys(P.skip).length > 0 || P.add.length > 0 || prepMoved(day, P));
+/* cambio palestra: le scelte di oggi restano se la macchina c'è, altrimenti torna la proposta di quella palestra. Restituisce gli avvisi */
+function prepPlace(day, P, from, to){
+  const names = () => Object.fromEntries(prepSlots(day, P).map(x => [x.id, prepName(day, P, x)])); ui.place = from; const was = names(); ui.place = to;
+  if (P) Object.keys(P.ex).forEach(id => { const o = P.ex[id], sl = prepSlots(day, P).find(x => x.id === id); if (!sl || placesOf(o.name).includes(to)) { if (sl && !placesOf(o.orig).includes(to)){ const v = slotVariant(sl.from || day, sl, to); if (v !== o.name) o.orig = v; } return; }
+    delete P.ex[id]; });
+  const now = names(), lb = n => nameParts(n).label;
+  return Object.keys(now).filter(id => was[id] !== now[id] || !placesOf(now[id]).includes(to)).map(id => !placesOf(now[id]).includes(to) ? lb(now[id]) + " non c'è a " + PLACES[to] + " e non ha alternative lì: cambialo o saltalo."
+    : (placesOf(was[id]).includes(to) ? "A " + PLACES[to] + " di solito fai " + lb(now[id]) + " al posto di " + lb(was[id]) + "." : lb(was[id]) + " non c'è a " + PLACES[to] + ": oggi " + lb(now[id]) + "."));
+}
+/* obiettivo con la variante principale come riferimento indicativo la prima volta */
+function targetFor(sl, day, name, grip, orig){
+  const t = target(sl, day, name, grip); if (t.kind !== "none" || !orig || orig === name) return t;
+  const L = sortedSessions().filter(x => !x.dl); for (let i = L.length - 1; i >= 0; i--){ const it = L[i].items.find(x => x.name === orig); if (it) return Object.assign(t, { ref: { s: L[i], it }, refDay: null }); }
+  return t;
+}
+/* seduta da iniziare */
+function prepRun(day, P){
+  const L = prepSlots(day, P), ex = {}, r = { day, place: ui.place, g: 0, ex, rest: null, extra: L.filter(x => x.from || x.add) };
+  L.forEach(sl => { const dd = sl.from || day, nm = prepName(day, P, sl), o = prepOrig(P, sl); ex[sl.id] = { name: nm, sets: [] }; if (GRIPS[nm]) ex[sl.id].grip = defaultGrip(nm, dd, sl); if (o){ ex[sl.id].orig = o; ex[sl.id].prep = P.def[sl.id] ? "def" : "oggi"; } });
+  if (P){ r.ord = L.map(x => ({ id: x.id, g: x.grp || "" })); if (prepMoved(day, P)) r.moved = true; if (Object.keys(P.skip).length) r.off = prepCp(P.skip); }
+  return r;
+}
+/* da salvare nella seduta: esercizi previsti e non fatti (pre = saltato prima di iniziare), e ordine con i superset se li ho cambiati */
+function runSkipped(r){
+  const out = Object.keys(r.off || {}).map(id => Object.assign({ n: r.off[id].n, id, pre: true }, r.off[id].from ? { from: r.off[id].from } : {}));
+  runPlan().slots.forEach(sl => { const e = r.ex[sl.id]; if (!sl.add && e && !e.sets.length) out.push(Object.assign({ n: e.orig || e.name, id: sl.id }, sl.from ? { from: sl.from } : {})); });
+  return out;
+}
+const runOrder = r => !r.moved ? null : groups(runPlan()).map(g => g.items.filter(x => r.ex[x.sl.id].sets.length).map(x => r.ex[x.sl.id].name)).filter(b => b.length);
+const orderTxt = o => o.map((b, k) => b.map((n, j) => (k + 1) + (b.length > 1 ? "ABCDEF"[j] : "") + " " + nameParts(n).label).join(" + ")).join(", ");
+const skipTxt = x => nameParts(x.n).label + (x.from ? " (da recuperare dalla seduta " + x.from + ")" : "");
+/*PREP_END*/
+
 /* ---------- esportazione di una seduta (testo da incollare in una chat) ---------- */
 function itemTxt(it){
   const L = setLoads(it), unit = nameParts(it.name).unit;
@@ -4432,11 +4626,12 @@ function sessionText(s){
   else if (st.ref) out.push("Settimane dall'ultimo scarico: " + st.weeks + " (" + dlLine(st) + "; scarico ogni " + st.every + " settimane" + (st.signals.length ? "; segnali di fatica: " + st.signals.map(x => x.t).join("; ") : "") + ")");
   out.push("SEDUTA " + s.day + (s.dl ? " [scarico]" : "") + (P && P.sub ? " – " + P.sub : "") + " · " + fmtDate(s.date) + " · " + PLACES[s.place || "B"] + (s.dur ? " · durata " + s.dur + " min" : ""));
   out.push("Pesi in kg come registrati (\"per lato\" = un lato della macchina; manubri = peso di un manubrio). Sforzo per serie: facile / medio / duro / al limite. [extra] = serie a un peso diverso dal peso di lavoro; [oltre scheda] = serie in più rispetto a quelle previste: nessuna delle due conta per esito, obiettivo ed e1RM.");
+  if (s.order) out.push("Ordine e superset cambiati oggi: " + orderTxt(s.order) + ".");
   let up = 0, dn = 0, eq = 0; const list = histBefore(s);
   s.items.forEach((it, i) => {
     const { p, c, ref } = compareIn(it, s, list);
     if (c.k === "up") up++; else if (c.k === "down") dn++; else if (c.k === "same") eq++;
-    const sl = P && P.slots.find(x => x.names.includes(it.name));
+    const sl = P && (P.slots.find(x => x.names.includes(it.name)) || it.altOf && P.slots.find(x => x.names.includes(it.altOf)));
     out.push("");
     out.push((i + 1) + ". " + it.name + (it.altOf ? " (alternativa a " + nameParts(it.altOf).label + ")" : "") + (it.add ? " [esercizio aggiunto]" : "") + (it.from ? " [recuperato dalla seduta " + it.from + "]" : "") + (it.late ? " [fatto fuori ordine" + (it.after ? ", dopo " + nameParts(it.after).label : "") + ": macchina occupata]" : ""));
     if (it.add && it.sch) out.push("   Aggiunto con: " + it.planned + " serie, " + it.sch[0] + "–" + it.sch[1] + " rip., passo " + fmtNum(it.sch[2]) + " kg" + (it.reps.length !== it.planned ? " (fatte " + it.reps.length + ")" : ""));
@@ -4447,6 +4642,7 @@ function sessionText(s){
     out.push("   Esito: " + c.t + (c.e1 && c.e1p ? " · e1RM indicativo " + fmtNum(c.e1p) + " → " + fmtNum(c.e1) : ""));
     const st = setupText(s.place || "B", it.name); if (st) out.push("   Regolazioni: " + st);
   });
+  if (s.skip && s.skip.length){ out.push(""); s.skip.forEach(x => out.push("- " + skipTxt(x) + " [saltato oggi]")); }
   out.push("");
   out.push(s.dl ? "Riepilogo: seduta di scarico, esiti non calcolati." : "Riepilogo: " + up + " migliorati, " + eq + " uguali, " + dn + " peggiorati, " + (s.items.length - up - eq - dn) + " nuovi.");
   return out.join("\n");
@@ -4560,6 +4756,7 @@ function coachPrompt(){
   L.push("- Il ciclo è " + DAYS.join(" → ") + ", poi si ricomincia. Gli esercizi saltati vengono riproposti nei giorni dopo, fino alla fine del ciclo.");
   L.push("- Macchina occupata: posso rimandare un esercizio (o un superset intero, o farne solo una parte) in fondo alla seduta. Nell'export \"[fatto fuori ordine, dopo X]\" indica un rimandato: recupero e fatica possono essere diversi dal solito.");
   L.push("- Alternative: ogni esercizio ha un elenco di macchine o attrezzi alternativi (unità: totale, per lato, manubrio singolo, pacco pesi). \"(alternativa a X)\" = fatto su un'altra macchina: è una variante a parte, i pesi non si convertono mai; la prima volta scelgo il carico puntando al massimo del range e la variante principale vale solo come indicazione.");
+  L.push("- Prima di iniziare posso preparare la seduta di oggi (cambiare esercizio, saltarlo, spostarlo, cambiare superset): la scheda non cambia. In fondo, \"[saltato oggi]\" = previsto ma non fatto; viene riproposto nelle sedute dopo. \"Ordine e superset cambiati oggi\" = ordine diverso dalla scheda: recupero e fatica possono essere diversi dal solito.");
   L.push("- \"[esercizio aggiunto]\" = esercizio in più, fatto solo quel giorno e non previsto dalla scheda: ha storico e progressione suoi e non va giudicato come parte della scheda. La riga \"Aggiunto con\" dice serie, range e passo scelti. Se lo aggiungo spesso, dimmi se ha senso metterlo in scheda.");
   if (DAYS.some(d => PLAN[d].slots.some(x => x.names.includes(RFLY)))) L.push("- La Reverse fly machine ha sostituito la vecchia voce \"Face pull / reverse fly\": il face pull non l'ho mai fatto, quindi anche le sedute vecchie con quel nome sono reverse fly alla macchina.");
   L.push("", "SETTIMANA DI SCARICO");
@@ -5307,7 +5504,7 @@ function musEdit(names){
 }
 /* elenco completo: modifica, unione, nascondi */
 const exSnap = () => JSON.stringify({ sessions: state.sessions, plan: PLAN, alts: ALTS, setup: SETUP });
-function exSaveAll(){ savePlan(PLAN); saveAlts(); saveSetup(); persist(); if (DF.ex && DF.ex.slice(0, 2) === "v:"){ DF.ex = ""; saveDash(); } }
+function exSaveAll(){ PREP.days = {}; savePrep(); savePlan(PLAN); saveAlts(); saveSetup(); persist(); if (DF.ex && DF.ex.slice(0, 2) === "v:"){ DF.ex = ""; saveDash(); } }
 function exDoMerge(from, to, txt){
   if (ui.run) return toast("Finisci prima la seduta in corso");
   const why = mergeBlock(from, to); if (why) return toast(why);
@@ -5384,7 +5581,7 @@ function viewAlt(){
 }
 
 function render(){
-  view.textContent = ""; renderNav(); if (ui.exp){ if (ui.exp.tab && ui.exp.tab !== ui.tab) ui.exp = null; else ui.exp.tab = ui.tab; } if (ui.tab !== "cibo"){ ui.mday = null; ui.mm = null; ui.madd = null; } if (ui.mundo && JSON.stringify(FD.mw) !== ui.mundo.after) hideSnack(); if (ui.tab !== "alt"){ ui.exUndo = null; ui.mrg = null; } if (ui.tab !== "plan") ui.pick = null; if (ui.pk && ui.pk.tab !== ui.tab) ui.pk = null;
+  view.textContent = ""; renderNav(); if (ui.exp){ if (ui.exp.tab && ui.exp.tab !== ui.tab) ui.exp = null; else ui.exp.tab = ui.tab; } if (ui.tab !== "cibo"){ ui.mday = null; ui.mm = null; ui.madd = null; } if (ui.mundo && JSON.stringify(FD.mw) !== ui.mundo.after) hideSnack(); if (ui.tab !== "alt"){ ui.exUndo = null; ui.mrg = null; } if (ui.tab !== "plan") ui.pick = null; if (ui.tab !== "next"){ ui.prep = null; ui.prepNote = null; } if (ui.pk && ui.pk.tab !== ui.tab) ui.pk = null;
   if (ui.tab === "next") viewNext();
   else if (ui.tab === "log") { if (ui.run) viewRun(); else viewLog(); }
   else if (ui.tab === "hist") viewHist();
