@@ -1,6 +1,6 @@
-const V = "palestra-v54";
+const V = "palestra-v55";
 // font salvati nell'app: niente servizi esterni, funzionano offline
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "fonts/inter-var.woff2", "fonts/barlow-sc-500.woff2", "fonts/barlow-sc-600.woff2"];
+const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "fonts/inter-var.woff2", "fonts/barlow-sc-500.woff2", "fonts/barlow-sc-600.woff2", "lib/jspdf.umd.min.js", "fonts/inter-pdf-regular.ttf", "fonts/inter-pdf-semibold.ttf"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {

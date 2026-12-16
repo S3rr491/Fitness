@@ -883,6 +883,20 @@ nav .badge{right:10px}
 .seg.four{grid-template-columns:repeat(4,1fr)}
 .ftabs button{padding-left:4px;padding-right:4px;font-size:14px}
 .mday .fmeal-h h3{text-transform:capitalize}
+#mpdf{scroll-margin:16px 0 96px}
+.mbar{display:flex;align-items:center;gap:4px;position:sticky;top:0;z-index:4;margin:0 -16px;padding:6px 12px;background:var(--bg)}
+.mbar .marr{flex:none;width:40px;border:0;font-size:24px}
+.mchips{flex:1;min-width:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.mchip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:4px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink-2);font:500 14px/1.1 var(--f)}
+.mchip.today{border-color:var(--ink-2)}
+.mchip[aria-current]{background:var(--accent-c);color:var(--on-accent-c);border-color:transparent;font-weight:600}
+.mmk{display:flex;gap:2px;height:13px}
+.mmk svg.i,.mleg svg.i{width:13px;height:13px}
+.mleg{display:flex;align-items:center;gap:4px;margin:2px 0 8px}
+.mcar{position:relative;display:flex;align-items:flex-start;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:var(--radius)}
+.mcar::-webkit-scrollbar{display:none}
+.mpage{position:relative;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.mpage-a{position:absolute;top:0;left:0;width:100%;height:1px;scroll-margin-top:72px;pointer-events:none}
 .ftag.tr{background:var(--st-up-bg);color:var(--st-up)}
 .mtot{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:2px 0 8px}
 .mmeal{border-top:1px solid var(--line);padding:10px 0 4px}
@@ -2481,6 +2495,77 @@ function menuRulesTxt(R){
   if (R.lo) L.push("- Avanzi: se cucino più pasta, riso, cereali o legumi, il giorno dopo a pranzo lo stesso carboidrato come avanzo, pesato cotto.");
   return L;
 }
+/* ---- menu in PDF: testo delle celle, impaginazione, disegno. Misure in mm, caratteri in pt ---- */
+const NB = "\u00a0", nbs = t => t.replace(/ /g, NB);
+function menuCell(FDx, M, grams){
+  if (!M) return "";
+  if (M.free) return "Pasto libero";
+  return mItems(M).map(x => { const n = (x.l || mName(FDx, x.f)).replace(/ · /g, ", ").replace(/\([^)]{1,16}\)/g, nbs); if (VEGS.has(x.f)) return n + " abbondant" + (n === "Insalata" ? "e" : "i");
+    const f = foodOf(FDx, x.f), ck = f && f.ck > 1 && (x.st || f.st) === "crudo";
+    return n + (x.lo ? " (avanzo)" : "") + (grams ? " " + nbs(r0(x.g) + " g") + (ck ? " " + nbs("(≈ " + r0(x.g * f.ck) + " g cotti)") : "") : ""); }).join(NB + "· ") + (M.cook ? NB + "· cucina anche per domani" : "");
+}
+/* tabella: colonne = giorni (orizzontale) oppure righe = giorni (verticale) */
+function menuTable(FDx, days, o){
+  const D = days.map(d => ({ h: [DOW[dowOf(d.d)].replace(/^./, c => c.toUpperCase()), fmtDate(d.d).slice(0, 5)], train: !!d.train })), ML = MENU_MEALS.map(m => ({ h: [MEALN[m]] }));
+  const kc = d => { const free = MENU_MEALS.some(m => d.meals[m] && d.meals[m].free); return nbs(r0(menuDayNut(FDx, d).k) + " kcal") + (free ? " + pasto libero" : ""); };
+  const meals = MENU_MEALS.map(m => days.map(d => ({ t: menuCell(FDx, d.meals[m], o.grams), b: !!(d.meals[m] && d.meals[m].free) })));
+  if (o.kcal){ ML.push({ h: ["Totale"], kcal: true }); meals.push(days.map(d => ({ t: kc(d), b: true }))); }
+  return o.port ? { cols: ML, rows: D, cells: D.map((d, i) => meals.map(r => r[i])) } : { cols: D, rows: ML, cells: meals };
+}
+/* a capo tra le parole; i grammi restano uniti e una parola più larga della cella si spezza: niente viene tagliato */
+function pdfWrap(t, w, meas){
+  const out = []; let cur = "";
+  const put = k => { if (!cur && meas(k) <= w){ cur = k; return; } if (cur && meas(cur + " " + k) <= w){ cur += " " + k; return; }
+    if (cur){ out.push(cur); cur = ""; } if (meas(k) <= w){ cur = k; return; }
+    if (k.includes(NB)){ k.split(NB).forEach(put); return; }
+    let p = ""; for (const ch of k){ if (p && meas(p + ch) > w){ out.push(p); p = ch; } else p += ch; } cur = p; };
+  t.split(" ").filter(Boolean).forEach(put); if (cur) out.push(cur);
+  return out.map(l => l.split(NB).join(" "));
+}
+const PDF_M = 8, PDF_HEAD = 11, PDF_P = 1.5, PT = 25.4 / 72, PDF_SIZES = [10, 9.5, 9, 8.5, 8, 7.5, 7];
+function pdfLayout(doc, T, o, fs){
+  const W = doc.internal.pageSize.getWidth() - 2 * PDF_M, H = doc.internal.pageSize.getHeight() - 2 * PDF_M - PDF_HEAD, lh = fs * PT * 1.25;
+  const meas = b => t => { doc.setFont("InterPdf", b ? "bold" : "normal"); doc.setFontSize(fs); return doc.getTextWidth(t); }, mb = meas(true);
+  const DB = 5; /* spazio del manubrio */
+  const x0 = Math.max(...T.rows.flatMap(r => r.h.map((t, i) => mb(t) + (r.train && i ? DB : 0)))) + 2 * PDF_P;
+  const wt = T.cols.map(c => !o.port ? 1 : c.kcal ? 0.55 : ["Spuntino", "Merenda"].includes(c.h[0]) ? 0.75 : 1.2), tot = wt.reduce((a, b) => a + b, 0), cw = wt.map(v => v / tot * (W - x0));
+  const headL = Math.max(...T.cols.map(c => c.h.length)), hh = headL * lh + 2 * PDF_P;
+  const lines = T.cells.map(r => r.map((c, i) => pdfWrap(c.t, cw[i] - 2 * PDF_P, meas(c.b))));
+  const rh = lines.map((r, i) => Math.max(T.rows[i].h.length, ...r.map(l => l.length)) * lh + 2 * PDF_P), need = hh + rh.reduce((a, b) => a + b, 0);
+  const fr = T.rows.filter(r => !r.kcal).length, extra = Math.max(0, H - need) / fr;
+  return { fs, lh, x0, cw, hh, lines, rh: rh.map((v, i) => v + (T.rows[i].kcal ? 0 : extra)), fits: need <= H + 0.01, need, H };
+}
+/* una pagina finché il testo ci sta con almeno 7 pt, poi 2 pagine (4 + 3 giorni) e così via */
+function menuPdfPlan(doc, FDx, W, o){
+  for (let n = 1; n <= 7; n++){
+    const q = Math.ceil(7 / n), parts = []; for (let i = 0; i < 7; i += q) parts.push(menuTable(FDx, W.days.slice(i, i + q), o));
+    if (n > 1 && parts.length < n && n < 7) continue;
+    for (const fs of PDF_SIZES){ const L = parts.map(T => pdfLayout(doc, T, o, fs)); if (L.every(l => l.fits) || (n === 7 && fs === 7)) return { fs, pages: parts.map((T, i) => ({ T, L: L[i] })) }; }
+  }
+}
+function pdfDumbbell(doc, x, y){ doc.setDrawColor(0); doc.setLineWidth(0.45); doc.line(x, y, x + 4, y); doc.setLineWidth(0.7); [[0.9, 1.3], [3.1, 1.3], [0.3, 0.75], [3.7, 0.75]].forEach(([a, k]) => doc.line(x + a, y - k, x + a, y + k)); }
+function menuPdf(JsPDF, fonts, FDx, W, o){
+  const doc = new JsPDF({ unit: "mm", format: "a4", orientation: o.port ? "portrait" : "landscape", compress: true });
+  [["normal", fonts.r], ["bold", fonts.b]].forEach(([st, d]) => { doc.addFileToVFS("InterPdf-" + st + ".ttf", d); doc.addFont("InterPdf-" + st + ".ttf", "InterPdf", st); });
+  const title = "Menu settimana dal " + fmtDate(W.start) + " al " + fmtDate(addDays(W.start, 6)); doc.setProperties({ title });
+  const P = menuPdfPlan(doc, FDx, W, o), pw = doc.internal.pageSize.getWidth(), font = (b, fs) => { doc.setFont("InterPdf", b ? "bold" : "normal"); doc.setFontSize(fs); };
+  P.pages.forEach(({ T, L }, pi) => {
+    if (pi) doc.addPage("a4", o.port ? "portrait" : "landscape");
+    doc.setTextColor(0); font(true, 13); doc.text(title + (P.pages.length > 1 ? " (" + (pi + 1) + " di " + P.pages.length + ")" : ""), PDF_M, PDF_M + 5);
+    if (W.days.some(d => d.train)){ font(false, 8); const lg = "giorno di palestra", lw = doc.getTextWidth(lg); doc.text(lg, pw - PDF_M - lw, PDF_M + 5); pdfDumbbell(doc, pw - PDF_M - lw - 5, PDF_M + 4); }
+    const top = PDF_M + PDF_HEAD, right = PDF_M + L.x0 + L.cw.reduce((a, b) => a + b, 0), bottom = top + L.hh + L.rh.reduce((a, b) => a + b, 0);
+    const base = (y, i) => y + PDF_P + L.lh * i + L.fs * PT * 0.95;
+    const head = (c, x, y) => c.h.forEach((t, i) => { font(true, L.fs); doc.text(t, x + PDF_P, base(y, i)); if (c.train && i === c.h.length - 1) pdfDumbbell(doc, x + PDF_P + doc.getTextWidth(t) + 1.4, base(y, i) - L.fs * PT * 0.36); });
+    const vs = [PDF_M, PDF_M + L.x0]; L.cw.forEach(w => vs.push(vs[vs.length - 1] + w));
+    T.cols.forEach((c, i) => head(c, vs[i + 1], top));
+    let y = top + L.hh; const hs = [top, y];
+    T.rows.forEach((r, ri) => { head(r, PDF_M, y); L.lines[ri].forEach((ls, ci) => { font(T.cells[ri][ci].b, L.fs); ls.forEach((t, i) => doc.text(t, vs[ci + 1] + PDF_P, base(y, i))); }); y += L.rh[ri]; hs.push(y); });
+    doc.setDrawColor(90); doc.setLineWidth(0.2); vs.forEach(x => doc.line(x, top, x, bottom)); hs.forEach(v => doc.line(PDF_M, v, right, v));
+    doc.setDrawColor(0); doc.setLineWidth(0.5); doc.line(PDF_M, hs[1], right, hs[1]);
+  });
+  return { doc, fs: P.fs, pages: P.pages.length, plan: P };
+}
+const menuPdfName = W => "Menu settimana " + fmtDate(W.start).slice(0, 5) + "-" + fmtDate(addDays(W.start, 6)).slice(0, 5) + ".pdf";
 /*FOOD_END*/
 
 /* il ciclo continua dalla seduta fatta per ultima (A → B → C → A) */
@@ -4922,7 +5007,7 @@ function viewAlt(){
 }
 
 function render(){
-  view.textContent = ""; renderNav();
+  view.textContent = ""; renderNav(); if (ui.tab !== "cibo") ui.mday = null;
   if (ui.tab === "next") viewNext();
   else if (ui.tab === "log") { if (ui.run) viewRun(); else viewLog(); }
   else if (ui.tab === "hist") viewHist();
@@ -4955,7 +5040,7 @@ function viewCibo(){
   if (ui.ffood) return foodEdit();
   if (ui.frec) return recipeEdit();
   if (ui.fpe) return planEdit();
-  ui.ftab = ui.ftab || "day";
+  ui.ftab = ui.ftab || "day"; if (ui.ftab !== "menu") ui.mday = null;
   view.append(h("section", { class: "hero" }, h("p", { class: "eyebrow", text: "Alimentazione" }), h("h2", { text: "Pasti" })));
   view.append(h("div", { class: "seg four ftabs", role: "tablist" }, [["day", "Giornata"], ["week", "Settimana"], ["menu", "Menu"], ["set", "Alimenti"]].map(([v, t]) =>
     h("button", { type: "button", role: "tab", "aria-selected": String(ui.ftab === v), class: ui.ftab === v ? "on" : "", onclick: () => { ui.ftab = v; render(); } }, t))));
@@ -5285,7 +5370,7 @@ function foodMenu(){
   const R = mrOf(FD), today = todayIso(), mw = FD.mw || (FD.mw = {}), thisMon = weekStart(today), ro = !!(ui.mprev && mw.prev), W = ro ? mw.prev : mw.cur;
   const seed = () => Math.floor(Math.random() * 1e9), set = C => { mw.cur = C; saveFD(); render(); };
   const gen = start => { toast("Genero il menu…"); setTimeout(() => gen0(start), 40); };
-  const gen0 = start => { const keep = mw.cur && mw.cur.start === start; if (mw.cur && !keep) mw.prev = mw.cur; mw.cur = genWeek(FD, start, R, trainDates(R, start, state.sessions), seed(), keep ? mw.cur : null); ui.mprev = false; ui.mx = null; saveFD(); render(); toast(keep ? "Rigenerato: voci bloccate tenute" : "Menu generato"); };
+  const gen0 = start => { const keep = mw.cur && mw.cur.start === start; if (mw.cur && !keep) mw.prev = mw.cur; mw.cur = genWeek(FD, start, R, trainDates(R, start, state.sessions), seed(), keep ? mw.cur : null); ui.mprev = false; ui.mx = null; ui.mday = null; saveFD(); render(); toast(keep ? "Rigenerato: voci bloccate tenute" : "Menu generato"); };
   const rules = h("button", { type: "button", class: "chip", onclick: () => fdGo({ fmr: true }) }, icon("sliders"), "Regole menu");
   if (!W){
     view.append(h("div", { class: "card" }, h("h3", { text: "Menu settimanale" }),
@@ -5301,15 +5386,13 @@ function foodMenu(){
     ro ? null : h("div", { class: "fbtns" },
       h("button", { type: "button", class: "chip", onclick: () => gen(W.start) }, icon("list"), "Rigenera settimana"),
       W.start < thisMon ? h("button", { type: "button", class: "chip", onclick: () => gen(thisMon) }, icon("plus"), "Genera questa settimana")
-        : h("button", { type: "button", class: "chip", onclick: () => gen(addDays(W.start, 7)) }, icon("plus"), "Genera la prossima"), rules)));
+        : h("button", { type: "button", class: "chip", onclick: () => gen(addDays(W.start, 7)) }, icon("plus"), "Genera la prossima"), rules, h("button", { type: "button", class: "chip", onclick: () => openPdf() }, icon("down"), "Esporta PDF"))));
+  if (ui.mpdf) pdfLoad().catch(() => {});
+  if (ui.mpdf || ro) view.append(pdfCard(W));
   const V = menuCheck(FD, W, R);
   if (V.length) view.append(h("div", { class: "card mcheck" }, h("h3", { text: "Regole non rispettate" }), h("p", { class: "small", text: "Il menu resta valido: è solo un avviso (spesso dopo un blocco o una sostituzione)." }),
     ...V.map(v => h("p", { class: "hint" + (v.w < 1 ? " soft" : "") }, icon("warn"), v.txt))));
-  const S = menuSummary(FD, W);
-  view.append(h("div", { class: "card" }, h("h3", { text: "Riepilogo pianificato" }),
-    h("p", { class: "fprev", text: "Media al giorno: " + r0(S.k) + " kcal · proteine " + r0(S.p) + " g" + (S.free ? " (pasto libero escluso)" : "") }),
-    h("p", { class: "small", text: "Pasti con pesce " + S.fish + " · carne rossa " + S.red + " · formaggi " + S.cheese + " · legumi " + S.leg + " · uova " + S.egg }),
-    ro ? null : h("button", { type: "button", class: "chip", onclick: () => shareText("Menu settimanale", menuText(FD, W, R)) }, icon("share"), "Esporta menu per Claude")));
+  const pages = [];
   W.days.forEach((day, di) => {
     const g = goalsFor(FD.goals, day.d, state.sessions, B.list), n = menuDayNut(FD, day), bk = bandOf("k", n.k, g), bp = bandOf("p", n.p, g);
     const card = h("section", { class: "card mday" + (day.d === today ? " today" : "") },
@@ -5340,8 +5423,66 @@ function foodMenu(){
       }
       card.append(blk);
     });
-    view.append(card);
+    pages.push(h("div", { class: "mpage", role: "group", "aria-label": DOW[dowOf(day.d)] + " " + fmtDate(day.d).slice(0, 5) }, h("span", { class: "mpage-a", "aria-hidden": "true" }), card));
   });
+  menuCarousel(W, pages, today);
+  const S = menuSummary(FD, W);
+  view.append(h("div", { class: "card" }, h("h3", { text: "Riepilogo settimana" }),
+    h("p", { class: "fprev", text: "Media al giorno: " + r0(S.k) + " kcal · proteine " + r0(S.p) + " g" + (S.free ? " (pasto libero escluso)" : "") }),
+    h("p", { class: "small", text: "Pasti con pesce " + S.fish + " · carne rossa " + S.red + " · formaggi " + S.cheese + " · legumi " + S.leg + " · uova " + S.egg }),
+    ro ? null : h("button", { type: "button", class: "chip", onclick: () => shareText("Menu settimanale", menuText(FD, W, R)) }, icon("share"), "Esporta menu per Claude")));
+}
+/* un giorno per pagina: scorrimento nativo con aggancio; chip, frecce e tastiera portano al giorno con scrollIntoView */
+function menuCarousel(W, pages, today){
+  const ti = W.days.findIndex(d => d.d === today), key = W.start + "|" + today;
+  if (!ui.mday || ui.mday.key !== key) ui.mday = { key, i: ti < 0 ? 0 : ti };
+  const st = ui.mday, calm = matchMedia("(prefers-reduced-motion: reduce)").matches; let hold = 0;
+  const isFree = d => MENU_MEALS.some(m => d.meals[m] && d.meals[m].free);
+  const chips = W.days.map((d, i) => h("button", { type: "button", class: "mchip" + (d.d === today ? " today" : ""), "aria-label": DOW[dowOf(d.d)] + " " + fmtDate(d.d).slice(0, 5) + (d.d === today ? ", oggi" : "") + (d.train ? ", palestra" : "") + (isFree(d) ? ", pasto libero" : ""), onclick: () => go(i) },
+    h("span", { text: DOW[dowOf(d.d)].slice(0, 2).toUpperCase() }), h("span", { class: "mmk" }, d.train ? icon("next") : null, isFree(d) ? icon("star") : null)));
+  const arrow = (t, l, k) => h("button", { type: "button", class: "chip sq marr", "aria-label": l, onclick: () => go(st.i + k) }, t), pv = arrow("‹", "Giorno prima", -1), nx = arrow("›", "Giorno dopo", 1);
+  const mark = () => { chips.forEach((c, i) => { if (i === st.i) c.setAttribute("aria-current", "true"); else c.removeAttribute("aria-current"); }); pv.disabled = st.i === 0; nx.disabled = st.i === pages.length - 1; };
+  const car = h("div", { class: "mcar", tabindex: "0", role: "region", "aria-label": "Menu giorno per giorno" }, ...pages);
+  const step = () => pages[1].offsetLeft - pages[0].offsetLeft;
+  function go(i){ if (i < 0 || i >= pages.length) return; st.i = i; mark(); hold = Date.now() + 1500; pages[i].firstChild.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "nearest", inline: "start" }); }
+  const sync = () => { if (Date.now() < hold || !car.isConnected) return; const i = Math.max(0, Math.min(pages.length - 1, Math.round(car.scrollLeft / step()))); if (i !== st.i){ st.i = i; mark(); } };
+  car.addEventListener("scroll", sync, { passive: true }); car.addEventListener("scrollend", () => { hold = 0; sync(); });
+  ["pointerdown", "wheel"].forEach(e => car.addEventListener(e, () => { hold = 0; }, { passive: true }));
+  const box = h("section", { class: "mbox", onkeydown: e => { if (e.altKey || e.ctrlKey || e.metaKey || !["ArrowLeft", "ArrowRight"].includes(e.key)) return; e.preventDefault(); go(st.i + (e.key === "ArrowLeft" ? -1 : 1)); } },
+    h("div", { class: "mbar" }, pv, h("div", { class: "mchips" }, ...chips), nx),
+    h("p", { class: "small mleg" }, icon("next"), " palestra", W.days.some(isFree) ? [h("span", { text: " · " }), icon("star"), " pasto libero"] : null), car);
+  view.append(box); mark(); car.scrollLeft = st.i * step();
+}
+/* ---- esporta PDF: libreria e caratteri sono file dell'app, anche senza rete ---- */
+let pdfKit = null;
+function pdfLoad(){
+  if (pdfKit) return pdfKit;
+  const font = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }).then(b => { const a = new Uint8Array(b); if (a[0] !== 0 || a[1] !== 1) throw new Error(u); let t = ""; for (let i = 0; i < a.length; i += 8192) t += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(t); });
+  const lib = window.jspdf ? Promise.resolve() : new Promise((ok, no) => { const e = document.createElement("script"); e.src = "lib/jspdf.umd.min.js"; e.onload = () => window.jspdf ? ok() : no(new Error("jspdf")); e.onerror = () => no(new Error("jspdf")); document.head.append(e); });
+  pdfKit = Promise.all([lib, font("fonts/inter-pdf-regular.ttf"), font("fonts/inter-pdf-semibold.ttf")]).then(([, r, b]) => ({ JsPDF: window.jspdf.jsPDF, fonts: { r, b } }));
+  pdfKit.catch(() => { pdfKit = null; });
+  return pdfKit;
+}
+const PDF_OPT = () => ui.mpo || (ui.mpo = { grams: true, kcal: true, port: false });
+function pdfCard(W){
+  const o = PDF_OPT(), ck = (k, t) => h("label", { class: "fcheck" }, h("input", { type: "checkbox", checked: o[k], onchange: e => { o[k] = e.target.checked; } }), h("span", { text: t }));
+  return h("div", { class: "card", id: "mpdf" }, h("h3", { text: "Stampa il menu" }),
+    !ui.mpdf ? h("button", { type: "button", class: "chip", onclick: () => openPdf() }, icon("down"), "Esporta PDF")
+      : [h("div", { class: "seg", role: "radiogroup", "aria-label": "Formato" }, [[false, "A4 orizzontale"], [true, "A4 verticale"]].map(([v, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(o.port === v), class: o.port === v ? "on" : "", onclick: () => { o.port = v; render(); } }, t))),
+        h("p", { class: "small", text: o.port ? "Un giorno per riga." : "Un giorno per colonna." }), ck("grams", "Mostra i grammi"), ck("kcal", "Mostra le kcal del giorno"),
+        h("div", { class: "fbtns" }, h("button", { type: "button", class: "btn day-btn", onclick: e => exportPdf(W, e.currentTarget) }, icon("share"), "Crea PDF"), h("button", { type: "button", class: "chip", onclick: () => { ui.mpdf = false; render(); } }, "Chiudi"))]);
+}
+function openPdf(){ ui.mpdf = true; render(); const c = document.getElementById("mpdf"); if (c) c.scrollIntoView({ block: "nearest" }); }
+async function exportPdf(W, btn){
+  btn.disabled = true;
+  try {
+    const K = await pdfLoad(), blob = menuPdf(K.JsPDF, K.fonts, FD, W, PDF_OPT()).doc.output("blob"), name = menuPdfName(W);
+    const file = new File([blob], name, { type: "application/pdf" });
+    if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file], title: name.replace(/\.pdf$/, "") }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    saveBlob(blob, name); toast("PDF scaricato");
+  } catch (e) { toast("PDF non creato: riapri l'app con la rete e riprova"); }
+  finally { btn.disabled = false; }
 }
 /* segna come mangiato: copia nel diario; un avanzo usa la resa della cottura pesata, se c'è */
 function menuEat(W, di, m){
