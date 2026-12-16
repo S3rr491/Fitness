@@ -248,6 +248,10 @@ nav button[aria-current="page"] span.ic{background:var(--tint,var(--surface-3));
 
 #toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 84px + env(safe-area-inset-bottom));transform:translate(-50%,8px);background:var(--chalk);color:var(--on-chalk);padding:14px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 32px);text-align:center;z-index:9;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#snack{position:fixed;left:50%;bottom:calc(var(--nav-h) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;justify-content:space-between;gap:12px;width:min(calc(100% - 32px),420px);padding:4px 4px 4px 16px;border-radius:8px;background:var(--chalk);color:var(--on-chalk);font-size:14px;z-index:9;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+#snack[hidden]{display:none}
+#snack span{overflow-wrap:anywhere}
+#snack button{flex:none;min-height:48px;padding:0 16px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--day,var(--ink));outline-offset:2px}
 
 /* allenamento guidato */
@@ -920,6 +924,17 @@ nav .badge{right:10px}
 .mitem .chip.sq[aria-pressed="true"]{background:var(--accent-bg, var(--st-up-bg));color:var(--accent)}
 .malts{background:var(--bg);border-radius:12px;padding:8px 10px;margin:4px 0}
 .malts .small{margin:0 0 6px}
+.mact{display:flex;flex-wrap:wrap;gap:8px}
+.mmeal-h .mmore,.mday .fmeal-h .mmore{min-width:44px;min-height:44px;padding:0;font-size:18px;align-self:center}
+.mmeal-h small{margin-left:auto}
+.mmeal-h{align-items:center}
+.mday .fmeal-h h3{margin-right:auto}
+.mempty{padding:20px 0 8px}
+.mempty b{font-size:17px}
+.mempty .small{margin:4px 0 12px}
+.madd{display:flex;flex-direction:column;gap:8px}
+.madd .small{margin:4px 0 0}
+.madd .fsearch{flex:none;width:100%}
 .chip.warn{border-style:dashed}
 .mcheck .hint.soft{opacity:.8}
 .mrule{padding-top:10px;padding-bottom:10px}
@@ -942,6 +957,7 @@ nav .badge{right:10px}
 </div>
 <nav><div id="nav"></div></nav>
 <div id="toast" role="status"></div>
+<div id="snack" role="status" hidden></div>
 
 <script>
 const DEFAULT_PLAN = {"A":{"title":"Giorno A","sub":"Petto e gambe","slots":[{"id":"a1","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"a2","names":["Leg press Pure Linear (totale)","Leg press Pure Giubiasco (totale)"],"sets":4,"min":8,"max":10,"step":10,"grp":""},{"id":"a3","names":["Lat machine"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"a4","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)","Panca inclinata 45° bilanciere (totale)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"a5","names":["Leg curl seduto"],"sets":3,"min":10,"max":15,"step":2.5,"grp":"S2"},{"id":"a6","names":["Alzate laterali manubri","Alzate laterali al rack"],"sets":3,"min":10,"max":15,"step":1,"grp":"S2"},{"id":"a7","names":["Pushdown tricipiti al rack"],"sets":3,"min":10,"max":15,"step":2.5,"grp":"S3"},{"id":"a8","names":["Calf raise alla calf machine","Calf raise alla leg press"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}],"short":"Petto"},"B":{"title":"Giorno B","sub":"Schiena e catena posteriore","slots":[{"id":"b1","names":["Pulldown Pure (totale)","Pulldown Technogym","Lat machine"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"b2","names":["Hip thrust","Hip thrust a carrucola"],"sets":4,"min":8,"max":10,"step":5,"grp":""},{"id":"b3","names":["Low row al rack, triangolo","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa stretta"},{"id":"b4","names":["Chest press Pure (kg per lato)","Chest press Technogym, presa normale"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1"},{"id":"b5","names":["Leg curl seduto","Leg curl prono"],"sets":3,"min":10,"max":15,"step":2.5,"grp":""},{"id":"b6","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b7","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"b8","names":["Reverse fly machine (pacco pesi)","Reverse fly manubri su panca inclinata (manubrio singolo)"],"sets":2,"min":12,"max":20,"step":2.5,"grp":"S3"},{"id":"b9","names":["Total abdominal machine"],"sets":2,"min":10,"max":15,"step":2.5,"grp":"S3"}],"short":"Schiena"},"C":{"title":"Giorno C","sub":"Spalle, braccia e gambe","slots":[{"id":"c1","names":["Shoulder press Pure (kg per lato)","Shoulder press Technogym"],"sets":4,"min":6,"max":10,"step":5,"grp":""},{"id":"c2","names":["Leg press Pure Linear (totale)","Leg press Pure Giubiasco (totale)"],"sets":3,"min":10,"max":12,"step":10,"grp":""},{"id":"c3","names":["Panca inclinata 30° manubri","Incline chest press Pure (kg per lato)","Panca inclinata 45° bilanciere (totale)"],"sets":3,"min":8,"max":12,"step":2,"grp":"S1"},{"id":"c4","names":["Low row al rack, presa larga","Row Pure (kg per lato)","Low row Pure (kg per lato)","Low row Technogym"],"sets":3,"min":8,"max":12,"step":5,"grp":"S1","grip":"Presa larga"},{"id":"c5","names":["Alzate laterali manubri"],"sets":3,"min":12,"max":20,"step":1,"grp":""},{"id":"c6","names":["Curl bilanciere dritto (totale)","Curl bilanciere EZ (totale)"],"sets":3,"min":8,"max":12,"step":2.5,"grp":"S2"},{"id":"c7","names":["Estensioni tricipiti sopra la testa"],"sets":3,"min":10,"max":15,"step":2,"grp":"S2"},{"id":"c8","names":["Leg extension"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"},{"id":"c9","names":["Calf raise alla leg press","Calf raise alla calf machine"],"sets":3,"min":10,"max":15,"step":5,"grp":"S3"}],"short":"Spalle"}};
@@ -2337,7 +2353,7 @@ const mName = (FDx, id) => ((foodOf(FDx, id) || { n: id }).n).replace(/ \(.*\)$/
 function genMeal(FDx, W, di, m, R, rnd){
   const day = W.days[di], d = day.d, old = day.meals[m] || { items: [] }, plan = ((FDx.plan || {})[m] || []).filter(g => g.o.length);
   if (isFreeSlot(R, d, m)) return { free: true, items: [] };
-  const M = { items: (old.items || []).filter(x => x.lock && (FDx.plan[m] || [])[x.gi]) }; if (old.cook) M.cook = true;
+  const M = { items: (old.items || []).filter(x => x.lock && (x.add || (FDx.plan[m] || [])[x.gi])) }; if (old.cook) M.cook = true;
   const has = gi => M.items.some(x => x.gi === gi), opts = gi => FDx.plan[m][gi].o.filter(o => foodOf(FDx, o[0]));
   const prev = di > 0 ? W.days[di - 1].meals[m] : null, prevF = gi => (mItems(prev).find(x => x.gi === gi) || {}).f;
   const varied = gi => o => R.colVar && o[0] === prevF(gi) && FDx.plan[m][gi].o.length > 1 ? 0.15 : 1;
@@ -2408,22 +2424,47 @@ const menuScore = (FDx, W, R) => menuCheck(FDx, W, R).reduce((a, v) => a + v.w, 
 /* costo per scegliere tra i tentativi: prima le regole, poi le giornate fuori fascia (calorie, proteine, poi carboidrati e grassi; il giorno del pasto libero non conta) */
 function menuCost(FDx, W, R){
   const off = (v, lo, hi) => v < lo ? (lo - v) / lo : v > hi ? (v - hi) / hi : 0;
-  return menuScore(FDx, W, R) * 100 + W.days.reduce((a, d) => { if (MENU_MEALS.some(m => d.meals[m] && d.meals[m].free)) return a;
+  return menuScore(FDx, W, R) * 100 + W.days.reduce((a, d) => { if (MENU_MEALS.some(m => d.meals[m] && (d.meals[m].free || d.meals[m].off))) return a;
     const g = goalsFor(FDx.goals, d.d, [], []), n = menuDayNut(FDx, d);
     return a + off(n.k, g.k * 0.95, g.k * 1.05) * 20 + off(n.p, g.p[0], g.p[1]) * 6 + off(n.c, g.c * 0.9, g.c * 1.1) * 2 + off(n.f, g.f * 0.9, g.f * 1.1) * 2; }, 0); }
+/* eliminare dal menu. off = svuotato di proposito: "Rigenera settimana" lo lascia com'è, anche se poi ci aggiungo qualcosa; out = fuori casa. Il diario non si tocca */
+const menuOffMeals = () => Object.fromEntries(MENU_MEALS.map(m => [m, { items: [], off: true }]));
+const menuDayEmpty = d => !MENU_MEALS.some(m => mItems(d.meals[m]).length);
+/* "ne cucino di più" vale solo se ci sono ancora sia il pranzo sia l'avanzo del giorno dopo */
+function menuUnlink(C, di){
+  [di - 1, di].forEach(i => { if (!C.days[i] || !C.days[i + 1]) return; const a = C.days[i].meals.pra || {}, lo = mItems(C.days[i + 1].meals.pra).filter(x => x.lo);
+    if (a.cook && lo.some(x => mItems(a).some(y => y.f === x.f))) return; delete a.cook; lo.forEach(x => { delete x.lo; delete x.lock; }); });
+  return C;
+}
+function menuDelItem(W, di, m, i){ const C = JSON.parse(JSON.stringify(W)), M = C.days[di].meals[m]; M.items.splice(i, 1); if (!M.items.length) C.days[di].meals[m] = { items: [], off: true }; return menuUnlink(C, di); }
+function menuEmpty(W, di, m){
+  const C = JSON.parse(JSON.stringify(W)), D = C.days[di];
+  if (m) D.meals[m] = { items: [], off: true }; else C.days[di] = { d: D.d, train: D.train, off: true, meals: menuOffMeals() };
+  return menuUnlink(C, di);
+}
+function menuOut(W, di, on){ const C = JSON.parse(JSON.stringify(W)); if (on) C.days[di].out = true; else delete C.days[di].out; return C; }
+/* voce aggiunta a mano: resta bloccata. Se il gruppo del piano è già coperto, o l'alimento è fuori piano, è una voce in più (add) */
+function menuAdd(FDx, W, di, m, gi, o){
+  const C = JSON.parse(JSON.stringify(W)), M = C.days[di].meals[m] || (C.days[di].meals[m] = { items: [] }), it = M.items = M.items || [], f = foodOf(FDx, o[0]);
+  it.push(gi != null && !it.some(x => x.gi === gi) ? mItem(gi, o, f, { lock: true }) : mItem(Math.max(99, ...it.map(x => x.gi)) + 1, o, f, { lock: true, add: true }));
+  it.sort((a, b) => a.gi - b.gi); return C;
+}
 /* settimana intera: più tentativi, tiene quello con meno regole non rispettate; le voci bloccate restano */
 function genWeek(FDx, start, R, trains, seed, base){
   let best = null;
   for (let t = 0; t < 60 && !(best && best.v === 0); t++){
     const rnd = mrng(seed + t * 7919), W = { start, days: [] };
-    for (let i = 0; i < 7; i++){ const d = addDays(start, i), bd = base && base.start === start ? base.days[i] : null; W.days.push({ d, train: trains.has(d), meals: bd ? lockedOnly(bd.meals) : {} }); }
-    if (R.unico){ const el = W.days.map((x, i) => i).filter(i => !isFreeSlot(R, W.days[i].d, "pra")), n = Math.min(el.length, R.unLo + Math.floor(rnd() * (R.unHi - R.unLo + 1)));
+    for (let i = 0; i < 7; i++){ const d = addDays(start, i), bd = base && base.start === start ? base.days[i] : null; const ml = bd ? lockedOnly(bd.meals) : {}; if (bd) MENU_MEALS.forEach(m => { if ((bd.meals[m] || {}).off) ml[m] = JSON.parse(JSON.stringify(bd.meals[m])); });
+      W.days.push(Object.assign({ d, train: trains.has(d), meals: ml }, bd && bd.off ? { off: true } : {}, bd && bd.out ? { out: true } : {})); }
+    const kept = (i, m) => !!(W.days[i].meals[m] || {}).off;
+    if (R.unico){ const el = W.days.map((x, i) => i).filter(i => !isFreeSlot(R, W.days[i].d, "pra") && !kept(i, "pra")), n = Math.min(el.length, R.unLo + Math.floor(rnd() * (R.unHi - R.unLo + 1)));
       for (let k = 0; k < n; k++){ const j = el.splice(Math.floor(rnd() * el.length), 1)[0]; W.days[j].unico = true; } }
-    for (let i = 0; i < 7; i++) MENU_MEALS.forEach(m => { W.days[i].meals[m] = genMeal(FDx, W, i, m, R, rnd); });
+    for (let i = 0; i < 7; i++) MENU_MEALS.forEach(m => { if (!kept(i, m)) W.days[i].meals[m] = genMeal(FDx, W, i, m, R, rnd); });
     const v = menuCost(FDx, W, R); if (!best || v < best.v) best = { W, v };
   }
   /* rifinitura: rigenera un giorno alla volta e tiene il cambio solo se migliora (regole, poi calorie) */
   for (let pass = 0; pass < 3 && best.v > 0; pass++) for (let i = 0; i < 7; i++) for (const m of [null, "cen", "pra", "col", "mer"]){
+    if ((m ? [m] : MENU_MEALS).some(k => (best.W.days[i].meals[k] || {}).off)) continue; /* svuotati di proposito */
     const C = regenMenu(FDx, best.W, i, m, R, seed + pass * 131 + i * 17 + (m ? m.charCodeAt(0) : 0), 12), v = menuCost(FDx, C, R); if (v < best.v) best = { W: C, v }; }
   return best.W;
 }
@@ -2432,7 +2473,7 @@ function regenMenu(FDx, W, di, m, R, seed, tries){
   let best = null;
   for (let t = 0; t < (tries || 40) && !(best && best.v === 0); t++){
     const rnd = mrng(seed + t * 104729), C = JSON.parse(JSON.stringify(W));
-    if (!m){ C.days[di].meals = lockedOnly(C.days[di].meals); MENU_MEALS.forEach(mm => { C.days[di].meals[mm] = genMeal(FDx, C, di, mm, R, rnd); }); }
+    if (!m){ delete C.days[di].off; delete C.days[di].out; C.days[di].meals = lockedOnly(C.days[di].meals); MENU_MEALS.forEach(mm => { C.days[di].meals[mm] = genMeal(FDx, C, di, mm, R, rnd); }); }
     else C.days[di].meals[m] = genMeal(FDx, C, di, m, R, rnd);
     const v = menuCost(FDx, C, R); if (!best || v < best.v) best = { C, v };
   }
@@ -2450,7 +2491,7 @@ function menuSwap(FDx, W, di, m, gi, o){ const C = JSON.parse(JSON.stringify(W))
 /* "ne cucino di più": lo stesso carboidrato il giorno dopo a pranzo, come avanzo */
 function menuCook(FDx, W, di, on, R, seed){
   let C = JSON.parse(JSON.stringify(W)); const M = C.days[di].meals.pra, nx = C.days[di + 1] && C.days[di + 1].meals.pra, c = mItems(M).find(x => CARBS.has(x.f));
-  if (!c || !nx || nx.free) return C;
+  if (!c || c.add || !nx || nx.free || nx.off) return C;
   if (on){ M.cook = true; c.lock = true; nx.items = mItems(nx).filter(x => x.gi !== c.gi).concat(Object.assign({}, c, { lo: true, lock: true })); }
   else { delete M.cook; nx.items = mItems(nx).filter(x => !(x.lo && x.gi === c.gi)); }
   return regenMenu(FDx, C, di + 1, "pra", R, seed);
@@ -2487,10 +2528,11 @@ function menuCheck(FDx, W, R){
 /* valori del giorno pianificato e del pasto */
 const menuMealNut = (FDx, M, m) => sumNut(mItems(M).map(x => { const f = foodOf(FDx, x.f); return f ? itemNut(mkItem(f, x.g, x.st || f.st, m)) : null; }).filter(Boolean));
 const menuDayNut = (FDx, day) => sumNut(MENU_MEALS.map(m => menuMealNut(FDx, day.meals[m], m)));
-function menuSummary(FDx, W){
-  const n = W.days.map(d => menuDayNut(FDx, d)), all = MENU_MEALS.flatMap(m => W.days.map(d => d.meals[m]));
+function menuSummary(FDx, W, sessions, rides){
+  const L = W.days.filter(d => !menuDayEmpty(d)), n = L.map(d => menuDayNut(FDx, d)), N = n.length || 1, all = MENU_MEALS.flatMap(m => W.days.map(d => d.meals[m]));
   const c = fn => all.filter(M => mItems(M).some(x => fn(x.f))).length;
-  return { k: n.reduce((a, x) => a + x.k, 0) / 7, p: n.reduce((a, x) => a + x.p, 0) / 7, fish: c(f => MFD.fish.has(f)), red: c(f => MFD.red.has(f)), cheese: c(f => MFD.cheese.has(f)), leg: c(f => MFD.leg.has(f)), egg: c(f => MFD.egg.has(f)),
+  const bd = L.map((d, i) => [d, n[i]]).filter(([d]) => !MENU_MEALS.some(m => (d.meals[m] || {}).free)), inB = bd.filter(([d, x]) => { const g = goalsFor(FDx.goals, d.d, sessions, rides); return bandOf("k", x.k, g).st === "ok" && x.p >= g.p[0]; }).length;
+  return { days: L.length, band: inB, bandOf: bd.length, k: n.reduce((a, x) => a + x.k, 0) / N, p: n.reduce((a, x) => a + x.p, 0) / N, fish: c(f => MFD.fish.has(f)), red: c(f => MFD.red.has(f)), cheese: c(f => MFD.cheese.has(f)), leg: c(f => MFD.leg.has(f)), egg: c(f => MFD.egg.has(f)),
     free: W.days.some(d => MENU_MEALS.some(m => d.meals[m] && d.meals[m].free)) };
 }
 function menuItemTxt(FDx, x){ if (VEGS.has(x.f)) return (x.l || mName(FDx, x.f)) + " (" + VEG_TXT + ")";
@@ -2499,8 +2541,9 @@ function menuItemTxt(FDx, x){ if (VEGS.has(x.f)) return (x.l || mName(FDx, x.f))
 function menuText(FDx, W, R){
   const L = ["MENU SETTIMANA " + fmtDate(W.start) + " – " + fmtDate(addDays(W.start, 6)) + " (pianificato; allenamento: " + W.days.filter(d => d.train).map(d => DOW[dowOf(d.d)].slice(0, 3)).join(", ") + ")"];
   W.days.forEach(d => { const n = menuDayNut(FDx, d);
+    if (d.out || menuDayEmpty(d) && !MENU_MEALS.some(m => (d.meals[m] || {}).free)){ L.push(DOW[dowOf(d.d)].slice(0, 3) + " " + fmtDate(d.d).slice(0, 5) + (d.train ? " · allenamento" : "") + " · " + (d.out ? "fuori casa" : "nessun menu")); return; }
     L.push(DOW[dowOf(d.d)].slice(0, 3) + " " + fmtDate(d.d).slice(0, 5) + (d.train ? " · allenamento" : "") + " · " + r0(n.k) + " kcal · P " + r0(n.p) + " · C " + r0(n.c) + " · G " + r0(n.f));
-    MENU_MEALS.forEach(m => { const M = d.meals[m]; if (!M) return; L.push("- " + MEALN[m] + ": " + (M.free ? "pasto libero" : mItems(M).map(x => menuItemTxt(FDx, x)).join(", ") + (M.cook ? " (ne cucino di più per domani)" : ""))); }); });
+    MENU_MEALS.forEach(m => { const M = d.meals[m]; if (!M) return; L.push("- " + MEALN[m] + ": " + (M.free ? "pasto libero" : mItems(M).map(x => menuItemTxt(FDx, x)).join(", ") || "vuoto") + (M.free ? "" : M.cook ? " (ne cucino di più per domani)" : "")); }); });
   const S = menuSummary(FDx, W), V = menuCheck(FDx, W, R);
   L.push("Medie pianificate: " + r0(S.k) + " kcal, proteine " + r0(S.p) + " g. Pasti con pesce " + S.fish + ", carne rossa " + S.red + ", formaggi " + S.cheese + ", legumi " + S.leg + ", uova " + S.egg + ".");
   if (V.length) L.push("Regole non rispettate: " + V.map(v => v.txt).join(" "));
@@ -2530,8 +2573,8 @@ function menuCell(FDx, M, grams){
 /* tabella: colonne = giorni (orizzontale) oppure righe = giorni (verticale) */
 function menuTable(FDx, days, o){
   const D = days.map(d => ({ h: [DOW[dowOf(d.d)].replace(/^./, c => c.toUpperCase()), fmtDate(d.d).slice(0, 5)], train: !!d.train })), ML = MENU_MEALS.map(m => ({ h: [MEALN[m]] }));
-  const kc = d => { const free = MENU_MEALS.some(m => d.meals[m] && d.meals[m].free); return nbs(r0(menuDayNut(FDx, d).k) + " kcal") + (free ? " + pasto libero" : ""); };
-  const meals = MENU_MEALS.map(m => days.map(d => ({ t: menuCell(FDx, d.meals[m], o.grams), b: !!(d.meals[m] && d.meals[m].free) })));
+  const kc = d => { const free = MENU_MEALS.some(m => d.meals[m] && d.meals[m].free); if (d.out || !free && menuDayEmpty(d)) return ""; return nbs(r0(menuDayNut(FDx, d).k) + " kcal") + (free ? " + pasto libero" : ""); };
+  const meals = MENU_MEALS.map((m, mi) => days.map(d => d.out ? { t: mi ? "" : nbs("Fuori casa"), b: true } : ({ t: menuCell(FDx, d.meals[m], o.grams), b: !!(d.meals[m] && d.meals[m].free) })));
   if (o.kcal){ ML.push({ h: ["Totale"], kcal: true }); meals.push(days.map(d => ({ t: kc(d), b: true }))); }
   return o.port ? { cols: ML, rows: D, cells: D.map((d, i) => meals.map(r => r[i])) } : { cols: D, rows: ML, cells: meals };
 }
@@ -2778,6 +2821,11 @@ function h(tag, props, ...kids){
 const view = document.getElementById("view");
 let toastTimer = null;
 function toast(msg){ const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2600); }
+/* avviso con "Annulla": resta 7 secondi, o finché il menu non cambia di nuovo */
+let snackT = null;
+function hideSnack(){ clearTimeout(snackT); const e = document.getElementById("snack"); e.hidden = true; e.replaceChildren(); ui.mundo = null; }
+function snack(msg, undo){ const e = document.getElementById("snack"); clearTimeout(snackT); document.getElementById("toast").classList.remove("show");
+  e.replaceChildren(h("span", { text: msg }), h("button", { type: "button", onclick: () => { clearTimeout(snackT); e.hidden = true; undo(); } }, "Annulla")); e.hidden = false; snackT = setTimeout(hideSnack, 7000); }
 function setStatus(s){ document.getElementById("status").textContent = s; }
 function setDay(d){ document.body.dataset.day = d; }
 function lastDates(){ const last = {}; sortedSessions().forEach(s => { last[s.day] = s.date; }); return last; }
@@ -5329,7 +5377,7 @@ function viewAlt(){
 }
 
 function render(){
-  view.textContent = ""; renderNav(); if (ui.exp){ if (ui.exp.tab && ui.exp.tab !== ui.tab) ui.exp = null; else ui.exp.tab = ui.tab; } if (ui.tab !== "cibo") ui.mday = null; if (ui.tab !== "alt"){ ui.exUndo = null; ui.mrg = null; } if (ui.tab !== "plan") ui.pick = null; if (ui.pk && ui.pk.tab !== ui.tab) ui.pk = null;
+  view.textContent = ""; renderNav(); if (ui.exp){ if (ui.exp.tab && ui.exp.tab !== ui.tab) ui.exp = null; else ui.exp.tab = ui.tab; } if (ui.tab !== "cibo"){ ui.mday = null; ui.mm = null; ui.madd = null; } if (ui.mundo && JSON.stringify(FD.mw.cur) !== ui.mundo.after) hideSnack(); if (ui.tab !== "alt"){ ui.exUndo = null; ui.mrg = null; } if (ui.tab !== "plan") ui.pick = null; if (ui.pk && ui.pk.tab !== ui.tab) ui.pk = null;
   if (ui.tab === "next") viewNext();
   else if (ui.tab === "log") { if (ui.run) viewRun(); else viewLog(); }
   else if (ui.tab === "hist") viewHist();
@@ -5694,6 +5742,11 @@ function foodMenu(){
   const gen = start => { toast("Genero il menu…"); setTimeout(() => gen0(start), 40); };
   const gen0 = start => { const keep = mw.cur && mw.cur.start === start; if (mw.cur && !keep) mw.prev = mw.cur; mw.cur = genWeek(FD, start, R, trainDates(R, start, state.sessions), seed(), keep ? mw.cur : null); ui.mprev = false; ui.mx = null; ui.mday = null; saveFD(); render(); toast(keep ? "Rigenerato: voci bloccate tenute" : "Menu generato"); };
   const rules = h("button", { type: "button", class: "chip", onclick: () => fdGo({ fmr: true }) }, icon("sliders"), "Regole menu");
+  /* elimina e mostra "Annulla" per qualche secondo */
+  const del = (C, msg) => { const before = JSON.stringify(mw.cur); ui.mm = null; ui.mx = null; ui.madd = null; set(C); ui.mundo = { before, after: JSON.stringify(mw.cur) };
+    snack(msg, () => { const b = ui.mundo && ui.mundo.before; ui.mundo = null; if (!b) return; FD.mw.cur = JSON.parse(b); saveFD(); render(); toast("Ripristinato"); }); };
+  const more = (k, l) => h("button", { type: "button", class: "chip sq mmore", "aria-label": "Altre azioni: " + l, "aria-expanded": String(ui.mm === k), onclick: () => { ui.mm = ui.mm === k ? null : k; render(); } }, "⋯");
+  const addOpen = k => { ui.mm = null; ui.mx = null; ui.madd = { k, q: "", f: null, g: "" }; render(); };
   if (!W){
     view.append(h("div", { class: "card" }, h("h3", { text: "Menu settimanale" }),
       h("p", { class: "small", text: "Propone i pasti da lunedì a domenica scegliendo tra le opzioni del piano, con le sue porzioni e le regole del menu. Il diario non cambia finché non segni un pasto come mangiato." }),
@@ -5718,27 +5771,37 @@ function foodMenu(){
   W.days.forEach((day, di) => {
     const g = goalsFor(FD.goals, day.d, state.sessions, B.list), n = menuDayNut(FD, day), bk = bandOf("k", n.k, g), bp = bandOf("p", n.p, g);
     const card = h("section", { class: "card mday" + (day.d === today ? " today" : "") },
-      h("div", { class: "fmeal-h" }, h("h3", { text: weekDate(day.d) }), h("span", { class: "ftag" + (day.train ? " tr" : ""), text: day.train ? "allenamento" : "riposo" })),
-      h("p", { class: "small mtot" }, h("span", { class: "nst " + bk.st, text: r0(n.k) + " kcal" }), " di " + g.k + " · ", h("span", { class: "nst " + bp.st, text: "P " + r0(n.p) + " g" }), " · C " + r0(n.c) + " · G " + r0(n.f)),
-      ro ? null : h("div", { class: "fbtns" }, h("button", { type: "button", class: "chip", onclick: () => { set(regenMenu(FD, W, di, null, R, seed())); toast(weekDate(day.d) + " rigenerato"); } }, icon("list"), "Rigenera giorno")));
-    MENU_MEALS.forEach(m => {
-      const M = day.meals[m] || { items: [] }, mn = menuMealNut(FD, M, m), blk = h("div", { class: "mmeal" });
-      blk.append(h("div", { class: "mmeal-h" }, h("b", { text: MEALN[m] }), h("small", { text: M.free ? "pasto libero" : r0(mn.k) + " kcal · P " + r0(mn.p) + " g" })));
+      h("div", { class: "fmeal-h" }, h("h3", { text: weekDate(day.d) }), h("span", { class: "ftag" + (day.train ? " tr" : ""), text: day.train ? "allenamento" : "riposo" }), ro || day.off ? null : more("d" + di, weekDate(day.d))),
+      ui.mm === "d" + di && !ro && !day.off ? h("div", { class: "malts mact" }, h("button", { type: "button", class: "chip danger", onclick: () => { if (confirm("Svuotare tutto il menu di " + weekDate(day.d) + "? Il diario non cambia.")) del(menuEmpty(W, di, null), "Giornata svuotata"); } }, icon("trash"), "Svuota giornata")) : null,
+      day.off ? h("div", { class: "mempty" }, h("b", { text: day.out ? "Fuori casa" : "Nessun menu" }), h("p", { class: "small", text: day.out ? "Niente di pianificato: quello che mangi lo segni nel diario." : "Giornata svuotata: resta così anche con Rigenera settimana." }),
+        ro ? null : h("div", { class: "fbtns" }, h("button", { type: "button", class: "chip", onclick: () => { set(regenMenu(FD, W, di, null, R, seed())); toast(weekDate(day.d) + " rigenerato"); } }, icon("list"), "Rigenera giorno"),
+          h("button", { type: "button", class: "chip", onclick: () => set(menuOut(W, di, !day.out)) }, icon(day.out ? "x" : "check"), day.out ? "Non più fuori casa" : "Segna come fuori casa"))) : null,
+      day.off ? null : h("p", { class: "small mtot" }, h("span", { class: "nst " + bk.st, text: r0(n.k) + " kcal" }), " di " + g.k + " · ", h("span", { class: "nst " + bp.st, text: "P " + r0(n.p) + " g" }), " · C " + r0(n.c) + " · G " + r0(n.f)),
+      ro || day.off ? null : h("div", { class: "fbtns" }, h("button", { type: "button", class: "chip", onclick: () => { set(regenMenu(FD, W, di, null, R, seed())); toast(weekDate(day.d) + " rigenerato"); } }, icon("list"), "Rigenera giorno")));
+    if (!day.off) MENU_MEALS.forEach(m => {
+      const M = day.meals[m] || { items: [] }, mn = menuMealNut(FD, M, m), blk = h("div", { class: "mmeal" }), mk = di + "-" + m, none = !M.free && !mItems(M).length;
+      blk.append(h("div", { class: "mmeal-h" }, h("b", { text: MEALN[m] }), h("small", { text: M.free ? "pasto libero" : none ? "vuoto" : r0(mn.k) + " kcal · P " + r0(mn.p) + " g" }), ro || M.free || none ? null : more(mk, MEALN[m].toLowerCase() + " di " + weekDate(day.d))));
+      if (ui.mm === mk && !ro && !M.free && !none) blk.append(h("div", { class: "malts mact" }, h("button", { type: "button", class: "chip", onclick: () => addOpen(mk) }, icon("plus"), "Aggiungi alimento"),
+        h("button", { type: "button", class: "chip danger", onclick: () => { if (confirm("Svuotare " + MEALN[m].toLowerCase() + " di " + weekDate(day.d) + "? Il diario non cambia.")) del(menuEmpty(W, di, m), MEALN[m] + " svuotato".replace(/o$/, /^(Colazione|Cena|Merenda)$/.test(MEALN[m]) ? "a" : "o")); } }, icon("trash"), "Svuota pasto")));
       if (M.free) blk.append(h("p", { class: "small", text: "Nessuna proposta: scegli tu e inseriscilo nel diario come pasto libero." }));
-      mItems(M).forEach(x => { const k = di + "-" + m + "-" + x.gi, f = foodOf(FD, x.f);
+      mItems(M).forEach((x, xi) => { const k = di + "-" + m + "-" + x.gi, f = foodOf(FD, x.f);
         blk.append(h("div", { class: "mitem" }, h("span", { class: "fi-n" }, h("span", { text: (x.l || mName(FD, x.f)) + (x.lo ? " · avanzo" : "") }),
           h("small", { text: VEGS.has(x.f) ? VEG_TXT : r0(x.g) + " g" + (f && f.ck && f.ck !== 1 && (x.st || f.st) === "crudo" ? " crudi ≈ " + r0(x.g * f.ck) + " g cotti" + (x.lo ? " da pesare" : "") : "") })),
           ro ? null : h("button", { type: "button", class: "chip sq", "aria-pressed": String(!!x.lock), "aria-label": x.lock ? "Sblocca" : "Blocca", onclick: () => { x.lock = !x.lock; saveFD(); render(); } }, icon(x.lock ? "lock" : "unlock")),
-          ro || !(((FD.plan[m] || [])[x.gi] || { o: [] }).o.length > 1 || VEGS.has(x.f)) ? null : h("button", { type: "button", class: "chip sq", "aria-label": "Sostituisci", "aria-expanded": String(ui.mx === k), onclick: () => { ui.mx = ui.mx === k ? null : k; render(); } }, icon("swap"))));
+          ro || x.add || !(((FD.plan[m] || [])[x.gi] || { o: [] }).o.length > 1 || VEGS.has(x.f)) ? null : h("button", { type: "button", class: "chip sq", "aria-label": "Sostituisci", "aria-expanded": String(ui.mx === k), onclick: () => { ui.mx = ui.mx === k ? null : k; render(); } }, icon("swap")),
+          ro ? null : h("button", { type: "button", class: "chip sq", "aria-label": "Elimina " + (x.l || mName(FD, x.f)) + " da " + MEALN[m].toLowerCase(), onclick: () => del(menuDelItem(W, di, m, xi), "Tolto dal menu: " + (x.l || mName(FD, x.f))) }, icon("trash"))));
         if (ui.mx === k && !ro){ const A = menuAlts(FD, W, di, m, x.gi, R);
           blk.append(h("div", { class: "malts" }, h("p", { class: "small", text: A.length ? "Sostituisci con (la nuova voce resta bloccata):" : "Nessuna alternativa nel piano." }),
             h("div", { class: "fbtns" }, A.map(a => h("button", { type: "button", class: "chip" + (a.d > 0 ? " warn" : ""), onclick: () => { ui.mx = null; set(menuSwap(FD, W, di, m, x.gi, a.o)); } },
               optName(a.o, foodOf(FD, a.o[0])) + " " + a.o[1] + " g" + (a.d > 0 ? " · ⚠ " + a.why.join(", ") : "")))))); } });
-      if (!ro && !M.free){
+      if (!ro && none) blk.append(h("div", { class: "fbtns" }, h("button", { type: "button", class: "chip", onclick: () => set(regenMenu(FD, W, di, m, R, seed())) }, icon("list"), "Rigenera pasto"),
+        h("button", { type: "button", class: "chip", onclick: () => addOpen(mk) }, icon("plus"), "Aggiungi alimento")));
+      if (!ro && ui.madd && ui.madd.k === mk) blk.append(menuAddBox(W, di, m, set));
+      if (!ro && !M.free && !none){
         const acts = h("div", { class: "fbtns" }, h("button", { type: "button", class: "chip", onclick: () => set(regenMenu(FD, W, di, m, R, seed())) }, icon("list"), "Rigenera"),
           h("button", { type: "button", class: "chip", "aria-pressed": String(!!M.eaten), onclick: () => menuEat(W, di, m) }, icon("check"), M.eaten ? "Nel diario" : "Segna come mangiato"));
-        const c = carbOf(M);
-        if (R.lo && m === "pra" && c && MFD.loC.has(c) && di < 6 && !(day.meals.pra.items.find(x => x.f === c) || {}).lo && !(W.days[di + 1].meals.pra || {}).free)
+        const c = carbOf(M), ci = mItems(M).find(x => x.f === c) || {}, np = di < 6 ? W.days[di + 1].meals.pra || {} : {};
+        if (R.lo && m === "pra" && c && MFD.loC.has(c) && di < 6 && !ci.lo && !ci.add && !np.free && !np.off)
           acts.append(h("button", { type: "button", class: "chip", "aria-pressed": String(!!M.cook), onclick: () => { set(menuCook(FD, W, di, !M.cook, R, seed())); toast(M.cook ? "Avanzo tolto da domani" : "Domani a pranzo: lo stesso " + mName(FD, c).toLowerCase() + " come avanzo"); } },
             M.cook ? icon("check") : icon("cibo"), M.cook ? "Ne cucino di più: avanzo domani" : "Ne cucini di più per domani?"));
         blk.append(acts);
@@ -5748,11 +5811,28 @@ function foodMenu(){
     pages.push(h("div", { class: "mpage", role: "group", "aria-label": DOW[dowOf(day.d)] + " " + fmtDate(day.d).slice(0, 5) }, h("span", { class: "mpage-a", "aria-hidden": "true" }), card));
   });
   menuCarousel(W, pages, today);
-  const S = menuSummary(FD, W);
+  const S = menuSummary(FD, W, state.sessions, B.list), ne = 7 - S.days;
   view.append(h("div", { class: "card" }, h("h3", { text: "Riepilogo settimana" }),
-    h("p", { class: "fprev", text: "Media al giorno: " + r0(S.k) + " kcal · proteine " + r0(S.p) + " g" + (S.free ? " (pasto libero escluso)" : "") }),
+    h("p", { class: "fprev", text: S.days ? "Media al giorno: " + r0(S.k) + " kcal · proteine " + r0(S.p) + " g" + (S.free ? " (pasto libero escluso)" : "") : "Nessun pasto in menu." }),
+    S.bandOf ? h("p", { class: "small", text: "Giorni in fascia: " + S.band + " su " + S.bandOf + (S.free || ne ? " (" + [S.free ? "senza il giorno del pasto libero" : "", ne ? "senza " + ne + (ne === 1 ? " giorno vuoto" : " giorni vuoti") : ""].filter(Boolean).join(", ") + ")" : "") }) : null,
     h("p", { class: "small", text: "Pasti con pesce " + S.fish + " · carne rossa " + S.red + " · formaggi " + S.cheese + " · legumi " + S.leg + " · uova " + S.egg }),
     ro ? null : h("button", { type: "button", class: "chip", onclick: () => shareText("Menu settimanale", menuText(FD, W, R)) }, icon("share"), "Esporta menu per Claude")));
+}
+/* aggiungi un alimento a un pasto del menu: opzioni del piano con le loro porzioni, oppure uno qualsiasi del database */
+function menuAddBox(W, di, m, set){
+  const A = ui.madd, M = W.days[di].meals[m] || { items: [] }, has = gi => (M.items || []).some(x => x.gi === gi), add = (gi, o) => { ui.madd = null; set(menuAdd(FD, W, di, m, gi, o)); toast("Aggiunto al menu"); };
+  const box = h("div", { class: "malts madd" }), close = h("button", { type: "button", class: "chip", onclick: () => { ui.madd = null; render(); } }, "Chiudi");
+  if (A.f){ const f = foodOf(FD, A.f), inp = h("input", { type: "text", inputmode: "decimal", value: A.g, "aria-label": "Grammi", oninput: e => { A.g = e.target.value; } });
+    box.append(h("label", { class: "pfield" }, h("span", { text: f.n + " · grammi" + (f.st ? " (" + f.st + ")" : "") }), inp), h("div", { class: "fbtns" }, h("button", { type: "button", class: "chip strong", onclick: () => { const g = num(A.g); if (!(g > 0 && g <= 2000)) return toast("Scrivi i grammi"); add(null, [f.id, g]); } }, icon("check"), "Aggiungi"), h("button", { type: "button", class: "chip", onclick: () => { A.f = null; render(); } }, "Indietro")));
+    return box; }
+  const gs = (FD.plan[m] || []).map((g, gi) => ({ g, gi })).filter(x => !has(x.gi) && x.g.o.length), res = h("div", { class: "fres" });
+  const fill = () => { const q = normQ(A.q).split(/\s+/).filter(Boolean); if (!q.length){ res.replaceChildren(); return; }
+    const L = allFoods(FD).filter(f => q.every(w => normQ(f.n).includes(w))).slice(0, 8);
+    res.replaceChildren(...(L.length ? L.map(f => h("button", { type: "button", class: "fitem", onclick: () => { const o = Object.values(FD.plan).flat().flatMap(g => g.o).find(o => o[0] === f.id); A.f = f.id; A.g = fmtNum(VEGS.has(f.id) ? MENU_VEG : o ? o[1] : 100); render(); } }, h("span", { class: "fi-n" }, h("b", { text: f.n }), h("small", { text: r0(f.v.k) + " kcal · P " + r0(f.v.p) + " g per 100 g" })), icon("plus"))) : [h("p", { class: "small", text: "Nessun alimento con questo nome." })])); };
+  box.append(h("input", { type: "search", class: "fsearch", placeholder: "Cerca un alimento", "aria-label": "Cerca un alimento per il menu", value: A.q, oninput: e => { A.q = e.target.value; fill(); } }), res); fill();
+  gs.forEach(({ g, gi }) => box.append(h("p", { class: "small", text: g.t + (g.k ? " · " + g.k : "") }), h("div", { class: "fbtns" }, g.o.filter(o => foodOf(FD, o[0])).map(o => h("button", { type: "button", class: "chip", onclick: () => add(gi, o) }, optName(o, foodOf(FD, o[0])) + (VEGS.has(o[0]) ? "" : " " + o[1] + " g"))))));
+  box.append(h("div", { class: "fbtns" }, close));
+  return box;
 }
 /* un giorno per pagina: scorrimento nativo con aggancio; chip, frecce e tastiera portano al giorno con scrollIntoView */
 function menuCarousel(W, pages, today){
